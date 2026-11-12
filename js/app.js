@@ -74,7 +74,6 @@ async function initBranches() {
   updateStatus();
   if (currentRoute().view === 'detail') {
     render();
-    if (state.branch) retryReport(currentRoute().id);
   }
 }
 
@@ -210,11 +209,11 @@ function filterMarkup(report) {
   return `<form class="filters" data-report="${esc(report.id)}">
     <div class="field field--date">
       <label class="field__label" for="from-date">Dari tanggal</label>
-      <input class="field__input" id="from-date" name="from" type="date" value="${esc(from)}">
+      <input class="field__input" id="from-date" name="from" type="date" value="${esc(from)}" required>
     </div>
     <div class="field field--date">
       <label class="field__label" for="to-date">Sampai tanggal</label>
-      <input class="field__input" id="to-date" name="to" type="date" value="${esc(to)}">
+      <input class="field__input" id="to-date" name="to" type="date" value="${esc(to)}" required>
     </div>
     <div class="filters__actions">
       <button type="submit" class="btn">Terapkan</button>
@@ -342,21 +341,15 @@ function panelMarkup(report) {
       ${tableMarkup(report, rows)}`;
   }
 
-  return `<div class="panel__label">Belum ada data</div>
-    <h2 class="panel__title">Laporan ini masih kosong</h2>
+  return `<div class="panel__label">Menunggu input tanggal</div>
+    <h2 class="panel__title">Pilih rentang tanggal untuk menampilkan data</h2>
     <p class="panel__text">${
       state.branch
-        ? `Dashboard belum membaca Accurate.id untuk ${esc(branchScope())}, jadi tidak ada angka yang bisa ditampilkan.`
-        : 'Belum ada cabang terdaftar di server, jadi belum ada sumber data yang bisa dibaca.'
-    } Kolom di atas sudah disiapkan. Tekan Muat ulang untuk menarik data terbaru.</p>
-    <div class="panel__actions">
-      <button type="button" class="btn" data-action="open-connect">Cara menghubungkan Accurate</button>
-      ${
-        state.branch
-          ? `<button type="button" class="btn btn--quiet" data-action="retry" data-report="${report.id}">Muat ulang</button>`
-          : ''
-      }
-    </div>`;
+        ? `Tentukan <strong>Dari tanggal</strong> dan <strong>Sampai tanggal</strong> pada form di atas, lalu klik tombol <strong>Terapkan</strong> untuk menarik data ${esc(
+            report.title.toLowerCase()
+          )} di ${esc(branchScope())}.`
+        : 'Pilih cabang terlebih dahulu.'
+    }</p>`;
 }
 
 function paintPanel(report) {
@@ -414,9 +407,6 @@ function render() {
     const report = reportById(route.id);
     document.title = report ? `${report.title} · ASAPMGI` : 'Laporan tidak ditemukan · ASAPMGI';
     renderDetail(route.id);
-    if (report && state.branch) {
-      retryReport(route.id);
-    }
   } else {
     document.title = 'ASAPMGI · Daftar laporan';
     renderList();
@@ -647,7 +637,9 @@ document.addEventListener('click', (event) => {
     state.filters[reportId] = { from: '', to: '' };
     const form = trigger.closest('form.filters');
     if (form) form.reset();
-    retryReport(reportId);
+    state.panel = { status: 'idle' };
+    const report = reportById(reportId);
+    if (report) paintPanel(report);
   }
   if (action === 'reset-search') {
     state.query = '';
@@ -668,6 +660,11 @@ document.addEventListener('submit', (event) => {
   const formData = new FormData(form);
   const from = (formData.get('from') ?? '').trim();
   const to = (formData.get('to') ?? '').trim();
+
+  if (from && to && from > to) {
+    alert('Tanggal awal tidak boleh melewati tanggal akhir.');
+    return;
+  }
 
   state.filters[reportId] = { from, to };
   retryReport(reportId);
