@@ -243,13 +243,17 @@ pemanggilan Accurate maupun invocation Vercel untuk rincian.
 Laporan **Faktur penjualan belum lunas** memakai `xlsx: true` di `js/data.js`.
 Tombolnya menjadi **Unduh XLSX** dan menghasilkan:
 
+- Setiap sheet diberi banner **`AR per tanggal DD/MM/YYYY`** sesuai tanggal yang
+  dipilih di form, supaya periode datanya tegas.
 - Sheet **Dashboard AR** paling depan: baris **Semua Cabang**, lalu total per
   cabang (jumlah faktur, Total, Piutang, Pembayaran).
 - Sheet **Dashboard AR > 30 Hari**: ringkasan yang sama, khusus faktur dengan
   umur **lebih dari 30 hari**.
-- Satu sheet per cabang dengan kolom laporan. Nilai Total/Piutang/Pembayaran
-  ditulis sebagai angka dengan format `#,##0`, header berwarna, border, baris
-  header dibekukan, dan autofilter. Baris dengan umur >30 hari diberi warna pink.
+- Satu sheet per cabang dengan kolom laporan. Di atas tabelnya ada ringkasan
+  **Total AR** dan **Total AR > 30 hari** cabang tersebut.
+- Nilai Total/Piutang/Pembayaran ditulis sebagai angka dengan format `#,##0`,
+  header berwarna, border, baris header dibekukan, dan autofilter. Baris dengan
+  umur >30 hari diberi warna pink.
 - Nama sheet dipotong maksimal 31 karakter dan dibuat unik.
 
 `lib/xlsx.js` menulis XLSX tanpa library eksternal (ZIP store-only + XML),

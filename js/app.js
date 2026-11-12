@@ -736,7 +736,9 @@ function exportReportXlsx(report, data, buttonEl) {
             .map((group) => ({ name: group.name, rows: group.rows ?? [] }))
         : [{ name: branchName() || state.branch || 'Cabang', rows: data.rows ?? [] }];
 
-    const bytes = buildArWorkbook(report.columns, groups);
+    const filters = reportFilters(report.id);
+    const asOf = filters.to ? filters.to.split('-').reverse().join('/') : '';
+    const bytes = buildArWorkbook(report.columns, groups, { asOf });
     const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
