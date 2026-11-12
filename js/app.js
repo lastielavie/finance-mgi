@@ -3,7 +3,6 @@ import { fetchBranches, fetchReport, fetchInvoice, ApiError } from './api.js';
 
 const main = document.getElementById('main');
 const dialog = document.getElementById('connect-dialog');
-const invoiceDialog = document.getElementById('invoice-dialog');
 
 const state = {
   group: 'semua',
@@ -224,27 +223,18 @@ function filterMarkup(report) {
   </form>`;
 }
 
-function tableMarkup(report, rows, branchId = state.branch) {
+function tableMarkup(report, rows) {
   const head = report.columns.map((column) => `<th scope="col">${esc(column)}</th>`).join('');
-  const clickable = Boolean(report.itemDetail);
-
   const body = rows
     .map((row) => {
       const cells = report.columns
         .map((_, index) => `<td>${esc(Array.isArray(row) ? row[index] ?? '' : row[report.columns[index]] ?? '')}</td>`)
         .join('');
-
-      if (!clickable) return `<tr>${cells}</tr>`;
-
-      const number = Array.isArray(row) ? row[0] ?? '' : '';
-      return `<tr class="data-table__row" tabindex="0" data-action="invoice" data-number="${esc(number)}" data-branch="${esc(
-        branchId
-      )}" aria-label="Buka rincian item faktur ${esc(number)}">${cells}</tr>`;
+      return `<tr>${cells}</tr>`;
     })
     .join('');
 
-  const hint = clickable ? '<p class="table-hint">Klik baris untuk melihat rincian item.</p>' : '';
-  return `<div class="table-wrap"><table class="data-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>${hint}`;
+  return `<div class="table-wrap"><table class="data-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
 function allBranchesMarkup(report, data) {
@@ -281,7 +271,7 @@ function allBranchesMarkup(report, data) {
         </div>
         ${
           rows.length
-            ? tableMarkup(report, rows, group.id)
+            ? tableMarkup(report, rows)
             : '<p class="branch-group__text">Accurate.id merespons, tetapi tidak ada baris pada periode ini.</p>'
         }
       </div>`;
@@ -294,7 +284,7 @@ function allBranchesMarkup(report, data) {
 
   return `<div class="panel__bar">
       <span class="panel__label">${esc(label)}</span>
-      ${exportActions(report)}
+      ${exportButton(report)}
     </div>
     ${blocks}
     <div class="panel__actions">
@@ -302,15 +292,10 @@ function allBranchesMarkup(report, data) {
     </div>`;
 }
 
-function exportActions(report) {
-  if (report.itemDetail) {
-    return `<div class="export-actions">
-      <button type="button" class="btn btn--quiet btn--small" data-action="export" data-report="${esc(report.id)}">Unduh CSV Ringkas</button>
-      <button type="button" class="btn btn--quiet btn--small" data-action="export-detailed" data-report="${esc(report.id)}">Unduh CSV + Rincian Barang</button>
-    </div>`;
-  }
-  return `<button type="button" class="btn btn--quiet btn--small" data-action="export" data-report="${esc(report.id)}">Unduh CSV</button>`;
-}
+const exportButton = (report) =>
+  `<button type="button" class="btn btn--quiet btn--small" data-action="export-detailed" data-report="${esc(
+    report.id
+  )}" id="btn-export-detailed">Unduh CSV + Rincian Barang</button>`;
 
 function panelMarkup(report) {
   const panel = state.panel;
@@ -352,9 +337,9 @@ function panelMarkup(report) {
 
     return `<div class="panel__bar">
         <span class="panel__label">${rows.length} baris</span>
-        ${exportActions(report)}
+        ${exportButton(report)}
       </div>
-      ${tableMarkup(report, rows, state.branch)}`;
+      ${tableMarkup(report, rows)}`;
   }
 
   return `<div class="panel__label">Belum ada data</div>
@@ -473,152 +458,6 @@ async function retryReport(id) {
   updateStatus();
   const route = currentRoute();
   if (route.view === 'detail' && route.id === id) paintPanel(report);
-}
-
-async function openInvoice(branchId, number) {
-  if (!invoiceDialog) return;
-  const body = document.getElementById('invoice-dialog-body');
-  if (!body) return;
-
-  body.innerHTML = `<div class="loading" role="status">
-    <span class="loading__track" aria-hidden="true"><span class="loading__bar"></span></span>
-    <span>Mengambil rincian item faktur ${esc(number)}...</span>
-  </div>`;
-  invoiceDialog.showModal();
-
-  try {
-    const { invoice, items } = await fetchInvoice(branchId, number);
-    state.currentInvoice = { branchId, invoice, items };
-
-    body.innerHTML = `
-      <div class="invoice-summary">
-        <div class="invoice-meta">
-          <div><span class="meta-label">Nomor Faktur:</span> <strong>${esc(invoice.number ?? number)}</strong></div>
-          <div><span class="meta-label">Pelanggan:</span> <strong>${esc(invoice.customer ?? '-')}</strong></div>
-          <div><span class="meta-label">Tanggal:</span> <strong>${esc(invoice.date ?? '-')}</strong></div>
-          <div><span class="meta-label">Total Faktur:</span> <strong>Rp ${formatAmount(invoice.total ?? 0)}</strong></div>
-        </div>
-        <div class="invoice-actions">
-          <button type="button" class="btn btn--quiet btn--small" data-action="export-current-invoice">Unduh CSV Faktur Ini</button>
-        </div>
-      </div>
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th scope="col">Kode</th>
-              <th scope="col">Nama Barang</th>
-              <th scope="col" class="num">Kuantitas</th>
-              <th scope="col">Satuan</th>
-              <th scope="col" class="num">Harga Satuan</th>
-              <th scope="col" class="num">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${
-              items.length
-                ? items
-                    .map(
-                      (item) => `
-              <tr>
-                <td>${esc(item.code || '-')}</td>
-                <td>${esc(item.name || '-')}</td>
-                <td class="num">${item.quantity}</td>
-                <td>${esc(item.unit || '')}</td>
-                <td class="num">${formatAmount(item.price)}</td>
-                <td class="num">${formatAmount(item.total)}</td>
-              </tr>`
-                    )
-                    .join('')
-                : '<tr><td colspan="6" class="table-empty">Tidak ada item rincian pada faktur ini.</td></tr>'
-            }
-          </tbody>
-        </table>
-      </div>`;
-  } catch (error) {
-    body.innerHTML = `
-      <div class="state state--error">
-        <h3 class="state__title">Rincian faktur gagal ditarik</h3>
-        <p class="state__text">${esc(error.message)}</p>
-        <pre class="panel__detail">${esc(error.detail ?? error.code ?? '')}</pre>
-      </div>`;
-  }
-}
-
-function exportCurrentInvoiceCsv() {
-  if (!state.currentInvoice) return;
-  const { invoice, items } = state.currentInvoice;
-
-  const escapeCsv = (val) => {
-    const str = String(val ?? '').trim();
-    if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
-      return `"${str.replace(/"/g, '""')}"`;
-    }
-    return str;
-  };
-
-  const headers = [
-    'Nomor Faktur',
-    'Tanggal',
-    'Pelanggan',
-    'Kode Barang',
-    'Nama Barang',
-    'Kuantitas',
-    'Satuan',
-    'Harga Satuan',
-    'Total Barang',
-    'Total Faktur'
-  ];
-  const lines = [headers.map(escapeCsv).join(',')];
-
-  if (!items.length) {
-    lines.push(
-      [
-        invoice.number ?? '',
-        invoice.date ?? '',
-        invoice.customer ?? '',
-        '',
-        '',
-        '0',
-        '',
-        '0',
-        '0',
-        invoice.total ?? 0
-      ]
-        .map(escapeCsv)
-        .join(',')
-    );
-  } else {
-    for (const item of items) {
-      lines.push(
-        [
-          invoice.number ?? '',
-          invoice.date ?? '',
-          invoice.customer ?? '',
-          item.code ?? '',
-          item.name ?? '',
-          item.quantity ?? 0,
-          item.unit ?? '',
-          item.price ?? 0,
-          item.total ?? 0,
-          invoice.total ?? 0
-        ]
-          .map(escapeCsv)
-          .join(',')
-      );
-    }
-  }
-
-  const csvBlob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(csvBlob);
-  const a = document.createElement('a');
-  const safeNumber = String(invoice.number ?? 'faktur').replace(/[^a-zA-Z0-9_-]/g, '_');
-  a.href = url;
-  a.download = `rincian_${safeNumber}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
 }
 
 async function exportDetailedReportCsv(reportId, buttonEl) {
@@ -794,54 +633,6 @@ async function exportDetailedReportCsv(reportId, buttonEl) {
   }
 }
 
-function exportReportCsv(reportId) {
-  const report = reportById(reportId);
-  const data = state.panel.data;
-  if (!report || !data) return;
-
-  const escapeCsv = (val) => {
-    const str = String(val ?? '').trim();
-    if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
-      return `"${str.replace(/"/g, '""')}"`;
-    }
-    return str;
-  };
-
-  const lines = [];
-
-  if (data.mode === 'all') {
-    lines.push(['Cabang', ...report.columns].map(escapeCsv).join(','));
-    for (const group of data.groups ?? []) {
-      if (group.error || !Array.isArray(group.rows)) continue;
-      for (const row of group.rows) {
-        const cells = [
-          group.name,
-          ...report.columns.map((_, i) => (Array.isArray(row) ? row[i] ?? '' : row[report.columns[i]] ?? ''))
-        ];
-        lines.push(cells.map(escapeCsv).join(','));
-      }
-    }
-  } else {
-    lines.push(report.columns.map(escapeCsv).join(','));
-    for (const row of data.rows ?? []) {
-      const cells = report.columns.map((_, i) => (Array.isArray(row) ? row[i] ?? '' : row[report.columns[i]] ?? ''));
-      lines.push(cells.map(escapeCsv).join(','));
-    }
-  }
-
-  const csvBlob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(csvBlob);
-  const a = document.createElement('a');
-  const branchSlug = isAllBranches() ? 'semua-cabang' : state.branch || 'cabang';
-  const todayIso = new Date().toISOString().slice(0, 10);
-  a.href = url;
-  a.download = `${report.id}_${branchSlug}_${todayIso}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-
 document.addEventListener('click', (event) => {
   const trigger = event.target.closest('[data-action]');
   if (!trigger) return;
@@ -849,16 +640,8 @@ document.addEventListener('click', (event) => {
 
   if (action === 'open-connect') dialog.showModal();
   if (action === 'close-dialog') dialog.close();
-  if (action === 'close-invoice') invoiceDialog?.close();
   if (action === 'retry') retryReport(trigger.dataset.report);
-  if (action === 'export') exportReportCsv(trigger.dataset.report);
   if (action === 'export-detailed') exportDetailedReportCsv(trigger.dataset.report, trigger);
-  if (action === 'export-current-invoice') exportCurrentInvoiceCsv();
-  if (action === 'invoice') {
-    const number = trigger.dataset.number;
-    const branch = trigger.dataset.branch || state.branch;
-    if (number && branch) openInvoice(branch, number);
-  }
   if (action === 'reset-range') {
     const reportId = trigger.dataset.report;
     state.filters[reportId] = { from: '', to: '' };
@@ -890,22 +673,8 @@ document.addEventListener('submit', (event) => {
   retryReport(reportId);
 });
 
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Enter' || event.key === ' ') {
-    const target = event.target.closest('[data-action="invoice"]');
-    if (target && document.activeElement === target) {
-      event.preventDefault();
-      target.click();
-    }
-  }
-});
-
 dialog?.addEventListener('click', (event) => {
   if (event.target === dialog) dialog.close();
-});
-
-invoiceDialog?.addEventListener('click', (event) => {
-  if (event.target === invoiceDialog) invoiceDialog.close();
 });
 
 window.addEventListener('hashchange', render);
