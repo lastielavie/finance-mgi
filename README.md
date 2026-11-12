@@ -283,7 +283,10 @@ mengikuti layout Book1:
 
 - Blok per cabang berurutan: baris `Cabang`/tanggal, header, lima akun
   (Kas Di Kasir, EDC, BSI OPS, QRIS, OV/AR), lalu TOTAL.
-- Header biru muda, tanggal kuning, border bawah tipis, format angka accounting.
+- Merge seperti Book1: `Cabang` 2 baris, tanggal `C:G`, nama cabang 6 baris
+  (lima akun + TOTAL).
+- Header biru muda, tanggal kuning, **garis tabel penuh**, format angka
+  accounting.
 - Data Accurate terisi otomatis; Data Actual dikosongkan; Selisih memakai
   formula dengan font merah.
 - Tidak ada sheet Ringkasan atau Mapping COA di file hasil unduhan.
