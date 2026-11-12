@@ -258,6 +258,32 @@ function tableMarkup(report, rows) {
   return `<div class="table-wrap"><table class="data-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
+function itemTotalsMarkup(report, rows) {
+  const nameIndex = report.columns.findIndex((column) => column.toLowerCase().includes('nama barang'));
+  const totalIndex = report.columns.findIndex((column) => column.toLowerCase().includes('total qty'));
+  if (nameIndex < 0 || totalIndex < 0) return '';
+
+  const totals = new Map();
+  for (const row of rows) {
+    const name = Array.isArray(row) ? row[nameIndex] ?? '' : '';
+    const total = Array.isArray(row) ? row[totalIndex] ?? '' : '';
+    if (name && total) totals.set(name, total);
+  }
+  if (!totals.size) return '';
+
+  const quantityNumber = (value) => Number(String(value).replace(/\./g, '').replace(',', '.')) || 0;
+  const entries = [...totals.entries()].sort((a, b) => quantityNumber(b[1]) - quantityNumber(a[1]));
+
+  return `<p class="panel__label">Total per barang</p>
+    <div class="table-wrap"><table class="data-table">
+      <thead><tr><th scope="col">Nama Barang</th><th scope="col">Total Qty</th></tr></thead>
+      <tbody>${entries
+        .map(([name, total]) => `<tr><td>${esc(name)}</td><td>${esc(total)}</td></tr>`)
+        .join('')}</tbody>
+    </table></div>
+    <p class="panel__label">Rincian per tanggal</p>`;
+}
+
 function allBranchesMarkup(report, data) {
   const groups = data.groups ?? [];
   const ok = data.summary?.ok ?? groups.filter((group) => !group.error).length;
@@ -289,6 +315,7 @@ function allBranchesMarkup(report, data) {
       }
 
       const rows = group.rows ?? [];
+      const summary = group.id === '__total' ? itemTotalsMarkup(report, rows) : '';
       return `<div class="branch-group">
         <div class="branch-group__head">
           <h2 class="branch-group__name">${esc(group.name)}</h2>
@@ -296,7 +323,7 @@ function allBranchesMarkup(report, data) {
         </div>
         ${
           rows.length
-            ? tableMarkup(report, rows)
+            ? `${summary}${tableMarkup(report, rows)}`
             : '<p class="branch-group__text">Accurate.id merespons, tetapi tidak ada baris pada periode ini.</p>'
         }
       </div>`;
@@ -518,14 +545,21 @@ async function fetchItemSummary(report) {
       }
     }
 
-    return [...perDate.values()]
-      .sort((a, b) => a.dateIso.localeCompare(b.dateIso) || a.name.localeCompare(b.name))
-      .map((row) => [
-        row.dateLabel,
-        row.name,
-        formatQuantity(row.qty),
-        formatQuantity(perItem.get(row.name.toLowerCase()) ?? row.qty)
-      ]);
+    const sorted = [...perDate.values()].sort(
+      (a, b) => a.dateIso.localeCompare(b.dateIso) || a.name.localeCompare(b.name)
+    );
+    const lastIndexByName = new Map();
+    sorted.forEach((row, index) => lastIndexByName.set(row.name.toLowerCase(), index));
+
+    // Total Qty hanya ditulis sekali per barang, di baris tanggal terakhir.
+    return sorted.map((row, index) => [
+      row.dateLabel,
+      row.name,
+      formatQuantity(row.qty),
+      index === lastIndexByName.get(row.name.toLowerCase())
+        ? formatQuantity(perItem.get(row.name.toLowerCase()) ?? row.qty)
+        : ''
+    ]);
   };
 
   if (base.mode === 'all') {
