@@ -1,0 +1,9 @@
+{
+  "name": "asapmgi-dashboard",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node serve.mjs",
+    "dev:vercel": "vercel dev"
+  }
+}

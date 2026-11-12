@@ -1,0 +1,9 @@
+# Berkas yang tidak perlu diunggah ke Vercel.
+.env
+.env.*
+scripts/
+serve.mjs
+README.md
+DESIGN.md
+_check/
+_test-*

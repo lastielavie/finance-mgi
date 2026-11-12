@@ -1,0 +1,10 @@
+# Rahasia tidak boleh masuk repositori.
+.env
+.env.*
+!.env.example
+
+node_modules/
+.vercel/
+_check/
+_test-*
+.opencode

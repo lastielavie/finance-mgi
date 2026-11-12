@@ -1,0 +1,101 @@
+// Server untuk pengembangan lokal tanpa dependensi.
+// Menangani berkas statis dan fungsi /api (branches, report, invoice).
+// Jalankan: node serve.mjs   lalu buka http://localhost:5173
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { existsSync, readFileSync } from 'node:fs';
+import { extname, join, normalize } from 'node:path';
+
+const root = process.cwd();
+const port = Number(process.env.PORT ?? 5173);
+
+// Muat .env.local jika ada dan variabel belum di-set
+if (existsSync(join(root, '.env.local'))) {
+  const envContent = readFileSync(join(root, '.env.local'), 'utf8');
+  for (const line of envContent.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq > 0) {
+      const key = trimmed.slice(0, eq).trim();
+      const val = trimmed.slice(eq + 1).trim();
+      if (!process.env[key]) process.env[key] = val;
+    }
+  }
+}
+
+let apiHandlers = null;
+async function getApiHandlers() {
+  if (!apiHandlers) {
+    try {
+      const branches = (await import('./api/branches.js')).default;
+      const report = (await import('./api/report.js')).default;
+      const invoice = (await import('./api/invoice.js')).default;
+      apiHandlers = {
+        '/api/branches': branches,
+        '/api/report': report,
+        '/api/invoice': invoice
+      };
+    } catch (err) {
+      console.warn('Handler API belum aktif:', err.message);
+      apiHandlers = {};
+    }
+  }
+  return apiHandlers;
+}
+
+const types = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml'
+};
+
+createServer(async (req, res) => {
+  const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
+
+  const handlers = await getApiHandlers();
+  const handler = handlers[url.pathname];
+  if (handler) {
+    const query = Object.fromEntries(url.searchParams);
+    const fakeRes = {
+      statusCode: 200,
+      setHeader(key, value) { res.setHeader(key, value); },
+      status(code) { this.statusCode = code; return this; },
+      json(body) {
+        res.statusCode = this.statusCode;
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.end(JSON.stringify(body));
+      }
+    };
+    try {
+      await handler({ method: req.method, query }, fakeRes);
+    } catch (err) {
+      res.statusCode = 500;
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.end(JSON.stringify({ error: 'INTERNAL_ERROR', detail: err.message }));
+    }
+    return;
+  }
+
+  const relative = normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, '');
+  const file = join(root, relative === '' ? 'index.html' : relative);
+
+  if (!file.startsWith(root)) {
+    res.writeHead(403).end('Forbidden');
+    return;
+  }
+
+  try {
+    const body = await readFile(file);
+    res.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream' });
+    res.end(body);
+  } catch {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Tidak ditemukan');
+  }
+}).listen(port, () => {
+  console.log(`ASAPMGI berjalan di http://localhost:${port}`);
+});

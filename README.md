@@ -1,0 +1,253 @@
+# ASAPMGI, dashboard daftar laporan
+
+Halaman statis berisi daftar laporan keuangan dan penjualan ASAPMGI. Satu
+dashboard dipakai untuk semua cabang, dan setiap cabang punya API token
+Accurate.id sendiri yang disimpan di server. Frontend tidak pernah memegang API
+token, Signature Secret, atau App Key.
+
+Saat ini dua laporan penjualan sudah dipetakan ke Accurate.id: Faktur penjualan
+dan Faktur penjualan belum lunas. Laporan lain di luar daftar itu sudah
+dihapus dari dashboard.
+
+## Menjalankan
+
+Halaman statis saja, tanpa fungsi server:
+
+```powershell
+node serve.mjs
+```
+
+Server lokal akan menjalankan frontend sekaligus endpoint `/api` (membaca `.env.local` jika ada).
+Atau jika ingin menggunakan Vercel CLI:
+
+```powershell
+npx vercel dev
+```
+
+## Isi
+
+| Berkas | Fungsi |
+| --- | --- |
+| `index.html` | Kerangka halaman, masthead, baris cabang, footer, modal bantuan, dialog rincian faktur |
+| `css/app.css` | Seluruh tampilan, termasuk breakpoint 860px dan 620px |
+| `js/data.js` | 2 laporan dalam 1 kelompok: judul, modul, ringkasan, kolom, frekuensi |
+| `js/api.js` | Panggilan `/branches`, `/report`, dan `/invoice`, termasuk pesan error |
+| `js/app.js` | Routing hash, filter kelompok, pencarian, pemilih cabang, filter tanggal, unduh CSV, modal rincian faktur |
+| `lib/accurate.js` | Tanda tangan request, penemuan host, dan helper baca data per cabang |
+| `lib/fanout.js` | Pembatas konkurensi untuk menarik beberapa cabang sekaligus |
+| `lib/mapping.js` | Pemetaan laporan ke endpoint Accurate, saat ini dua laporan faktur penjualan |
+| `api/branches.js` | `GET /api/branches`, daftar cabang tanpa kredensial |
+| `api/report.js` | `GET /api/report?branch=&report=`, satu-satunya pintu data, termasuk `branch=*` |
+| `api/invoice.js` | `GET /api/invoice?branch=&number=`, rincian item satu faktur |
+| `scripts/check-accurate.mjs` | Uji API token, host database, dan satu endpoint dari terminal |
+| `serve.mjs` | Server pengujian lokal tanpa dependensi yang menjalankan frontend dan fungsi `/api` |
+
+## Model cabang
+
+Satu cabang sama dengan satu database Accurate. Tiga hal yang perlu dipisahkan:
+
+1. **Daftar cabang** ada di `ACCURATE_BRANCHES`, format `slug:Nama,slug:Nama`.
+   Slug dipakai di URL dan nama variabel environment.
+2. **Kredensial per cabang** ada di variabel `ACCURATE_BRANCH_<SLUG>_*`.
+3. **Pemetaan laporan** ada di `lib/mapping.js`, berlaku untuk semua cabang.
+
+Otentikasi memakai API Token, bukan OAuth. Aplikasi developer cukup satu untuk
+semua cabang: `ACCURATE_APP_KEY` dan `ACCURATE_SIGNATURE_SECRET` diisi sekali.
+Yang berbeda tiap cabang adalah API token, karena satu token terikat ke satu
+data usaha. Token dibuat di data usaha cabang tersebut lewat Pengaturan,
+Accurate Store, API Token, setelah aplikasi dipasang memakai App Key. Kalau
+suatu cabang memakai aplikasi developer lain, isi
+`ACCURATE_BRANCH_<SLUG>_SIGNATURE_SECRET` dan `..._APP_KEY` untuk cabang itu.
+`ACCURATE_BRANCH_<SLUG>_DB_ID` opsional, dipakai untuk memastikan token yang
+dipasang memang milik database cabang tersebut.
+
+## Deploy ke Vercel
+
+1. Dorong folder ini ke repositori GitHub, lalu impor di Vercel.
+2. Framework preset pilih **Other**, tanpa build command, output di root.
+   Folder `api/` otomatis jadi serverless function.
+3. Isi environment di Vercel, contohnya:
+
+   ```text
+   ACCURATE_BRANCHES=cabang-a:Cabang A,cabang-b:Cabang B
+   ACCURATE_APP_KEY=...
+   ACCURATE_SIGNATURE_SECRET=...
+   ACCURATE_BRANCH_CABANG_A_API_TOKEN=...
+   ACCURATE_BRANCH_CABANG_B_API_TOKEN=...
+   ```
+
+   Untuk `vercel dev`, salin ke `.env.local`. Berkas `.env` asli jangan
+   di-commit.
+
+4. Buka `js/api.js`, isi `baseUrl: '/api'` dan `configured: true`, lalu deploy
+   ulang.
+5. Buka `https://<proyek>.vercel.app/api/branches`. Harus muncul daftar cabang
+   dengan tanda `configured`.
+6. Lengkapi `lib/mapping.js` untuk laporan yang ingin ditarik.
+
+Tidak perlu satu deployment per cabang. Satu proyek Vercel menangani semua
+cabang karena kredensialnya dibaca dari environment.
+
+## Uji satu cabang dulu
+
+Jangan mulai dengan semua cabang. Buktikan satu cabang sampai satu laporan
+tampil, baru tambah cabang lain.
+
+**1. Isi `.env.local`**
+
+```text
+ACCURATE_BRANCHES=trial:Cabang Trial
+ACCURATE_APP_KEY=...
+ACCURATE_SIGNATURE_SECRET=...
+ACCURATE_BRANCH_TRIAL_API_TOKEN=...
+```
+
+`ACCURATE_BRANCH_TRIAL_DB_ID` opsional, tetapi berguna untuk menolak token
+yang tertukar antar cabang.
+
+`.env.local` sudah masuk `.gitignore` dan `.vercelignore`, jadi tidak ikut
+terunggah. Jangan pernah menaruh nilai token di chat, tiket, atau commit.
+
+**2. Uji API token dan host database**
+
+```powershell
+node --env-file=.env.local scripts/check-accurate.mjs trial
+```
+
+Yang harus muncul: `API token: ok`, host database, dan ID database. Skrip tidak
+pernah mencetak API token, Signature Secret, atau App Key.
+
+**3. Coba satu endpoint data**
+
+```powershell
+node --env-file=.env.local scripts/check-accurate.mjs trial sales-invoice/list.do
+```
+
+Skrip mencetak kunci balasan dan kunci baris pertama. Dari situ pemetaan di
+`lib/mapping.js` ditulis. Kalau endpoint atau nama kolomnya berbeda,
+sesuaikan path dan pemetaannya.
+
+**4. Uji di UI lokal**
+
+Isi `js/api.js` dengan `baseUrl: '/api'` dan `configured: true`, lalu:
+
+```powershell
+npx vercel dev
+```
+
+Buka halaman, pilih **Cabang Trial**, buka satu laporan, tekan Muat ulang.
+Pastikan tabel tampil. Kalau PowerShell menolak `npx`, pakai `npx.cmd vercel dev`.
+
+**5. Baru pindah ke Vercel**
+
+Masukkan variabel yang sama di environment Vercel, deploy, lalu uji
+`/api/branches` dan satu laporan. Setelah cabang pertama berhasil, tambahkan
+cabang berikutnya ke `ACCURATE_BRANCHES` dan variabel kredensialnya.
+
+## Kontrak data
+
+`GET /api/branches`
+
+```json
+{ "branches": [{ "id": "cabang-a", "name": "Cabang A", "configured": true }] }
+```
+
+`GET /api/report?branch=cabang-a&report=faktur-belum-lunas`
+
+```json
+{ "mode": "single", "branch": "cabang-a", "report": "faktur-belum-lunas", "rows": [["FV.2026.001", "2026-11-03", "2026-11-17", "Pelanggan A", 250000, 9]] }
+```
+
+`GET /api/report?branch=*&report=faktur-belum-lunas`
+
+```json
+{
+  "mode": "all",
+  "report": "faktur-belum-lunas",
+  "groups": [
+    { "id": "cabang-a", "name": "Cabang A", "rows": [["FV.2026.001", "2026-11-03", "2026-11-17", "Pelanggan A", 250000, 9]] },
+    { "id": "cabang-b", "name": "Cabang B", "error": { "code": "BRANCH_NOT_CONFIGURED", "message": "Cabang \"cabang-b\" belum punya kredensial lengkap.", "detail": "Isi ACCURATE_BRANCH_CABANG_B_API_TOKEN dan ACCURATE_SIGNATURE_SECRET di environment Vercel." } }
+  ],
+  "summary": { "total": 2, "ok": 1, "failed": 1 }
+}
+```
+
+Urutan isi tiap baris mengikuti `columns` laporan di `js/data.js`.
+
+Kode balasan: `400` parameter kurang atau `branch=*` tanpa cabang, `501`
+laporan belum dipetakan, `503` kredensial cabang belum lengkap, `502` Accurate
+menolak permintaan. Saat `branch=*`, kegagalan satu cabang tidak membatalkan
+cabang lain: balasan tetap `200` dan cabang yang gagal membawa `error` sendiri.
+
+## Menarik satu laporan dari semua cabang
+
+Accurate.id tidak punya satu panggilan yang menggabungkan data beberapa database.
+Satu API token hanya mewakili satu data usaha, jadi tiap cabang memakai token
+sendiri. Host database dibaca dari `POST /api/api-token.do` saat cabang pertama
+kali dipakai, lalu di-cache satu jam. Daftar cabang tetap dibaca dari
+`ACCURATE_BRANCHES` supaya slug dan urutan tampilnya stabil. Penggabungan
+dilakukan di server:
+
+1. Dashboard mengirim satu permintaan dengan `branch=*`.
+2. `api/report.js` membaca `ACCURATE_BRANCHES`, lalu menarik laporan yang sama
+   dari tiap cabang dengan batas 4 cabang bersamaan (`lib/fanout.js`).
+3. Hasil dikembalikan per cabang, termasuk cabang yang gagal, tanpa data
+   pengganti.
+4. Di UI, pilih **Semua cabang** pada pemilih cabang. Setiap cabang tampil
+   sebagai blok sendiri, jadi angka dari dua cabang tidak pernah tercampur dalam
+   satu tabel.
+
+Konsekuensinya:
+
+- **Waktu**: 10 cabang berarti 10 tarikan di server. Batas `api/report.js` di
+  `vercel.json` adalah 30 detik. Kalau cabang bertambah banyak, naikkan batas
+  sesuai paket Vercel atau pecah per kelompok cabang.
+- **Batas pemanggilan Accurate**: setiap cabang melakukan satu `api-token.do`
+  saat cache kosong, lalu satu tarikan. Menurut dokumentasi API Token, batasnya
+  8 request per detik dan 8 proses paralel per token. Batas konkurensi 4 dipilih
+  supaya tidak menabrak batas itu. Turunkan `FANOUT_LIMIT` di `api/report.js`
+  kalau akun Accurate membatasi lebih ketat.
+- **Sebagian gagal**: status di masthead menjadi "Tersambung" kalau minimal satu
+  cabang berhasil, dan blok cabang yang gagal menampilkan kode serta keterangan
+  yang bisa ditindaklanjuti.
+
+## Yang perlu dicek saat integrasi
+
+- **Tanda tangan request**: setiap request mengirim `Authorization: Bearer`,
+  `X-Api-Timestamp`, dan `X-Api-Signature`. Signature adalah HMAC SHA-256 dari
+  timestamp memakai Signature Secret, di-encode Base64. Timestamp memakai ISO
+  8601 UTC. Accurate menolak selisih lebih dari 600 detik, jadi jam server harus
+  benar.
+- **Host bisa berpindah**: dokumentasi API Token menyebut kemungkinan balasan
+  308 ke host baru. `lib/accurate.js` mengikuti redirect secara manual supaya
+  header Authorization tidak hilang, lalu menyimpan host baru di cache.
+- **Token tidak kedaluwarsa, tetapi bisa dicabut**: tidak ada refresh token.
+  Kalau pengguna mencabut API token di Accurate Store, cabang itu langsung
+  gagal dan perlu token baru. Ganti nilainya di environment, lalu deploy ulang.
+- **Satu token satu data usaha**: user yang sama bisa membuat token berbeda di
+  tiap cabang. Kalau satu token dipakai untuk beberapa slug, isi
+  `ACCURATE_BRANCH_<SLUG>_DB_ID` agar kesalahan itu tertangkap sebagai
+  `ACCURATE_DB_MISMATCH`, bukan sebagai data cabang yang salah.
+- **Durasi fungsi**: `vercel.json` memberi `api/report.js` batas 30 detik, cukup
+  untuk `api-token.do` dan satu tarikan. Host di-cache di memori fungsi, jadi
+  permintaan berikutnya lebih cepat.
+- **Data besar**: untuk laporan dengan ribuan baris, tambahkan paging di
+  `lib/mapping.js` dan kirim ringkasan terlebih dahulu, bukan seluruh isi tabel.
+
+## Menambah laporan
+
+Tambahkan objek ke `REPORTS` di `js/data.js` dengan `group` yang sudah ada di
+`GROUPS`, lalu isi pemetaannya di `lib/mapping.js` dengan id yang sama. Jumlah di
+rail, judul kelompok, halaman detail, dan pemanggilan API mengikuti otomatis.
+
+Contoh yang sudah jalan: `faktur-penjualan` memanggil `sales-invoice/list.do`
+dengan `fields` yang dipilih, lalu menarik 100 baris per halaman sampai habis.
+Batasnya 50 halaman atau 5.000 baris per laporan. Laporan yang lebih besar
+ditolak dengan `REPORT_TOO_LARGE` supaya fungsi tidak kehabisan waktu; untuk
+kasus itu, persempit rentang tanggal laporan lebih dulu.
+
+## Arah desain
+
+Lihat `DESIGN.md`. Ringkasnya: kertas gading, tinta gelap, satu aksen hijau tua,
+garis tipis seperti buku besar, angka tabular, dial ENERGY 1 / RHYTHM 2 /
+MOTION 1.
