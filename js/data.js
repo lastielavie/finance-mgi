@@ -19,7 +19,7 @@ export const REPORTS = [
     group: 'penjualan',
     module: 'Penjualan',
     summary: 'Faktur yang masih berjalan, dipakai sebagai dasar penagihan harian.',
-    columns: ['Nomor faktur', 'Tanggal', 'Jatuh tempo', 'Pelanggan', 'Sisa tagihan', 'Umur tagihan'],
+    columns: ['Nomor faktur', 'Tanggal', 'Pelanggan', 'Total', 'Piutang', 'Pembayaran', 'Umur tagihan'],
     cadence: 'Harian',
     dateType: 'single',
     itemDetail: false
