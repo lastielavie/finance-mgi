@@ -587,12 +587,42 @@ async function retryReport(id) {
   if (route.view === 'detail' && route.id === id) paintPanel(report);
 }
 
+const DETAIL_CACHE_TTL_MS = 15 * 60 * 1000;
+const detailCache = new Map();
+
+function readDetailCache(key) {
+  const entry = detailCache.get(key);
+  if (!entry) return undefined;
+  if (entry.expiresAt <= Date.now()) {
+    detailCache.delete(key);
+    return undefined;
+  }
+  return entry.value;
+}
+
+function writeDetailCache(key, value) {
+  if (value?.error) return;
+  if (detailCache.size > 50_000) detailCache.delete(detailCache.keys().next().value);
+  detailCache.set(key, { value, expiresAt: Date.now() + DETAIL_CACHE_TTL_MS });
+}
+
 async function pullInvoiceDetails(targetInvoices, onProgress) {
   const BATCH_SIZE = 50;
-  const BRANCH_CONCURRENCY = 6;
+  // Batas Accurate dihitung per token/cabang, jadi semua cabang boleh bersamaan.
+  const BRANCH_CONCURRENCY = 20;
   const MAX_RETRY_PASSES = 1;
   const details = new Map();
-  let completed = 0;
+
+  const pending = [];
+  for (const item of targetInvoices) {
+    const key = `${item.branchId}:${item.number}`;
+    const cached = readDetailCache(key);
+    if (cached === undefined) pending.push(item);
+    else details.set(key, cached);
+  }
+
+  let completed = targetInvoices.length - pending.length;
+  if (onProgress) onProgress(completed, targetInvoices.length, 'Menarik rincian');
 
   const chunk = (items, size) => {
     const chunks = [];
@@ -619,7 +649,9 @@ async function pullInvoiceDetails(targetInvoices, onProgress) {
     }
 
     for (const [number, value] of batch) {
-      details.set(`${branchId}:${number}`, value);
+      const key = `${branchId}:${number}`;
+      details.set(key, value);
+      writeDetailCache(key, value);
     }
 
     completed += numbers.length;
@@ -648,7 +680,7 @@ async function pullInvoiceDetails(targetInvoices, onProgress) {
     await Promise.all(runners);
   };
 
-  queueBranch(targetInvoices);
+  queueBranch(pending);
   await pullAll();
 
   for (let pass = 0; pass < MAX_RETRY_PASSES; pass += 1) {
