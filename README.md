@@ -37,6 +37,8 @@ npx vercel dev
 | `lib/fanout.js` | Pembatas konkurensi untuk menarik beberapa cabang sekaligus |
 | `lib/mapping.js` | Pemetaan laporan ke endpoint Accurate, saat ini dua laporan faktur penjualan |
 | `lib/invoice.js` | Helper rincian item, retry untuk 429/5xx/timeout, dan throttle 8 request/detik per cabang |
+| `lib/xlsx.js` | Generator XLSX minimal tanpa dependensi: multi-sheet, header berwarna, border, angka |
+| `lib/ar-export.js` | Penyusun workbook AR: sheet Dashboard AR + satu sheet per cabang |
 | `api/branches.js` | `GET /api/branches`, daftar cabang tanpa kredensial |
 | `api/report.js` | `GET /api/report?branch=&report=`, satu-satunya pintu data, termasuk `branch=*` |
 | `api/invoice.js` | `GET /api/invoice?branch=&number=`, rincian item satu faktur |
@@ -235,6 +237,21 @@ Laporan yang tidak membutuhkan rincian barang cukup diberi `itemDetail: false`
 di `js/data.js` (contoh: `faktur-belum-lunas`). Tombolnya menjadi **Unduh CSV**
 dan tidak memanggil `/api/invoices` sama sekali, jadi tidak ada tambahan
 pemanggilan Accurate maupun invocation Vercel untuk rincian.
+
+## Ekspor AR ke XLSX
+
+Laporan **Faktur penjualan belum lunas** memakai `xlsx: true` di `js/data.js`.
+Tombolnya menjadi **Unduh XLSX** dan menghasilkan:
+
+- Sheet **Dashboard AR** paling depan: baris **Semua Cabang**, lalu total per
+  cabang (jumlah faktur, Total, Piutang, Pembayaran).
+- Satu sheet per cabang dengan kolom laporan. Nilai Total/Piutang/Pembayaran
+  ditulis sebagai angka dengan format `#,##0`, header berwarna, border, baris
+  header dibekukan, dan autofilter.
+- Nama sheet dipotong maksimal 31 karakter dan dibuat unik.
+
+`lib/xlsx.js` menulis XLSX tanpa library eksternal (ZIP store-only + XML),
+sedangkan `lib/ar-export.js` menyusun data dashboard dan sheet cabang.
 
 ## Rekap barang
 

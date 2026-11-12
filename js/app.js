@@ -1,5 +1,6 @@
 import { REPORTS, GROUPS } from './data.js';
 import { fetchBranches, fetchReport, fetchInvoices, ApiError } from './api.js';
+import { buildArWorkbook } from '../lib/ar-export.js';
 
 const main = document.getElementById('main');
 const dialog = document.getElementById('connect-dialog');
@@ -333,11 +334,10 @@ function allBranchesMarkup(report, data) {
 
 const exportButton = (report) => {
   const withDetail = report.itemDetail !== false;
+  const label = withDetail ? 'Unduh CSV + Rincian Barang' : report.xlsx ? 'Unduh XLSX' : 'Unduh CSV';
   return `<button type="button" class="btn btn--quiet btn--small" data-action="${
     withDetail ? 'export-detailed' : 'export-plain'
-  }" data-report="${esc(report.id)}" id="btn-export">${
-    withDetail ? 'Unduh CSV + Rincian Barang' : 'Unduh CSV'
-  }</button>`;
+  }" data-report="${esc(report.id)}" id="btn-export">${label}</button>`;
 };
 
 function panelMarkup(report) {
@@ -721,10 +721,52 @@ async function pullInvoiceDetails(targetInvoices, onProgress) {
   return details;
 }
 
-async function exportReportCsv(reportId, buttonEl) {
+function exportReportXlsx(report, data, buttonEl) {
+  const originalText = buttonEl ? buttonEl.textContent : 'Unduh XLSX';
+  if (buttonEl) {
+    buttonEl.disabled = true;
+    buttonEl.textContent = 'Menyiapkan XLSX...';
+  }
+
+  try {
+    const groups =
+      data.mode === 'all'
+        ? (data.groups ?? [])
+            .filter((group) => !group.error)
+            .map((group) => ({ name: group.name, rows: group.rows ?? [] }))
+        : [{ name: branchName() || state.branch || 'Cabang', rows: data.rows ?? [] }];
+
+    const bytes = buildArWorkbook(report.columns, groups);
+    const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const branchSlug = isAllBranches() ? 'semua-cabang' : state.branch || 'cabang';
+    const todayIso = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `${report.id}_${branchSlug}_${todayIso}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (error) {
+    alert(`Gagal membuat XLSX: ${error.message}`);
+  } finally {
+    if (buttonEl) {
+      buttonEl.disabled = false;
+      buttonEl.textContent = originalText;
+    }
+  }
+}
+
+async function exportReport(reportId, buttonEl) {
   const report = reportById(reportId);
   const data = state.panel.data;
   if (!report || !data) return;
+
+  if (report.xlsx) {
+    exportReportXlsx(report, data, buttonEl);
+    return;
+  }
 
   const withDetail = report.itemDetail !== false;
   const originalText = buttonEl ? buttonEl.textContent : withDetail ? 'Unduh CSV + Rincian Barang' : 'Unduh CSV';
@@ -902,7 +944,7 @@ document.addEventListener('click', (event) => {
   if (action === 'open-connect') dialog.showModal();
   if (action === 'close-dialog') dialog.close();
   if (action === 'retry') retryReport(trigger.dataset.report);
-  if (action === 'export-detailed' || action === 'export-plain') exportReportCsv(trigger.dataset.report, trigger);
+  if (action === 'export-detailed' || action === 'export-plain') exportReport(trigger.dataset.report, trigger);
   if (action === 'reset-range') {
     const reportId = trigger.dataset.report;
     state.filters[reportId] = { from: '', to: '', items: '' };

@@ -22,7 +22,8 @@ export const REPORTS = [
     columns: ['Pelanggan', 'Nomor faktur', 'Tanggal', 'Total', 'Piutang', 'Pembayaran', 'Umur tagihan'],
     cadence: 'Harian',
     dateType: 'single',
-    itemDetail: false
+    itemDetail: false,
+    xlsx: true
   },
   {
     id: 'rekap-barang',
