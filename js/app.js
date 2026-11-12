@@ -1,6 +1,6 @@
 import { REPORTS, GROUPS } from './data.js';
 import { fetchBranches, fetchReport, fetchInvoices, ApiError } from './api.js';
-import { buildArWorkbook } from '../lib/ar-export.js';
+import { arDateLabel, buildArWorkbook } from '../lib/ar-export.js';
 
 const main = document.getElementById('main');
 const dialog = document.getElementById('connect-dialog');
@@ -737,7 +737,7 @@ function exportReportXlsx(report, data, buttonEl) {
         : [{ name: branchName() || state.branch || 'Cabang', rows: data.rows ?? [] }];
 
     const filters = reportFilters(report.id);
-    const asOf = filters.to ? filters.to.split('-').reverse().join('/') : '';
+    const asOf = filters.to ? arDateLabel(filters.to) : '';
     const bytes = buildArWorkbook(report.columns, groups, { asOf });
     const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     const url = URL.createObjectURL(blob);

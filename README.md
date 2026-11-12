@@ -243,8 +243,9 @@ pemanggilan Accurate maupun invocation Vercel untuk rincian.
 Laporan **Faktur penjualan belum lunas** memakai `xlsx: true` di `js/data.js`.
 Tombolnya menjadi **Unduh XLSX** dan menghasilkan:
 
-- Setiap sheet diberi banner **`AR per tanggal DD/MM/YYYY`** sesuai tanggal yang
-  dipilih di form, supaya periode datanya tegas.
+- Setiap sheet diberi banner **`AR per tanggal DD/MM/YYYY`** memakai **tanggal
+  tarik (tanggal form + 1 hari)**, karena AR ditarik H+1 — misalnya form 11/11
+  menghasilkan banner 12/11.
 - Sheet **Dashboard AR** paling depan: baris **Semua Cabang**, lalu total per
   cabang (jumlah faktur, Total, Piutang, Pembayaran).
 - Sheet **Dashboard AR > 30 Hari**: ringkasan yang sama, khusus faktur dengan
