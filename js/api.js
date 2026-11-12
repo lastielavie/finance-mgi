@@ -167,3 +167,38 @@ export async function fetchInvoices(branchId, numbers) {
 
   throw new ApiError('ACCURATE_UNKNOWN', 'Gagal menarik rincian faktur.', 'Percobaan ulang habis.');
 }
+
+export async function fetchDaily(branches, date) {
+  if (!connection.configured || !connection.baseUrl) {
+    throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
+  }
+
+  const params = new URLSearchParams();
+  if (date) params.set('date', date);
+  if (Array.isArray(branches) && branches.length) params.set('branches', branches.join(','));
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const response = await fetch(`${connection.baseUrl}/daily?${params}`, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(60_000)
+      });
+
+      if (!response.ok) throw await readError(response);
+
+      const payload = await response.json();
+      return {
+        mode: 'single',
+        date: payload.date ?? date,
+        rows: Array.isArray(payload.rows) ? payload.rows : [],
+        groups: Array.isArray(payload.groups) ? payload.groups : [],
+        summary: payload.summary ?? { total: 0, ok: 0, failed: 0 }
+      };
+    } catch (error) {
+      if (!isTransient(error) || attempt === 2) throw error;
+      await sleep(400 * 2 ** attempt);
+    }
+  }
+
+  throw new ApiError('ACCURATE_UNKNOWN', 'Gagal menarik rekap harian.', 'Percobaan ulang habis.');
+}

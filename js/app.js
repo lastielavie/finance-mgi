@@ -1,6 +1,7 @@
 import { REPORTS, GROUPS } from './data.js';
-import { fetchBranches, fetchReport, fetchInvoices, ApiError } from './api.js';
+import { fetchBranches, fetchReport, fetchInvoices, fetchDaily, ApiError } from './api.js';
 import { arDateLabel, buildArWorkbook } from '../lib/ar-export.js';
+import { buildDailyWorkbook } from '../lib/daily-export.js';
 
 const main = document.getElementById('main');
 const dialog = document.getElementById('connect-dialog');
@@ -25,7 +26,13 @@ const pad = (n) => String(n).padStart(2, '0');
 const branchName = () => state.branches.find((branch) => branch.id === state.branch)?.name ?? '';
 const isAllBranches = () => state.branch === '*';
 const branchScope = () => (isAllBranches() ? 'semua cabang' : branchName() || 'cabang ini');
-const reportFilters = (id) => state.filters[id] ?? { from: '', to: '', items: '' };
+const reportFilters = (id) => state.filters[id] ?? { from: '', to: '', items: '', branches: [] };
+const reportScope = (report) => {
+  if (!report.daily) return branchScope();
+  const selected = reportFilters(report.id).branches;
+  const count = Array.isArray(selected) && selected.length ? selected.length : state.branches.length;
+  return `${count} cabang`;
+};
 
 const formatAmount = (value) => {
   const number = Number(value);
@@ -203,10 +210,37 @@ function renderList() {
 
 /* ---------- detail view ---------- */
 
+function branchPickerMarkup(report, selected) {
+  if (!report.daily) return '';
+
+  const ids = new Set(
+    Array.isArray(selected) && selected.length ? selected : state.branches.map((branch) => branch.id)
+  );
+  const options = state.branches.length
+    ? state.branches
+        .map(
+          (branch) =>
+            `<label><input type="checkbox" name="branches" value="${esc(branch.id)}" ${
+              ids.has(branch.id) ? 'checked' : ''
+            }> ${esc(branch.name)}</label>`
+        )
+        .join('')
+    : '<span class="field__label">Daftar cabang belum dimuat.</span>';
+
+  return `<div class="field field--wide">
+    <span class="field__label">Cabang yang dibuat</span>
+    <div class="branch-picker">${options}</div>
+    <div class="branch-picker__actions">
+      <button type="button" class="btn btn--quiet btn--small" data-action="daily-select-all">Pilih semua</button>
+      <button type="button" class="btn btn--quiet btn--small" data-action="daily-clear">Kosongkan</button>
+    </div>
+  </div>`;
+}
+
 function filterMarkup(report) {
   if (!report.dateType && !report.dateRange) return '';
 
-  const { from, to, items } = reportFilters(report.id);
+  const { from, to, items, branches } = reportFilters(report.id);
   const isSingle = report.dateType === 'single';
   const itemField = report.itemSummary
     ? `<div class="field">
@@ -221,6 +255,7 @@ function filterMarkup(report) {
         <label class="field__label" for="as-of-date">Per tanggal</label>
         <input class="field__input" id="as-of-date" name="to" type="date" value="${esc(to)}" required>
       </div>
+      ${branchPickerMarkup(report, branches)}
       <div class="filters__actions">
         <button type="submit" class="btn">Terapkan</button>
         <button type="button" class="btn btn--quiet" data-action="reset-range" data-report="${esc(report.id)}">Reset</button>
@@ -334,7 +369,13 @@ function allBranchesMarkup(report, data) {
 
 const exportButton = (report) => {
   const withDetail = report.itemDetail !== false;
-  const label = withDetail ? 'Unduh CSV + Rincian Barang' : report.xlsx ? 'Unduh XLSX' : 'Unduh CSV';
+  const label = report.daily
+    ? 'Unduh Daily XLSX'
+    : withDetail
+      ? 'Unduh CSV + Rincian Barang'
+      : report.xlsx
+        ? 'Unduh XLSX'
+        : 'Unduh CSV';
   return `<button type="button" class="btn btn--quiet btn--small" data-action="${
     withDetail ? 'export-detailed' : 'export-plain'
   }" data-report="${esc(report.id)}" id="btn-export">${label}</button>`;
@@ -347,7 +388,7 @@ function panelMarkup(report) {
     return `<div class="panel__label">Menarik data</div>
       <div class="loading" role="status">
         <span class="loading__track" aria-hidden="true"><span class="loading__bar"></span></span>
-        <span>${panel.progress ? esc(panel.progress) : `Menghubungi Accurate.id untuk ${esc(report.title.toLowerCase())} di ${esc(branchScope())}`}</span>
+        <span>${panel.progress ? esc(panel.progress) : `Menghubungi Accurate.id untuk ${esc(report.title.toLowerCase())} di ${esc(reportScope(report))}`}</span>
       </div>`;
   }
 
@@ -391,10 +432,10 @@ function panelMarkup(report) {
   const instruction = isSingle
     ? `Tentukan <strong>Per tanggal</strong> pada form di atas, lalu klik tombol <strong>Terapkan</strong> untuk menarik data ${esc(
         report.title.toLowerCase()
-      )} di ${esc(branchScope())}.`
+      )} di ${esc(reportScope(report))}.`
     : `Tentukan <strong>Dari tanggal</strong> dan <strong>Sampai tanggal</strong> pada form di atas, lalu klik tombol <strong>Terapkan</strong> untuk menarik data ${esc(
         report.title.toLowerCase()
-      )} di ${esc(branchScope())}.`;
+      )} di ${esc(reportScope(report))}.`;
 
   return `<div class="panel__label">${isSingle ? 'Menunggu tanggal' : 'Menunggu input tanggal'}</div>
     <h2 class="panel__title">${isSingle ? 'Pilih tanggal posisi laporan' : 'Pilih rentang tanggal untuk menampilkan data'}</h2>
@@ -430,7 +471,9 @@ function renderDetail(id) {
       <h2 class="rail__title" id="keterangan-title">Keterangan</h2>
       <dl class="meta">
         <dt>Sumber data</dt><dd>Accurate.id, modul ${esc(report.module)}</dd>
-        <dt>Cabang</dt><dd>${esc(isAllBranches() ? 'Semua cabang' : branchName() || 'Belum ada cabang')}</dd>
+        <dt>Cabang</dt><dd>${esc(
+          report.daily ? reportScope(report) : isAllBranches() ? 'Semua cabang' : branchName() || 'Belum ada cabang'
+        )}</dd>
         <dt>Frekuensi</dt><dd>${esc(report.cadence)}</dd>
         <dt>Kolom</dt><dd>${report.columns.map(esc).join(', ')}</dd>
         <dt>Status</dt><dd id="meta-status">${state.connected ? 'Tersambung' : 'Menunggu koneksi API'}</dd>
@@ -594,11 +637,18 @@ async function retryReport(id) {
   paintPanel(report);
 
   try {
-    const data = report.itemSummary
-      ? await fetchItemSummary(report)
-      : await fetchReport(id, state.branch, reportFilters(id));
+    const filters = reportFilters(id);
+    const data = report.daily
+      ? await fetchDaily(filters.branches, filters.to)
+      : report.itemSummary
+        ? await fetchItemSummary(report)
+        : await fetchReport(id, state.branch, filters);
     state.panel = { status: 'ready', data };
-    state.connected = data.mode === 'all' ? data.groups.some((group) => !group.error) : true;
+    state.connected = report.daily
+      ? (data.groups ?? []).some((group) => !group.error)
+      : data.mode === 'all'
+        ? data.groups.some((group) => !group.error)
+        : true;
   } catch (error) {
     state.panel = { status: 'error', error };
     state.connected = false;
@@ -760,10 +810,45 @@ function exportReportXlsx(report, data, buttonEl) {
   }
 }
 
+function exportDailyXlsx(report, data, buttonEl) {
+  const originalText = buttonEl ? buttonEl.textContent : 'Unduh Daily XLSX';
+  if (buttonEl) {
+    buttonEl.disabled = true;
+    buttonEl.textContent = 'Menyiapkan XLSX...';
+  }
+
+  try {
+    const dateIso = data.date || reportFilters(report.id).to;
+    const dateLabel = dateIso ? dateIso.split('-').reverse().join('/') : '';
+    const bytes = buildDailyWorkbook({ dateIso, dateLabel, groups: data.groups ?? [] });
+    const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${report.id}_${dateIso || 'tanpa-tanggal'}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (error) {
+    alert(`Gagal membuat XLSX: ${error.message}`);
+  } finally {
+    if (buttonEl) {
+      buttonEl.disabled = false;
+      buttonEl.textContent = originalText;
+    }
+  }
+}
+
 async function exportReport(reportId, buttonEl) {
   const report = reportById(reportId);
   const data = state.panel.data;
   if (!report || !data) return;
+
+  if (report.daily) {
+    exportDailyXlsx(report, data, buttonEl);
+    return;
+  }
 
   if (report.xlsx) {
     exportReportXlsx(report, data, buttonEl);
@@ -947,9 +1032,17 @@ document.addEventListener('click', (event) => {
   if (action === 'close-dialog') dialog.close();
   if (action === 'retry') retryReport(trigger.dataset.report);
   if (action === 'export-detailed' || action === 'export-plain') exportReport(trigger.dataset.report, trigger);
+  if (action === 'daily-select-all' || action === 'daily-clear') {
+    const form = trigger.closest('form.filters');
+    if (form) {
+      form.querySelectorAll('input[name="branches"]').forEach((input) => {
+        input.checked = action === 'daily-select-all';
+      });
+    }
+  }
   if (action === 'reset-range') {
     const reportId = trigger.dataset.report;
-    state.filters[reportId] = { from: '', to: '', items: '' };
+    state.filters[reportId] = { from: '', to: '', items: '', branches: [] };
     const form = trigger.closest('form.filters');
     if (form) form.reset();
     state.panel = { status: 'idle' };
@@ -976,13 +1069,20 @@ document.addEventListener('submit', (event) => {
   const from = (formData.get('from') ?? '').trim();
   const to = (formData.get('to') ?? '').trim();
   const items = (formData.get('items') ?? '').trim();
+  const branches = formData.getAll('branches').map(String);
 
   if (from && to && from > to) {
     alert('Tanggal awal tidak boleh melewati tanggal akhir.');
     return;
   }
 
-  state.filters[reportId] = { from, to, items };
+  const report = reportById(reportId);
+  if (report?.daily && !branches.length) {
+    alert('Pilih minimal satu cabang.');
+    return;
+  }
+
+  state.filters[reportId] = { from, to, items, branches };
   retryReport(reportId);
 });
 

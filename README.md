@@ -30,8 +30,8 @@ npx vercel dev
 | --- | --- |
 | `index.html` | Kerangka halaman, masthead, baris cabang, footer, modal bantuan, dialog rincian faktur |
 | `css/app.css` | Seluruh tampilan, termasuk breakpoint 860px dan 620px |
-| `js/data.js` | 3 laporan dalam 1 kelompok: judul, modul, ringkasan, kolom, frekuensi |
-| `js/api.js` | Panggilan `/branches`, `/report`, `/invoice`, dan `/invoices`, termasuk pesan error |
+| `js/data.js` | 4 laporan dalam 2 kelompok: judul, modul, ringkasan, kolom, frekuensi |
+| `js/api.js` | Panggilan `/branches`, `/report`, `/invoice`, `/invoices`, dan `/daily`, termasuk pesan error |
 | `js/app.js` | Routing hash, filter kelompok, pencarian, pemilih cabang, filter tanggal, unduh CSV, modal rincian faktur |
 | `lib/accurate.js` | Tanda tangan request, penemuan host, dan helper baca data per cabang |
 | `lib/fanout.js` | Pembatas konkurensi untuk menarik beberapa cabang sekaligus |
@@ -39,10 +39,13 @@ npx vercel dev
 | `lib/invoice.js` | Helper rincian item, retry untuk 429/5xx/timeout, dan throttle 8 request/detik per cabang |
 | `lib/xlsx.js` | Generator XLSX minimal tanpa dependensi: multi-sheet, header berwarna, border, angka |
 | `lib/ar-export.js` | Penyusun workbook AR: sheet Dashboard AR + satu sheet per cabang |
+| `lib/coa-map.js` | Mapping COA Kas & Bank per cabang, diekstrak dari JSON Accurate-Journal |
+| `lib/daily-export.js` | Workbook Daily Kas & Bank: blok per cabang, formula Selisih, Ringkasan, Mapping COA |
 | `api/branches.js` | `GET /api/branches`, daftar cabang tanpa kredensial |
 | `api/report.js` | `GET /api/report?branch=&report=`, satu-satunya pintu data, termasuk `branch=*` |
 | `api/invoice.js` | `GET /api/invoice?branch=&number=`, rincian item satu faktur |
 | `api/invoices.js` | `POST /api/invoices` dengan `{ branch, numbers }`, rincian hingga 50 faktur sekali jalan |
+| `api/daily.js` | `GET /api/daily?date=&branches=`, uang masuk Kas & Bank per cabang |
 | `scripts/check-accurate.mjs` | Uji API token, host database, dan satu endpoint dari terminal |
 | `serve.mjs` | Server pengujian lokal tanpa dependensi yang menjalankan frontend dan fungsi `/api` |
 
@@ -259,6 +262,29 @@ Tombolnya menjadi **Unduh XLSX** dan menghasilkan:
 
 `lib/xlsx.js` menulis XLSX tanpa library eksternal (ZIP store-only + XML),
 sedangkan `lib/ar-export.js` menyusun data dashboard dan sheet cabang.
+
+## Daily kas & bank
+
+Laporan `daily-kas-bank` menarik mutasi akun Kas/Bank per tanggal dari
+`glaccount/history.do`. Yang dihitung hanya uang masuk:
+
+- `SPY` (Penerimaan Penjualan) debit untuk **Kas Di Kasir, EDC, BSI OPS, QRIS,
+  OV, dan AR**.
+- Khusus **QRIS**: `SPY` + `PPY` (Pembayaran Pembelian) debit, sesuai mutasi
+  rekening QRIS.
+- Baris **OV/AR** = SPY debit `Kas OV Diluar AR` + `Kas AR Diluar OV`.
+
+COA per cabang diambil dari `lib/coa-map.js` (hasil ekstraksi
+`Pandora-Stack/Tools/Accurate-Journal/data/accounts/*.json`). Di form Daily bisa
+memilih beberapa cabang lewat checkbox; `mgi-lima` tidak termasuk cabang daily.
+
+Output XLSX berisi:
+
+- Sheet `Daily <tanggal>` dengan blok per cabang seperti layout Book1: Data
+  Accurate terisi otomatis, Data Actual dikosongkan, Selisih memakai formula,
+  dan selisih ≠ 0 diberi warna pink.
+- Sheet `Ringkasan`: total per cabang dan grand total.
+- Sheet `Mapping COA`: daftar akun yang dipakai tiap cabang.
 
 ## Rekap barang
 

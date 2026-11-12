@@ -5,6 +5,9 @@
     },
     "api/invoices.js": {
       "maxDuration": 30
+    },
+    "api/daily.js": {
+      "maxDuration": 30
     }
   }
 }

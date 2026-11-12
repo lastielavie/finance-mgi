@@ -1,6 +1,9 @@
 // Daftar laporan ASAPMGI. Setiap laporan menyebut sumber modul dan kolom
 // yang akan tampil, supaya integrasi Accurate.id punya target jelas.
-export const GROUPS = [{ id: 'penjualan', title: 'Penjualan' }];
+export const GROUPS = [
+  { id: 'penjualan', title: 'Penjualan' },
+  { id: 'kas-bank', title: 'Kas & Bank' }
+];
 
 export const REPORTS = [
   {
@@ -36,5 +39,17 @@ export const REPORTS = [
     dateType: 'range',
     itemDetail: false,
     itemSummary: true
+  },
+  {
+    id: 'daily-kas-bank',
+    title: 'Daily kas & bank',
+    group: 'kas-bank',
+    module: 'Kas & Bank',
+    summary: 'Uang masuk Kas & Bank dari penerimaan penjualan dan pembayaran pembelian QRIS.',
+    columns: ['Cabang', 'Kas Di Kasir', 'EDC', 'BSI OPS', 'QRIS', 'OV/AR', 'Total'],
+    cadence: 'Harian',
+    dateType: 'single',
+    itemDetail: false,
+    daily: true
   }
 ];
