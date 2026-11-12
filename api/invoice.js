@@ -1,4 +1,5 @@
-import { getSession, accurateGet, ApiError } from '../lib/accurate.js';
+import { getSession, ApiError } from '../lib/accurate.js';
+import { fetchInvoiceDetail } from '../lib/invoice.js';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -21,36 +22,14 @@ export default async function handler(req, res) {
 
   try {
     const session = await getSession(branch);
-    const payload = await accurateGet(session, 'sales-invoice/detail.do', { number });
-    const invoice = payload.d ?? {};
-
-    if (!invoice.number) {
-      res.status(404).json({
-        error: 'INVOICE_NOT_FOUND',
-        detail: `Faktur ${number} tidak ditemukan di database cabang ini.`
-      });
+    const result = await fetchInvoiceDetail(session, number);
+    res.status(200).json(result);
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'INVOICE_NOT_FOUND') {
+      res.status(404).json({ error: error.code, detail: error.message });
       return;
     }
 
-    const items = (Array.isArray(invoice.detailItem) ? invoice.detailItem : []).map((item) => ({
-      code: item.item?.no ?? '',
-      name: item.detailName ?? item.item?.name ?? '',
-      quantity: Number(item.quantity ?? 0),
-      unit: item.availableItemUnitName ?? item.itemUnit?.name ?? '',
-      price: Number(item.unitPrice ?? 0),
-      total: Number(item.totalPrice ?? 0)
-    }));
-
-    res.status(200).json({
-      invoice: {
-        number: invoice.number,
-        customer: invoice.customer?.name ?? '',
-        date: invoice.transDateView ?? invoice.transDate ?? '',
-        total: Number(invoice.totalAmount ?? 0)
-      },
-      items
-    });
-  } catch (error) {
     const status = error instanceof ApiError && error.code === 'BRANCH_NOT_CONFIGURED' ? 503 : 502;
     res.status(status).json({
       error: error instanceof ApiError ? error.code : 'ACCURATE_UNKNOWN',

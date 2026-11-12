@@ -31,14 +31,16 @@ npx vercel dev
 | `index.html` | Kerangka halaman, masthead, baris cabang, footer, modal bantuan, dialog rincian faktur |
 | `css/app.css` | Seluruh tampilan, termasuk breakpoint 860px dan 620px |
 | `js/data.js` | 2 laporan dalam 1 kelompok: judul, modul, ringkasan, kolom, frekuensi |
-| `js/api.js` | Panggilan `/branches`, `/report`, dan `/invoice`, termasuk pesan error |
+| `js/api.js` | Panggilan `/branches`, `/report`, `/invoice`, dan `/invoices`, termasuk pesan error |
 | `js/app.js` | Routing hash, filter kelompok, pencarian, pemilih cabang, filter tanggal, unduh CSV, modal rincian faktur |
 | `lib/accurate.js` | Tanda tangan request, penemuan host, dan helper baca data per cabang |
 | `lib/fanout.js` | Pembatas konkurensi untuk menarik beberapa cabang sekaligus |
 | `lib/mapping.js` | Pemetaan laporan ke endpoint Accurate, saat ini dua laporan faktur penjualan |
+| `lib/invoice.js` | Helper rincian item, retry untuk 429/5xx/timeout, dan throttle 8 request/detik per cabang |
 | `api/branches.js` | `GET /api/branches`, daftar cabang tanpa kredensial |
 | `api/report.js` | `GET /api/report?branch=&report=`, satu-satunya pintu data, termasuk `branch=*` |
 | `api/invoice.js` | `GET /api/invoice?branch=&number=`, rincian item satu faktur |
+| `api/invoices.js` | `POST /api/invoices` dengan `{ branch, numbers }`, rincian hingga 50 faktur sekali jalan |
 | `scripts/check-accurate.mjs` | Uji API token, host database, dan satu endpoint dari terminal |
 | `serve.mjs` | Server pengujian lokal tanpa dependensi yang menjalankan frontend dan fungsi `/api` |
 
@@ -210,6 +212,29 @@ Konsekuensinya:
 - **Sebagian gagal**: status di masthead menjadi "Tersambung" kalau minimal satu
   cabang berhasil, dan blok cabang yang gagal menampilkan kode serta keterangan
   yang bisa ditindaklanjuti.
+
+## Menarik rincian item untuk CSV
+
+`sales-invoice/list.do` tidak mengembalikan `detailItem` walau diminta lewat
+`fields`, jadi rincian barang tetap harus diambil per faktur dengan
+`sales-invoice/detail.do`. Supaya tidak menjadi satu invocation serverless per
+faktur, ekspor "CSV + Rincian Barang" memakai `POST /api/invoices`:
+
+1. Klien mengelompokkan nomor faktur per cabang, lalu mengirim batch maksimal 50
+   nomor per permintaan.
+2. Batch satu cabang dikerjakan berurutan, sedangkan batch cabang berbeda boleh
+   berjalan bersamaan (maksimal 6 cabang) agar proses paralel per token tetap di
+   bawah 8.
+3. Setiap permintaan di server diberi jarak 125 ms per cabang, jadi laju tiap
+   token tidak melewati 8 request/detik.
+4. 429, 5xx, dan timeout dicoba ulang maksimal tiga kali di server. Nomor yang
+   masih gagal diulang satu putaran di klien; kalau tetap gagal, barisnya tetap
+   muncul dengan kolom item kosong.
+
+Laporan yang tidak membutuhkan rincian barang cukup diberi `itemDetail: false`
+di `js/data.js` (contoh: `faktur-belum-lunas`). Tombolnya menjadi **Unduh CSV**
+dan tidak memanggil `/api/invoices` sama sekali, jadi tidak ada tambahan
+pemanggilan Accurate maupun invocation Vercel untuk rincian.
 
 ## Yang perlu dicek saat integrasi
 

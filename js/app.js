@@ -1,5 +1,5 @@
 import { REPORTS, GROUPS } from './data.js';
-import { fetchBranches, fetchReport, fetchInvoice, ApiError } from './api.js';
+import { fetchBranches, fetchReport, fetchInvoices, ApiError } from './api.js';
 
 const main = document.getElementById('main');
 const dialog = document.getElementById('connect-dialog');
@@ -306,10 +306,14 @@ function allBranchesMarkup(report, data) {
     </div>`;
 }
 
-const exportButton = (report) =>
-  `<button type="button" class="btn btn--quiet btn--small" data-action="export-detailed" data-report="${esc(
-    report.id
-  )}" id="btn-export-detailed">Unduh CSV + Rincian Barang</button>`;
+const exportButton = (report) => {
+  const withDetail = report.itemDetail !== false;
+  return `<button type="button" class="btn btn--quiet btn--small" data-action="${
+    withDetail ? 'export-detailed' : 'export-plain'
+  }" data-report="${esc(report.id)}" id="btn-export">${
+    withDetail ? 'Unduh CSV + Rincian Barang' : 'Unduh CSV'
+  }</button>`;
+};
 
 function panelMarkup(report) {
   const panel = state.panel;
@@ -468,12 +472,13 @@ async function retryReport(id) {
   if (route.view === 'detail' && route.id === id) paintPanel(report);
 }
 
-async function exportDetailedReportCsv(reportId, buttonEl) {
+async function exportReportCsv(reportId, buttonEl) {
   const report = reportById(reportId);
   const data = state.panel.data;
   if (!report || !data) return;
 
-  const originalText = buttonEl ? buttonEl.textContent : 'Unduh CSV + Rincian Barang';
+  const withDetail = report.itemDetail !== false;
+  const originalText = buttonEl ? buttonEl.textContent : withDetail ? 'Unduh CSV + Rincian Barang' : 'Unduh CSV';
   if (buttonEl) {
     buttonEl.disabled = true;
   }
@@ -523,108 +528,179 @@ async function exportDetailedReportCsv(reportId, buttonEl) {
       return;
     }
 
-    const CONCURRENCY = 6;
-    let completed = 0;
-    const updateProgress = () => {
-      if (buttonEl) {
-        buttonEl.textContent = `Menarik rincian (${completed}/${targetInvoices.length})...`;
-      }
-    };
-    updateProgress();
+    const details = new Map();
 
-    let currentIndex = 0;
-    const detailedMap = new Map();
+    if (withDetail) {
+      const BATCH_SIZE = 50;
+      const BRANCH_CONCURRENCY = 6;
+      const MAX_RETRY_PASSES = 1;
 
-    const workers = Array.from({ length: Math.min(CONCURRENCY, targetInvoices.length) }, async () => {
-      while (currentIndex < targetInvoices.length) {
-        const idx = currentIndex++;
-        const item = targetInvoices[idx];
-        const cacheKey = `${item.branchId}:${item.number}`;
-        try {
-          const res = await fetchInvoice(item.branchId, item.number);
-          detailedMap.set(cacheKey, res);
-        } catch (err) {
-          detailedMap.set(cacheKey, { error: err.message });
+      let completed = 0;
+      let progressLabel = 'Menarik rincian';
+
+      const updateProgress = () => {
+        if (buttonEl) {
+          buttonEl.textContent = `${progressLabel} (${completed}/${targetInvoices.length})...`;
         }
-        completed++;
-        updateProgress();
-      }
-    });
+      };
+      updateProgress();
 
-    await Promise.all(workers);
+      const byBranch = new Map();
+      const queueBranch = (items) => {
+        byBranch.clear();
+        for (const item of items) {
+          const numbers = byBranch.get(item.branchId) ?? [];
+          numbers.push(item.number);
+          byBranch.set(item.branchId, numbers);
+        }
+      };
+      queueBranch(targetInvoices);
+
+      const chunk = (items, size) => {
+        const chunks = [];
+        for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size));
+        return chunks;
+      };
+
+      const pullBatch = async (branchId, numbers) => {
+        let batch;
+        try {
+          batch = await fetchInvoices(branchId, numbers);
+        } catch (error) {
+          batch = new Map(numbers.map((number) => [number, { error: { message: error.message } }]));
+        }
+
+        for (const [number, value] of batch) {
+          details.set(`${branchId}:${number}`, value);
+        }
+        completed += numbers.length;
+        updateProgress();
+      };
+
+      const pullAll = async () => {
+        const branchIds = [...byBranch.keys()];
+        let cursor = 0;
+
+        const runners = Array.from({ length: Math.min(BRANCH_CONCURRENCY, branchIds.length) }, async () => {
+          while (true) {
+            const index = cursor;
+            cursor += 1;
+            if (index >= branchIds.length) return;
+
+            const branchId = branchIds[index];
+            // Batch satu cabang dikerjakan berurutan supaya proses paralel per
+            // token tetap di bawah batas Accurate (8) walau batch lain berjalan.
+            for (const numbers of chunk(byBranch.get(branchId), BATCH_SIZE)) {
+              await pullBatch(branchId, numbers);
+            }
+          }
+        });
+
+        await Promise.all(runners);
+      };
+
+      await pullAll();
+
+      for (let pass = 0; pass < MAX_RETRY_PASSES; pass += 1) {
+        const failed = targetInvoices.filter((item) => {
+          const value = details.get(`${item.branchId}:${item.number}`);
+          return !value || value.error;
+        });
+        if (!failed.length) break;
+
+        queueBranch(failed);
+        completed = targetInvoices.length - failed.length;
+        progressLabel = 'Mengulang rincian';
+        updateProgress();
+        await pullAll();
+      }
+    }
 
     const isAll = data.mode === 'all';
-    const headers = isAll
-      ? [
-          'Cabang',
-          'Nomor Faktur',
-          'Tanggal',
-          'Pelanggan',
-          'Status / Keterangan',
-          'Kode Barang',
-          'Nama Barang',
-          'Kuantitas',
-          'Satuan',
-          'Harga Satuan',
-          'Total Barang',
-          'Total Faktur'
-        ]
-      : [
-          'Nomor Faktur',
-          'Tanggal',
-          'Pelanggan',
-          'Status / Keterangan',
-          'Kode Barang',
-          'Nama Barang',
-          'Kuantitas',
-          'Satuan',
-          'Harga Satuan',
-          'Total Barang',
-          'Total Faktur'
-        ];
+    let headers;
+
+    if (withDetail) {
+      headers = isAll
+        ? [
+            'Cabang',
+            'Nomor Faktur',
+            'Tanggal',
+            'Pelanggan',
+            'Status / Keterangan',
+            'Kode Barang',
+            'Nama Barang',
+            'Kuantitas',
+            'Satuan',
+            'Harga Satuan',
+            'Total Barang',
+            'Total Faktur'
+          ]
+        : [
+            'Nomor Faktur',
+            'Tanggal',
+            'Pelanggan',
+            'Status / Keterangan',
+            'Kode Barang',
+            'Nama Barang',
+            'Kuantitas',
+            'Satuan',
+            'Harga Satuan',
+            'Total Barang',
+            'Total Faktur'
+          ];
+    } else {
+      headers = isAll ? ['Cabang', ...report.columns] : [...report.columns];
+    }
 
     const lines = [headers.map(escapeCsv).join(',')];
 
-    for (const item of targetInvoices) {
-      const cacheKey = `${item.branchId}:${item.number}`;
-      const detail = detailedMap.get(cacheKey) || {};
-      const invData = detail.invoice || {};
-      const items = Array.isArray(detail.items) ? detail.items : [];
+    if (!withDetail) {
+      for (const item of targetInvoices) {
+        const row = isAll ? [item.branchName, ...item.row] : item.row;
+        lines.push(row.map(escapeCsv).join(','));
+      }
+    } else {
+      for (const item of targetInvoices) {
+        const cacheKey = `${item.branchId}:${item.number}`;
+        const detail = details.get(cacheKey) || {};
+        const invData = detail.invoice || {};
+        const items = Array.isArray(detail.items) ? detail.items : [];
 
-      // Ambil kolom berdasarkan posisi di report.columns, jangan hardcode index
-      const cols = report.columns;
-      const colIdx = (name) => cols.findIndex((c) => c.toLowerCase().includes(name));
-      const rowVal = (idx) => (Array.isArray(item.row) && idx >= 0 ? item.row[idx] ?? '' : '');
+        // Ambil kolom berdasarkan posisi di report.columns, jangan hardcode index
+        const cols = report.columns;
+        const colIdx = (name) => cols.findIndex((c) => c.toLowerCase().includes(name));
+        const rowVal = (idx) => (Array.isArray(item.row) && idx >= 0 ? item.row[idx] ?? '' : '');
 
-      const transDate = invData.date || rowVal(colIdx('tanggal'));
-      const customerIdx = colIdx('pelanggan');
-      const customer = invData.customer || rowVal(customerIdx);
-      // Kolom terakhir sebagai "keterangan" (Status untuk faktur-penjualan, Umur tagihan untuk belum-lunas)
-      const status = rowVal(cols.length - 1);
-      const totalInvoice = Number(invData.total ?? 0);
+        const transDate = invData.date || rowVal(colIdx('tanggal'));
+        const customerIdx = colIdx('pelanggan');
+        const customer = invData.customer || rowVal(customerIdx);
+        // Kolom terakhir sebagai "keterangan" (Status untuk faktur-penjualan, Umur tagihan untuk belum-lunas)
+        const status = rowVal(cols.length - 1);
+        const totalInvoice = Number(invData.total ?? 0);
 
-      const baseCols = isAll
-        ? [item.branchName, item.number, transDate, customer, status]
-        : [item.number, transDate, customer, status];
+        const baseCols = isAll
+          ? [item.branchName, item.number, transDate, customer, status]
+          : [item.number, transDate, customer, status];
 
-      if (!items.length) {
-        lines.push([...baseCols, '', '', '0', '', '0', '0', totalInvoice].map(escapeCsv).join(','));
-      } else {
-        for (const it of items) {
-          lines.push(
-            [
-              ...baseCols,
-              it.code || '',
-              it.name || '',
-              it.quantity || 0,
-              it.unit || '',
-              it.price || 0,
-              it.total || 0,
-              totalInvoice
-            ]
-              .map(escapeCsv)
-              .join(',')
-          );
+        if (!items.length) {
+          lines.push([...baseCols, '', '', '0', '', '0', '0', totalInvoice].map(escapeCsv).join(','));
+        } else {
+          for (const it of items) {
+            lines.push(
+              [
+                ...baseCols,
+                it.code || '',
+                it.name || '',
+                it.quantity || 0,
+                it.unit || '',
+                it.price || 0,
+                it.total || 0,
+                totalInvoice
+              ]
+                .map(escapeCsv)
+                .join(',')
+            );
+          }
         }
       }
     }
@@ -635,7 +711,7 @@ async function exportDetailedReportCsv(reportId, buttonEl) {
     const branchSlug = isAllBranches() ? 'semua-cabang' : state.branch || 'cabang';
     const todayIso = new Date().toISOString().slice(0, 10);
     a.href = url;
-    a.download = `${report.id}_rincian_barang_${branchSlug}_${todayIso}.csv`;
+    a.download = `${report.id}_${withDetail ? 'rincian_barang' : 'faktur'}_${branchSlug}_${todayIso}.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -656,7 +732,7 @@ document.addEventListener('click', (event) => {
   if (action === 'open-connect') dialog.showModal();
   if (action === 'close-dialog') dialog.close();
   if (action === 'retry') retryReport(trigger.dataset.report);
-  if (action === 'export-detailed') exportDetailedReportCsv(trigger.dataset.report, trigger);
+  if (action === 'export-detailed' || action === 'export-plain') exportReportCsv(trigger.dataset.report, trigger);
   if (action === 'reset-range') {
     const reportId = trigger.dataset.report;
     state.filters[reportId] = { from: '', to: '' };

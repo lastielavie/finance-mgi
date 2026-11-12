@@ -9,11 +9,12 @@ export const connection = {
 };
 
 export class ApiError extends Error {
-  constructor(code, message, detail) {
+  constructor(code, message, detail, status = null) {
     super(message);
     this.name = 'ApiError';
     this.code = code;
     this.detail = detail;
+    this.status = status;
   }
 }
 
@@ -34,7 +35,7 @@ async function readError(response) {
 
   if (response.status === 503) message = 'Cabang ini belum siap di server.';
   if (response.status === 501) message = 'Laporan ini belum punya pemetaan data.';
-  return new ApiError(code, message, detail);
+  return new ApiError(code, message, detail, response.status);
 }
 
 export async function fetchBranches() {
@@ -114,4 +115,55 @@ export async function fetchInvoice(branchId, number) {
     invoice: payload.invoice ?? {},
     items: Array.isArray(payload.items) ? payload.items : []
   };
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function isTransient(error) {
+  if (error instanceof ApiError) {
+    if (error.status === 429) return true;
+    return error.status !== null && error.status >= 500;
+  }
+  return error instanceof TypeError || error?.name === 'TimeoutError' || error?.name === 'AbortError';
+}
+
+export async function fetchInvoices(branchId, numbers) {
+  if (!connection.configured || !connection.baseUrl) {
+    throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
+  }
+
+  const body = JSON.stringify({ branch: branchId, numbers });
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const response = await fetch(`${connection.baseUrl}/invoices`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body,
+        signal: AbortSignal.timeout(30_000)
+      });
+
+      if (!response.ok) throw await readError(response);
+
+      const payload = await response.json();
+      const details = new Map();
+
+      for (const item of Array.isArray(payload.results) ? payload.results : []) {
+        const number = String(item.number);
+        details.set(
+          number,
+          item.error
+            ? { error: item.error }
+            : { invoice: item.invoice ?? {}, items: Array.isArray(item.items) ? item.items : [] }
+        );
+      }
+
+      return details;
+    } catch (error) {
+      if (!isTransient(error) || attempt === 2) throw error;
+      await sleep(400 * 2 ** attempt);
+    }
+  }
+
+  throw new ApiError('ACCURATE_UNKNOWN', 'Gagal menarik rincian faktur.', 'Percobaan ulang habis.');
 }

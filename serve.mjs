@@ -1,5 +1,5 @@
 // Server untuk pengembangan lokal tanpa dependensi.
-// Menangani berkas statis dan fungsi /api (branches, report, invoice).
+// Menangani berkas statis dan fungsi /api (branches, report, invoice, invoices).
 // Jalankan: node serve.mjs   lalu buka http://localhost:5173
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -31,10 +31,12 @@ async function getApiHandlers() {
       const branches = (await import('./api/branches.js')).default;
       const report = (await import('./api/report.js')).default;
       const invoice = (await import('./api/invoice.js')).default;
+      const invoices = (await import('./api/invoices.js')).default;
       apiHandlers = {
         '/api/branches': branches,
         '/api/report': report,
-        '/api/invoice': invoice
+        '/api/invoice': invoice,
+        '/api/invoices': invoices
       };
     } catch (err) {
       console.warn('Handler API belum aktif:', err.message);
@@ -61,6 +63,18 @@ createServer(async (req, res) => {
   const handler = handlers[url.pathname];
   if (handler) {
     const query = Object.fromEntries(url.searchParams);
+
+    let body;
+    if (req.method === 'POST') {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      try {
+        body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {};
+      } catch {
+        body = null;
+      }
+    }
+
     const fakeRes = {
       statusCode: 200,
       setHeader(key, value) { res.setHeader(key, value); },
@@ -72,7 +86,7 @@ createServer(async (req, res) => {
       }
     };
     try {
-      await handler({ method: req.method, query }, fakeRes);
+      await handler({ method: req.method, query, body }, fakeRes);
     } catch (err) {
       res.statusCode = 500;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');

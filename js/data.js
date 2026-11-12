@@ -21,6 +21,7 @@ export const REPORTS = [
     summary: 'Faktur yang masih berjalan, dipakai sebagai dasar penagihan harian.',
     columns: ['Nomor faktur', 'Tanggal', 'Jatuh tempo', 'Pelanggan', 'Sisa tagihan', 'Umur tagihan'],
     cadence: 'Harian',
-    dateType: 'single'
+    dateType: 'single',
+    itemDetail: false
   }
 ];

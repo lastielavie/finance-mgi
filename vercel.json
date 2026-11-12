@@ -2,6 +2,9 @@
   "functions": {
     "api/report.js": {
       "maxDuration": 30
+    },
+    "api/invoices.js": {
+      "maxDuration": 30
     }
   }
 }
