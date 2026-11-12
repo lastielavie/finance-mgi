@@ -11,7 +11,7 @@ export const REPORTS = [
     summary: 'Semua faktur yang sudah diterbitkan, lengkap dengan pelanggan dan nilai tagihannya.',
     columns: ['Nomor faktur', 'Tanggal', 'Pelanggan', 'Total', 'Sisa tagihan', 'Status'],
     cadence: 'Harian',
-    dateRange: true
+    dateType: 'range'
   },
   {
     id: 'faktur-belum-lunas',
@@ -21,6 +21,6 @@ export const REPORTS = [
     summary: 'Faktur yang masih berjalan, dipakai sebagai dasar penagihan harian.',
     columns: ['Nomor faktur', 'Tanggal', 'Jatuh tempo', 'Pelanggan', 'Sisa tagihan', 'Umur tagihan'],
     cadence: 'Harian',
-    dateRange: true
+    dateType: 'single'
   }
 ];

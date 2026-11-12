@@ -203,10 +203,25 @@ function renderList() {
 /* ---------- detail view ---------- */
 
 function filterMarkup(report) {
-  if (!report.dateRange) return '';
+  if (!report.dateType && !report.dateRange) return '';
 
   const { from, to } = reportFilters(report.id);
-  return `<form class="filters" data-report="${esc(report.id)}">
+  const isSingle = report.dateType === 'single';
+
+  if (isSingle) {
+    return `<form class="filters" data-report="${esc(report.id)}" data-type="single">
+      <div class="field field--date">
+        <label class="field__label" for="as-of-date">Per tanggal</label>
+        <input class="field__input" id="as-of-date" name="to" type="date" value="${esc(to)}" required>
+      </div>
+      <div class="filters__actions">
+        <button type="submit" class="btn">Terapkan</button>
+        <button type="button" class="btn btn--quiet" data-action="reset-range" data-report="${esc(report.id)}">Reset</button>
+      </div>
+    </form>`;
+  }
+
+  return `<form class="filters" data-report="${esc(report.id)}" data-type="range">
     <div class="field field--date">
       <label class="field__label" for="from-date">Dari tanggal</label>
       <input class="field__input" id="from-date" name="from" type="date" value="${esc(from)}" required>
@@ -341,15 +356,18 @@ function panelMarkup(report) {
       ${tableMarkup(report, rows)}`;
   }
 
-  return `<div class="panel__label">Menunggu input tanggal</div>
-    <h2 class="panel__title">Pilih rentang tanggal untuk menampilkan data</h2>
-    <p class="panel__text">${
-      state.branch
-        ? `Tentukan <strong>Dari tanggal</strong> dan <strong>Sampai tanggal</strong> pada form di atas, lalu klik tombol <strong>Terapkan</strong> untuk menarik data ${esc(
-            report.title.toLowerCase()
-          )} di ${esc(branchScope())}.`
-        : 'Pilih cabang terlebih dahulu.'
-    }</p>`;
+  const isSingle = report.dateType === 'single';
+  const instruction = isSingle
+    ? `Tentukan <strong>Per tanggal</strong> pada form di atas, lalu klik tombol <strong>Terapkan</strong> untuk menarik data ${esc(
+        report.title.toLowerCase()
+      )} di ${esc(branchScope())}.`
+    : `Tentukan <strong>Dari tanggal</strong> dan <strong>Sampai tanggal</strong> pada form di atas, lalu klik tombol <strong>Terapkan</strong> untuk menarik data ${esc(
+        report.title.toLowerCase()
+      )} di ${esc(branchScope())}.`;
+
+  return `<div class="panel__label">${isSingle ? 'Menunggu tanggal' : 'Menunggu input tanggal'}</div>
+    <h2 class="panel__title">${isSingle ? 'Pilih tanggal posisi laporan' : 'Pilih rentang tanggal untuk menampilkan data'}</h2>
+    <p class="panel__text">${state.branch ? instruction : 'Pilih cabang terlebih dahulu.'}</p>`;
 }
 
 function paintPanel(report) {
@@ -573,9 +591,16 @@ async function exportDetailedReportCsv(reportId, buttonEl) {
       const invData = detail.invoice || {};
       const items = Array.isArray(detail.items) ? detail.items : [];
 
-      const transDate = invData.date || (Array.isArray(item.row) ? item.row[1] : '');
-      const customer = invData.customer || (Array.isArray(item.row) ? item.row[2] : '');
-      const status = Array.isArray(item.row) ? item.row[5] ?? '' : '';
+      // Ambil kolom berdasarkan posisi di report.columns, jangan hardcode index
+      const cols = report.columns;
+      const colIdx = (name) => cols.findIndex((c) => c.toLowerCase().includes(name));
+      const rowVal = (idx) => (Array.isArray(item.row) && idx >= 0 ? item.row[idx] ?? '' : '');
+
+      const transDate = invData.date || rowVal(colIdx('tanggal'));
+      const customerIdx = colIdx('pelanggan');
+      const customer = invData.customer || rowVal(customerIdx);
+      // Kolom terakhir sebagai "keterangan" (Status untuk faktur-penjualan, Umur tagihan untuk belum-lunas)
+      const status = rowVal(cols.length - 1);
       const totalInvoice = Number(invData.total ?? 0);
 
       const baseCols = isAll
