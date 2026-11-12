@@ -6,6 +6,10 @@
 
 - For report exports, wants a formatted XLSX rather than plain CSV: one sheet per branch, tidy/highlighted headers and data, plus a summary sheet first (total across all branches, then per-branch totals) — "per cabang dibuat sheet masing2 lalu tampilan header dan data rapih. ini sih yg penting". Confidence: 0.6
 
+## Communication
+
+- Wants a short feasibility answer ("bisa gak?") before implementation starts: confirm whether a request is doable and clarify ambiguous scope first, then build. Confidence: 0.65
+
 ## Tooling & Solutions
 
 - Wants solutions delivered through the API — rejects UI-automation/headless-browser, manual Excel export, or similar workarounds when an API path is expected ("maunya via api"). Confidence: 0.6
