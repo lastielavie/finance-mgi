@@ -492,12 +492,13 @@ async function exportReportCsv(reportId, buttonEl) {
       return str;
     };
 
+    const numberIndex = report.columns.findIndex((column) => column.toLowerCase().includes('nomor'));
     const targetInvoices = [];
     if (data.mode === 'all') {
       for (const group of data.groups ?? []) {
         if (group.error || !Array.isArray(group.rows)) continue;
         for (const row of group.rows) {
-          const number = Array.isArray(row) ? row[0] : '';
+          const number = numberIndex >= 0 && Array.isArray(row) ? row[numberIndex] : '';
           if (number) {
             targetInvoices.push({
               branchId: group.id,
