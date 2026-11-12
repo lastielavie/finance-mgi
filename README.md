@@ -40,7 +40,7 @@ npx vercel dev
 | `lib/xlsx.js` | Generator XLSX minimal tanpa dependensi: multi-sheet, header berwarna, border, angka |
 | `lib/ar-export.js` | Penyusun workbook AR: sheet Dashboard AR + satu sheet per cabang |
 | `lib/coa-map.js` | Mapping COA Kas & Bank per cabang, diekstrak dari JSON Accurate-Journal |
-| `lib/daily-export.js` | Workbook Daily Kas & Bank: blok per cabang, formula Selisih, Ringkasan, Mapping COA |
+| `lib/daily-export.js` | Workbook Daily Kas & Bank: satu sheet, blok per cabang persis layout Book1, formula Selisih |
 | `api/branches.js` | `GET /api/branches`, daftar cabang tanpa kredensial |
 | `api/report.js` | `GET /api/report?branch=&report=`, satu-satunya pintu data, termasuk `branch=*` |
 | `api/invoice.js` | `GET /api/invoice?branch=&number=`, rincian item satu faktur |
@@ -278,13 +278,15 @@ COA per cabang diambil dari `lib/coa-map.js` (hasil ekstraksi
 `Pandora-Stack/Tools/Accurate-Journal/data/accounts/*.json`). Di form Daily bisa
 memilih beberapa cabang lewat checkbox; `mgi-lima` tidak termasuk cabang daily.
 
-Output XLSX berisi:
+Output XLSX hanya berisi **satu sheet** dengan nama tanggal (mis. `11`),
+mengikuti layout Book1:
 
-- Sheet `Daily <tanggal>` dengan blok per cabang seperti layout Book1: Data
-  Accurate terisi otomatis, Data Actual dikosongkan, Selisih memakai formula,
-  dan selisih ≠ 0 diberi warna pink.
-- Sheet `Ringkasan`: total per cabang dan grand total.
-- Sheet `Mapping COA`: daftar akun yang dipakai tiap cabang.
+- Blok per cabang berurutan: baris `Cabang`/tanggal, header, lima akun
+  (Kas Di Kasir, EDC, BSI OPS, QRIS, OV/AR), lalu TOTAL.
+- Header biru muda, tanggal kuning, border bawah tipis, format angka accounting.
+- Data Accurate terisi otomatis; Data Actual dikosongkan; Selisih memakai
+  formula dengan font merah.
+- Tidak ada sheet Ringkasan atau Mapping COA di file hasil unduhan.
 
 ## Rekap barang
 
