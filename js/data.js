@@ -23,5 +23,17 @@ export const REPORTS = [
     cadence: 'Harian',
     dateType: 'single',
     itemDetail: false
+  },
+  {
+    id: 'rekap-barang',
+    title: 'Rekap barang',
+    group: 'penjualan',
+    module: 'Penjualan',
+    summary: 'Kuantitas barang terjual per tanggal pada rentang yang dipilih.',
+    columns: ['Tanggal', 'Nama Barang', 'Qty', 'Total Qty'],
+    cadence: 'Harian',
+    dateType: 'range',
+    itemDetail: false,
+    itemSummary: true
   }
 ];

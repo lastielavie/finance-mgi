@@ -24,7 +24,7 @@ const pad = (n) => String(n).padStart(2, '0');
 const branchName = () => state.branches.find((branch) => branch.id === state.branch)?.name ?? '';
 const isAllBranches = () => state.branch === '*';
 const branchScope = () => (isAllBranches() ? 'semua cabang' : branchName() || 'cabang ini');
-const reportFilters = (id) => state.filters[id] ?? { from: '', to: '' };
+const reportFilters = (id) => state.filters[id] ?? { from: '', to: '', items: '' };
 
 const formatAmount = (value) => {
   const number = Number(value);
@@ -205,8 +205,14 @@ function renderList() {
 function filterMarkup(report) {
   if (!report.dateType && !report.dateRange) return '';
 
-  const { from, to } = reportFilters(report.id);
+  const { from, to, items } = reportFilters(report.id);
   const isSingle = report.dateType === 'single';
+  const itemField = report.itemSummary
+    ? `<div class="field">
+        <label class="field__label" for="item-filter">Nama barang</label>
+        <input class="field__input" id="item-filter" name="items" type="text" value="${esc(items ?? '')}" placeholder="Contoh: BATERAI, LCD. Kosongkan untuk semua barang.">
+      </div>`
+    : '';
 
   if (isSingle) {
     return `<form class="filters" data-report="${esc(report.id)}" data-type="single">
@@ -230,6 +236,7 @@ function filterMarkup(report) {
       <label class="field__label" for="to-date">Sampai tanggal</label>
       <input class="field__input" id="to-date" name="to" type="date" value="${esc(to)}" required>
     </div>
+    ${itemField}
     <div class="filters__actions">
       <button type="submit" class="btn">Terapkan</button>
       <button type="button" class="btn btn--quiet" data-action="reset-range" data-report="${esc(report.id)}">Reset</button>
@@ -322,7 +329,7 @@ function panelMarkup(report) {
     return `<div class="panel__label">Menarik data</div>
       <div class="loading" role="status">
         <span class="loading__track" aria-hidden="true"><span class="loading__bar"></span></span>
-        <span>Menghubungi Accurate.id untuk ${esc(report.title.toLowerCase())} di ${esc(branchScope())}</span>
+        <span>${panel.progress ? esc(panel.progress) : `Menghubungi Accurate.id untuk ${esc(report.title.toLowerCase())} di ${esc(branchScope())}`}</span>
       </div>`;
   }
 
@@ -438,6 +445,100 @@ function render() {
   if (heading) heading.focus({ preventScroll: true });
 }
 
+const formatQuantity = (value) => {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return '';
+  return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 3 }).format(number);
+};
+
+async function fetchItemSummary(report) {
+  const filters = reportFilters(report.id);
+  const base = await fetchReport(report.id, state.branch, filters);
+
+  const keywords = String(filters.items ?? '')
+    .split(',')
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+
+  const targets = [];
+  const pushRows = (branchId, branchName, rows) => {
+    for (const row of rows ?? []) {
+      const number = Array.isArray(row) ? row[0] : '';
+      if (!number) continue;
+      targets.push({
+        branchId,
+        branchName,
+        number,
+        dateLabel: Array.isArray(row) ? row[1] ?? '' : '',
+        dateIso: Array.isArray(row) ? row[2] ?? '' : ''
+      });
+    }
+  };
+
+  if (base.mode === 'all') {
+    for (const group of base.groups ?? []) {
+      if (!group.error) pushRows(group.id, group.name, group.rows);
+    }
+  } else {
+    pushRows(state.branch, branchName() || state.branch, base.rows);
+  }
+
+  const details = await pullInvoiceDetails(targets, (done, total, label) => {
+    state.panel = { status: 'loading', progress: `${label} (${done}/${total})...` };
+    paintPanel(report);
+  });
+
+  const aggregate = (branchTargets) => {
+    const perDate = new Map();
+    const perItem = new Map();
+
+    for (const target of branchTargets) {
+      const detail = details.get(`${target.branchId}:${target.number}`);
+      if (!detail || detail.error) continue;
+
+      for (const item of detail.items ?? []) {
+        const name = String(item.name ?? '').trim();
+        if (!name) continue;
+        if (keywords.length && !keywords.some((keyword) => name.toLowerCase().includes(keyword))) continue;
+
+        const qty = Number(item.quantity ?? 0);
+        if (!Number.isFinite(qty) || qty === 0) continue;
+
+        const nameKey = name.toLowerCase();
+        const dateKey = target.dateIso || target.dateLabel;
+        const key = `${dateKey}|${nameKey}`;
+        const row = perDate.get(key) ?? { dateIso: target.dateIso, dateLabel: target.dateLabel, name, qty: 0 };
+        row.qty += qty;
+        perDate.set(key, row);
+        perItem.set(nameKey, (perItem.get(nameKey) ?? 0) + qty);
+      }
+    }
+
+    return [...perDate.values()]
+      .sort((a, b) => a.dateIso.localeCompare(b.dateIso) || a.name.localeCompare(b.name))
+      .map((row) => [
+        row.dateLabel,
+        row.name,
+        formatQuantity(row.qty),
+        formatQuantity(perItem.get(row.name.toLowerCase()) ?? row.qty)
+      ]);
+  };
+
+  if (base.mode === 'all') {
+    return {
+      mode: 'all',
+      groups: (base.groups ?? []).map((group) =>
+        group.error
+          ? group
+          : { id: group.id, name: group.name, rows: aggregate(targets.filter((target) => target.branchId === group.id)) }
+      ),
+      summary: base.summary
+    };
+  }
+
+  return { mode: 'single', rows: aggregate(targets) };
+}
+
 async function retryReport(id) {
   const report = reportById(id);
   if (!report) return;
@@ -459,7 +560,9 @@ async function retryReport(id) {
   paintPanel(report);
 
   try {
-    const data = await fetchReport(id, state.branch, reportFilters(id));
+    const data = report.itemSummary
+      ? await fetchItemSummary(report)
+      : await fetchReport(id, state.branch, reportFilters(id));
     state.panel = { status: 'ready', data };
     state.connected = data.mode === 'all' ? data.groups.some((group) => !group.error) : true;
   } catch (error) {
@@ -470,6 +573,86 @@ async function retryReport(id) {
   updateStatus();
   const route = currentRoute();
   if (route.view === 'detail' && route.id === id) paintPanel(report);
+}
+
+async function pullInvoiceDetails(targetInvoices, onProgress) {
+  const BATCH_SIZE = 50;
+  const BRANCH_CONCURRENCY = 6;
+  const MAX_RETRY_PASSES = 1;
+  const details = new Map();
+  let completed = 0;
+
+  const chunk = (items, size) => {
+    const chunks = [];
+    for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size));
+    return chunks;
+  };
+
+  const byBranch = new Map();
+  const queueBranch = (items) => {
+    byBranch.clear();
+    for (const item of items) {
+      const numbers = byBranch.get(item.branchId) ?? [];
+      numbers.push(item.number);
+      byBranch.set(item.branchId, numbers);
+    }
+  };
+
+  const pullBatch = async (branchId, numbers) => {
+    let batch;
+    try {
+      batch = await fetchInvoices(branchId, numbers);
+    } catch (error) {
+      batch = new Map(numbers.map((number) => [number, { error: { message: error.message } }]));
+    }
+
+    for (const [number, value] of batch) {
+      details.set(`${branchId}:${number}`, value);
+    }
+
+    completed += numbers.length;
+    if (onProgress) onProgress(completed, targetInvoices.length, 'Menarik rincian');
+  };
+
+  const pullAll = async () => {
+    const branchIds = [...byBranch.keys()];
+    let cursor = 0;
+
+    const runners = Array.from({ length: Math.min(BRANCH_CONCURRENCY, branchIds.length) }, async () => {
+      while (true) {
+        const index = cursor;
+        cursor += 1;
+        if (index >= branchIds.length) return;
+
+        const branchId = branchIds[index];
+        // Batch satu cabang dikerjakan berurutan supaya proses paralel per
+        // token tetap di bawah batas Accurate (8) walau batch lain berjalan.
+        for (const numbers of chunk(byBranch.get(branchId), BATCH_SIZE)) {
+          await pullBatch(branchId, numbers);
+        }
+      }
+    });
+
+    await Promise.all(runners);
+  };
+
+  queueBranch(targetInvoices);
+  await pullAll();
+
+  for (let pass = 0; pass < MAX_RETRY_PASSES; pass += 1) {
+    const failed = targetInvoices.filter((item) => {
+      const value = details.get(`${item.branchId}:${item.number}`);
+      return !value || value.error;
+    });
+    if (!failed.length) break;
+
+    queueBranch(failed);
+    completed = targetInvoices.length - failed.length;
+    if (onProgress) onProgress(completed, targetInvoices.length, 'Mengulang rincian');
+    await pullAll();
+  }
+
+  return details;
 }
 
 async function exportReportCsv(reportId, buttonEl) {
@@ -499,7 +682,7 @@ async function exportReportCsv(reportId, buttonEl) {
         if (group.error || !Array.isArray(group.rows)) continue;
         for (const row of group.rows) {
           const number = numberIndex >= 0 && Array.isArray(row) ? row[numberIndex] : '';
-          if (number) {
+          if (number || !withDetail) {
             targetInvoices.push({
               branchId: group.id,
               branchName: group.name,
@@ -512,8 +695,8 @@ async function exportReportCsv(reportId, buttonEl) {
     } else {
       const bName = branchName() || state.branch;
       for (const row of data.rows ?? []) {
-        const number = Array.isArray(row) ? row[0] : '';
-        if (number) {
+        const number = numberIndex >= 0 && Array.isArray(row) ? row[numberIndex] : '';
+        if (number || !withDetail) {
           targetInvoices.push({
             branchId: state.branch,
             branchName: bName,
@@ -529,93 +712,11 @@ async function exportReportCsv(reportId, buttonEl) {
       return;
     }
 
-    const details = new Map();
-
-    if (withDetail) {
-      const BATCH_SIZE = 50;
-      const BRANCH_CONCURRENCY = 6;
-      const MAX_RETRY_PASSES = 1;
-
-      let completed = 0;
-      let progressLabel = 'Menarik rincian';
-
-      const updateProgress = () => {
-        if (buttonEl) {
-          buttonEl.textContent = `${progressLabel} (${completed}/${targetInvoices.length})...`;
-        }
-      };
-      updateProgress();
-
-      const byBranch = new Map();
-      const queueBranch = (items) => {
-        byBranch.clear();
-        for (const item of items) {
-          const numbers = byBranch.get(item.branchId) ?? [];
-          numbers.push(item.number);
-          byBranch.set(item.branchId, numbers);
-        }
-      };
-      queueBranch(targetInvoices);
-
-      const chunk = (items, size) => {
-        const chunks = [];
-        for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size));
-        return chunks;
-      };
-
-      const pullBatch = async (branchId, numbers) => {
-        let batch;
-        try {
-          batch = await fetchInvoices(branchId, numbers);
-        } catch (error) {
-          batch = new Map(numbers.map((number) => [number, { error: { message: error.message } }]));
-        }
-
-        for (const [number, value] of batch) {
-          details.set(`${branchId}:${number}`, value);
-        }
-        completed += numbers.length;
-        updateProgress();
-      };
-
-      const pullAll = async () => {
-        const branchIds = [...byBranch.keys()];
-        let cursor = 0;
-
-        const runners = Array.from({ length: Math.min(BRANCH_CONCURRENCY, branchIds.length) }, async () => {
-          while (true) {
-            const index = cursor;
-            cursor += 1;
-            if (index >= branchIds.length) return;
-
-            const branchId = branchIds[index];
-            // Batch satu cabang dikerjakan berurutan supaya proses paralel per
-            // token tetap di bawah batas Accurate (8) walau batch lain berjalan.
-            for (const numbers of chunk(byBranch.get(branchId), BATCH_SIZE)) {
-              await pullBatch(branchId, numbers);
-            }
-          }
-        });
-
-        await Promise.all(runners);
-      };
-
-      await pullAll();
-
-      for (let pass = 0; pass < MAX_RETRY_PASSES; pass += 1) {
-        const failed = targetInvoices.filter((item) => {
-          const value = details.get(`${item.branchId}:${item.number}`);
-          return !value || value.error;
-        });
-        if (!failed.length) break;
-
-        queueBranch(failed);
-        completed = targetInvoices.length - failed.length;
-        progressLabel = 'Mengulang rincian';
-        updateProgress();
-        await pullAll();
-      }
-    }
+    const details = withDetail
+      ? await pullInvoiceDetails(targetInvoices, (done, total, label) => {
+          if (buttonEl) buttonEl.textContent = `${label} (${done}/${total})...`;
+        })
+      : new Map();
 
     const isAll = data.mode === 'all';
     let headers;
@@ -712,11 +813,13 @@ async function exportReportCsv(reportId, buttonEl) {
     const branchSlug = isAllBranches() ? 'semua-cabang' : state.branch || 'cabang';
     const todayIso = new Date().toISOString().slice(0, 10);
     a.href = url;
-    a.download = `${report.id}_${withDetail ? 'rincian_barang' : 'faktur'}_${branchSlug}_${todayIso}.csv`;
+    const fileSuffix = withDetail ? 'rincian_barang' : report.itemSummary ? 'rekap_barang' : 'faktur';
+    a.download = `${report.id}_${fileSuffix}_${branchSlug}_${todayIso}.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    // Beri waktu browser memulai unduhan sebelum blob dibuang.
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   } finally {
     if (buttonEl) {
       buttonEl.disabled = false;
@@ -736,7 +839,7 @@ document.addEventListener('click', (event) => {
   if (action === 'export-detailed' || action === 'export-plain') exportReportCsv(trigger.dataset.report, trigger);
   if (action === 'reset-range') {
     const reportId = trigger.dataset.report;
-    state.filters[reportId] = { from: '', to: '' };
+    state.filters[reportId] = { from: '', to: '', items: '' };
     const form = trigger.closest('form.filters');
     if (form) form.reset();
     state.panel = { status: 'idle' };
@@ -762,13 +865,14 @@ document.addEventListener('submit', (event) => {
   const formData = new FormData(form);
   const from = (formData.get('from') ?? '').trim();
   const to = (formData.get('to') ?? '').trim();
+  const items = (formData.get('items') ?? '').trim();
 
   if (from && to && from > to) {
     alert('Tanggal awal tidak boleh melewati tanggal akhir.');
     return;
   }
 
-  state.filters[reportId] = { from, to };
+  state.filters[reportId] = { from, to, items };
   retryReport(reportId);
 });
 

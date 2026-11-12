@@ -30,7 +30,7 @@ npx vercel dev
 | --- | --- |
 | `index.html` | Kerangka halaman, masthead, baris cabang, footer, modal bantuan, dialog rincian faktur |
 | `css/app.css` | Seluruh tampilan, termasuk breakpoint 860px dan 620px |
-| `js/data.js` | 2 laporan dalam 1 kelompok: judul, modul, ringkasan, kolom, frekuensi |
+| `js/data.js` | 3 laporan dalam 1 kelompok: judul, modul, ringkasan, kolom, frekuensi |
 | `js/api.js` | Panggilan `/branches`, `/report`, `/invoice`, dan `/invoices`, termasuk pesan error |
 | `js/app.js` | Routing hash, filter kelompok, pencarian, pemilih cabang, filter tanggal, unduh CSV, modal rincian faktur |
 | `lib/accurate.js` | Tanda tangan request, penemuan host, dan helper baca data per cabang |
@@ -235,6 +235,21 @@ Laporan yang tidak membutuhkan rincian barang cukup diberi `itemDetail: false`
 di `js/data.js` (contoh: `faktur-belum-lunas`). Tombolnya menjadi **Unduh CSV**
 dan tidak memanggil `/api/invoices` sama sekali, jadi tidak ada tambahan
 pemanggilan Accurate maupun invocation Vercel untuk rincian.
+
+## Rekap barang
+
+Laporan `rekap-barang` menarik daftar faktur untuk rentang tanggal lewat
+`sales-invoice/list.do`, lalu mengambil rincian item lewat `POST /api/invoices`
+dari browser. Hasilnya diagregasi per tanggal + nama barang:
+
+- **Qty** = jumlah barang pada tanggal itu.
+- **Total Qty** = jumlah barang sepanjang periode.
+
+Isi kolom **Nama barang** dengan kata kunci yang dipisah koma (misalnya
+`BATERAI, LCD`); kosong berarti semua barang. Accurate tidak punya endpoint
+rekap item sekaligus — `sales-invoice/list.do` tidak bisa mengisi `detailItem`
+dan `detail-invoice.do` hanya mengembalikan header faktur — jadi rincian tetap
+diambil per faktur. Pilih rentang tanggal yang wajar agar penarikan tetap cepat.
 
 ## Yang perlu dicek saat integrasi
 
