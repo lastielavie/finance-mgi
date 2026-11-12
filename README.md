@@ -245,6 +245,10 @@ dari browser. Hasilnya diagregasi per tanggal + nama barang:
 - **Qty** = jumlah barang pada tanggal itu.
 - **Total Qty** = jumlah barang sepanjang periode.
 
+Pada mode **Semua cabang**, blok **Total semua cabang** ditampilkan paling atas
+dan menjumlahkan qty tiap barang dari seluruh cabang, sementara blok per cabang
+tetap ada sebagai rincian.
+
 Isi kolom **Nama barang** dengan kata kunci yang dipisah koma (misalnya
 `BATERAI, LCD`); kosong berarti semua barang. Accurate tidak punya endpoint
 rekap item sekaligus — `sales-invoice/list.do` tidak bisa mengisi `detailItem`

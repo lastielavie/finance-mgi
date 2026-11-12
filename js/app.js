@@ -263,7 +263,11 @@ function allBranchesMarkup(report, data) {
   const ok = data.summary?.ok ?? groups.filter((group) => !group.error).length;
   const total = data.summary?.total ?? groups.length;
   const failed = data.summary?.failed ?? total - ok;
-  const rowCount = groups.reduce((sum, group) => sum + (group.rows?.length ?? 0), 0);
+  // Blok total hanya ringkasan, jangan ikut dihitung sebagai baris cabang.
+  const rowCount = groups.reduce(
+    (sum, group) => (group.id === '__total' ? sum : sum + (group.rows?.length ?? 0)),
+    0
+  );
 
   if (!groups.length) {
     return `<div class="panel__label">Kosong</div>
@@ -525,13 +529,21 @@ async function fetchItemSummary(report) {
   };
 
   if (base.mode === 'all') {
+    const groups = (base.groups ?? []).map((group) =>
+      group.error
+        ? group
+        : { id: group.id, name: group.name, rows: aggregate(targets.filter((target) => target.branchId === group.id)) }
+    );
+
+    // Satu blok tambahan berisi penjumlahan qty dari semua cabang.
+    const okGroups = groups.filter((group) => !group.error);
+    const totalRows = okGroups.length > 1 ? aggregate(targets) : [];
+
     return {
       mode: 'all',
-      groups: (base.groups ?? []).map((group) =>
-        group.error
-          ? group
-          : { id: group.id, name: group.name, rows: aggregate(targets.filter((target) => target.branchId === group.id)) }
-      ),
+      groups: totalRows.length
+        ? [{ id: '__total', name: 'Total semua cabang', rows: totalRows }, ...groups]
+        : groups,
       summary: base.summary
     };
   }
