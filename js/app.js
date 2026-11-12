@@ -258,26 +258,13 @@ function tableMarkup(report, rows) {
   return `<div class="table-wrap"><table class="data-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
-function itemTotalsMarkup(report, rows) {
-  const nameIndex = report.columns.findIndex((column) => column.toLowerCase().includes('nama barang'));
-  const totalIndex = report.columns.findIndex((column) => column.toLowerCase().includes('total qty'));
-  if (nameIndex < 0 || totalIndex < 0) return '';
-
-  const totals = new Map();
-  for (const row of rows) {
-    const name = Array.isArray(row) ? row[nameIndex] ?? '' : '';
-    const total = Array.isArray(row) ? row[totalIndex] ?? '' : '';
-    if (name && total) totals.set(name, total);
-  }
-  if (!totals.size) return '';
-
-  const quantityNumber = (value) => Number(String(value).replace(/\./g, '').replace(',', '.')) || 0;
-  const entries = [...totals.entries()].sort((a, b) => quantityNumber(b[1]) - quantityNumber(a[1]));
+function totalsMarkup(totals) {
+  if (!Array.isArray(totals) || !totals.length) return '';
 
   return `<p class="panel__label">Total per barang</p>
     <div class="table-wrap"><table class="data-table">
       <thead><tr><th scope="col">Nama Barang</th><th scope="col">Total Qty</th></tr></thead>
-      <tbody>${entries
+      <tbody>${totals
         .map(([name, total]) => `<tr><td>${esc(name)}</td><td>${esc(total)}</td></tr>`)
         .join('')}</tbody>
     </table></div>
@@ -315,7 +302,7 @@ function allBranchesMarkup(report, data) {
       }
 
       const rows = group.rows ?? [];
-      const summary = group.id === '__total' ? itemTotalsMarkup(report, rows) : '';
+      const summary = group.id === '__total' ? totalsMarkup(group.totals) : '';
       return `<div class="branch-group">
         <div class="branch-group__head">
           <h2 class="branch-group__name">${esc(group.name)}</h2>
@@ -391,11 +378,13 @@ function panelMarkup(report) {
         </div>`;
     }
 
+    const summary = report.itemSummary ? totalsMarkup(data.totals) : '';
+
     return `<div class="panel__bar">
         <span class="panel__label">${rows.length} baris</span>
         ${exportButton(report)}
       </div>
-      ${tableMarkup(report, rows)}`;
+      ${summary}${tableMarkup(report, rows)}`;
   }
 
   const isSingle = report.dateType === 'single';
@@ -541,48 +530,47 @@ async function fetchItemSummary(report) {
         const row = perDate.get(key) ?? { dateIso: target.dateIso, dateLabel: target.dateLabel, name, qty: 0 };
         row.qty += qty;
         perDate.set(key, row);
-        perItem.set(nameKey, (perItem.get(nameKey) ?? 0) + qty);
+
+        const total = perItem.get(nameKey);
+        if (total) total.qty += qty;
+        else perItem.set(nameKey, { name, qty });
       }
     }
 
-    const sorted = [...perDate.values()].sort(
-      (a, b) => a.dateIso.localeCompare(b.dateIso) || a.name.localeCompare(b.name)
-    );
-    const lastIndexByName = new Map();
-    sorted.forEach((row, index) => lastIndexByName.set(row.name.toLowerCase(), index));
+    const rows = [...perDate.values()]
+      .sort((a, b) => a.dateIso.localeCompare(b.dateIso) || a.name.localeCompare(b.name))
+      .map((row) => [row.dateLabel, row.name, formatQuantity(row.qty)]);
 
-    // Total Qty hanya ditulis sekali per barang, di baris tanggal terakhir.
-    return sorted.map((row, index) => [
-      row.dateLabel,
-      row.name,
-      formatQuantity(row.qty),
-      index === lastIndexByName.get(row.name.toLowerCase())
-        ? formatQuantity(perItem.get(row.name.toLowerCase()) ?? row.qty)
-        : ''
-    ]);
+    const totals = [...perItem.values()]
+      .sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name))
+      .map((item) => [item.name, formatQuantity(item.qty)]);
+
+    return { rows, totals };
   };
 
   if (base.mode === 'all') {
-    const groups = (base.groups ?? []).map((group) =>
-      group.error
-        ? group
-        : { id: group.id, name: group.name, rows: aggregate(targets.filter((target) => target.branchId === group.id)) }
-    );
+    const groups = (base.groups ?? []).map((group) => {
+      if (group.error) return group;
+      const result = aggregate(targets.filter((target) => target.branchId === group.id));
+      return { id: group.id, name: group.name, rows: result.rows };
+    });
 
     // Satu blok tambahan berisi penjumlahan qty dari semua cabang.
     const okGroups = groups.filter((group) => !group.error);
-    const totalRows = okGroups.length > 1 ? aggregate(targets) : [];
+    const total = okGroups.length > 1 ? aggregate(targets) : null;
 
     return {
       mode: 'all',
-      groups: totalRows.length
-        ? [{ id: '__total', name: 'Total semua cabang', rows: totalRows }, ...groups]
-        : groups,
+      groups:
+        total && total.rows.length
+          ? [{ id: '__total', name: 'Total semua cabang', rows: total.rows, totals: total.totals }, ...groups]
+          : groups,
       summary: base.summary
     };
   }
 
-  return { mode: 'single', rows: aggregate(targets) };
+  const result = aggregate(targets);
+  return { mode: 'single', rows: result.rows, totals: result.totals };
 }
 
 async function retryReport(id) {

@@ -243,13 +243,12 @@ Laporan `rekap-barang` menarik daftar faktur untuk rentang tanggal lewat
 dari browser. Hasilnya diagregasi per tanggal + nama barang:
 
 - **Qty** = jumlah barang pada tanggal itu.
-- **Total Qty** = jumlah barang sepanjang periode.
+- **Total per barang** = jumlah barang sepanjang periode.
 
 Pada mode **Semua cabang**, blok **Total semua cabang** ditampilkan paling atas
 dan menjumlahkan qty tiap barang dari seluruh cabang, sementara blok per cabang
 tetap ada sebagai rincian. Blok total juga menampilkan tabel **Total per barang**;
-di tabel rincian, `Total Qty` hanya ditulis sekali per barang (pada baris tanggal
-terakhir) supaya tidak berulang di setiap tanggal.
+tabel rincian per tanggal hanya berisi Tanggal, Nama Barang, dan Qty.
 
 Isi kolom **Nama barang** dengan kata kunci yang dipisah koma (misalnya
 `BATERAI, LCD`); kosong berarti semua barang. Accurate tidak punya endpoint
