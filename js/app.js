@@ -230,20 +230,6 @@ function resultsMarkup(reports) {
           <span class="report__title">${esc(report.title)}</span>
           <span class="report__desc">${esc(report.summary)}</span>
         </span>
-        <span class="report__meta">
-          <span class="report__spec">
-            <span class="report__spec-label">Modul</span>
-            <span class="report__spec-value">${esc(report.module)}</span>
-          </span>
-          <span class="report__spec">
-            <span class="report__spec-label">Kolom</span>
-            <span class="report__spec-value">${report.columns.length}</span>
-          </span>
-          <span class="report__spec">
-            <span class="report__spec-label">Frekuensi</span>
-            <span class="report__spec-value">${esc(report.cadence)}</span>
-          </span>
-        </span>
         <span class="report__go" aria-hidden="true">
           <span class="report__go-label">Buka</span><span class="report__go-arrow">&rarr;</span>
         </span>

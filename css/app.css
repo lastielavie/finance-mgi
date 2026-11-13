@@ -331,8 +331,8 @@ button[disabled], .btn[disabled] { cursor: not-allowed; }
 
 .report {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) 216px 48px;
-  grid-template-areas: "num body meta go";
+  grid-template-columns: 40px minmax(0, 1fr) 48px;
+  grid-template-areas: "num body go";
   gap: 20px;
   align-items: start;
   padding: 16px 8px;
@@ -389,40 +389,6 @@ button[disabled], .btn[disabled] { cursor: not-allowed; }
   font-size: 13.5px;
   line-height: 1.5;
   color: var(--ink-soft);
-}
-
-.report__meta {
-  grid-area: meta;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding-top: 2px;
-}
-
-.report__spec {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  gap: 8px;
-  align-items: baseline;
-}
-
-.report__spec-label {
-  font-family: var(--sans);
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-}
-
-.report__spec-value {
-  overflow: hidden;
-  font-family: var(--mono);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-soft);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .report__go {
@@ -962,23 +928,10 @@ code {
 
   .report {
     grid-template-columns: 36px minmax(0, 1fr) 24px;
-    grid-template-areas: "num body go" ". meta meta";
-    gap: 8px 14px;
+    grid-template-areas: "num body go";
+    gap: 14px;
     padding: 15px 6px;
   }
-  .report__meta {
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 4px 14px;
-    padding-top: 6px;
-  }
-  .report__spec {
-    display: flex;
-    align-items: baseline;
-    gap: 4px;
-  }
-  .report__spec-label { font-size: 9px; }
-  .report__spec-value { font-size: 10.5px; white-space: normal; }
   .report__go {
     justify-content: flex-end;
     padding-top: 4px;
@@ -1008,16 +961,13 @@ code {
 
   .report {
     grid-template-columns: 30px minmax(0, 1fr) 18px;
-    grid-template-areas: "num body go" ". meta meta";
-    gap: 7px 12px;
+    grid-template-areas: "num body go";
+    gap: 12px;
     padding: 13px 4px;
   }
   .report__num { width: 26px; height: 26px; font-size: 10.5px; }
   .report__title { font-size: 18px; }
   .report__desc { font-size: 13px; }
-  .report__meta { gap: 3px 12px; }
-  .report__spec-label { font-size: 8.5px; }
-  .report__spec-value { font-size: 10px; }
   .report__go { padding-top: 3px; }
   .report__go-label { display: none; }
   .report__go-arrow { font-size: 14px; }
