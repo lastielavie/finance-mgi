@@ -16,22 +16,19 @@ function describeError(error) {
 async function pull(source, slug, filters, reportId, useCache) {
   if (useCache) {
     const cached = await readCachedReport(reportId, slug, filters);
-    if (cached) return cached;
+    if (cached) return { rows: cached, cached: true };
   }
 
   const session = await getSession(slug);
   const rows = await source(session, filters);
-  return Array.isArray(rows) ? rows : [];
+  return { rows: Array.isArray(rows) ? rows : [], cached: false };
 }
 
 async function pullAllBranches(source, branches, filters, reportId, useCache) {
   const groups = await mapWithConcurrency(branches, FANOUT_LIMIT, async (branch) => {
     try {
-      return {
-        id: branch.id,
-        name: branch.name,
-        rows: await pull(source, branch.id, filters, reportId, useCache)
-      };
+      const { rows, cached } = await pull(source, branch.id, filters, reportId, useCache);
+      return { id: branch.id, name: branch.name, rows, cached };
     } catch (error) {
       return { id: branch.id, name: branch.name, error: describeError(error) };
     }
@@ -39,6 +36,12 @@ async function pullAllBranches(source, branches, filters, reportId, useCache) {
 
   const ok = groups.filter((group) => !group.error).length;
   return { groups, summary: { total: groups.length, ok, failed: groups.length - ok } };
+}
+
+// Header diagnostik: memastikan permintaan benar-benar dilayani cache.
+function markCache(res, groups) {
+  const cached = groups.filter((group) => group.cached).length;
+  res.setHeader('X-Cache', !cached ? 'miss' : cached === groups.length ? 'hit' : `partial:${cached}/${groups.length}`);
 }
 
 // Rentang dikirim browser sebagai YYYY-MM-DD, lalu diubah ke dd/mm/yyyy
@@ -121,6 +124,7 @@ export default async function handler(req, res) {
     }
 
     const { groups, summary } = await pullAllBranches(source, selected, filters, report, useCache);
+    markCache(res, groups);
     res.status(200).json({ mode: 'all', report, groups, summary });
     return;
   }
@@ -136,12 +140,14 @@ export default async function handler(req, res) {
     }
 
     const { groups, summary } = await pullAllBranches(source, branches, filters, report, useCache);
+    markCache(res, groups);
     res.status(200).json({ mode: 'all', report, groups, summary });
     return;
   }
 
   try {
-    const rows = await pull(source, branch, filters, report, useCache);
+    const { rows, cached } = await pull(source, branch, filters, report, useCache);
+    res.setHeader('X-Cache', cached ? 'hit' : 'miss');
     res.status(200).json({ mode: 'single', branch, report, rows });
   } catch (error) {
     const status = error instanceof ApiError && error.code === 'BRANCH_NOT_CONFIGURED' ? 503 : 502;
