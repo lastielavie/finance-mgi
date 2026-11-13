@@ -1,4 +1,4 @@
-# Arah desain ASAPMGI
+# Arah desain Finance MGI
 
 Dial: ENERGY 1 / RHYTHM 2 / MOTION 1
 

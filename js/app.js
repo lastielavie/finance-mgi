@@ -497,10 +497,10 @@ function render() {
 
   if (route.view === 'detail') {
     const report = reportById(route.id);
-    document.title = report ? `${report.title} · ASAPMGI` : 'Laporan tidak ditemukan · ASAPMGI';
+    document.title = report ? `${report.title} · Finance MGI` : 'Laporan tidak ditemukan · Finance MGI';
     renderDetail(route.id);
   } else {
-    document.title = 'ASAPMGI · Daftar laporan';
+    document.title = 'Finance MGI · Daftar laporan';
     renderList();
   }
 

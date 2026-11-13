@@ -1,6 +1,6 @@
-# ASAPMGI, dashboard daftar laporan
+# Finance MGI, dashboard daftar laporan
 
-Halaman statis berisi daftar laporan keuangan dan penjualan ASAPMGI. Satu
+Halaman statis berisi daftar laporan keuangan dan penjualan Finance MGI. Satu
 dashboard dipakai untuk semua cabang, dan setiap cabang punya API token
 Accurate.id sendiri yang disimpan di server. Frontend tidak pernah memegang API
 token, Signature Secret, atau App Key.

@@ -1,4 +1,4 @@
-// Daftar laporan ASAPMGI. Setiap laporan menyebut sumber modul dan kolom
+// Daftar laporan Finance MGI. Setiap laporan menyebut sumber modul dan kolom
 // yang akan tampil, supaya integrasi Accurate.id punya target jelas.
 export const GROUPS = [
   { id: 'penjualan', title: 'Penjualan' },

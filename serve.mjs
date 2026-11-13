@@ -113,5 +113,5 @@ createServer(async (req, res) => {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Tidak ditemukan');
   }
 }).listen(port, () => {
-  console.log(`ASAPMGI berjalan di http://localhost:${port}`);
+  console.log(`Finance MGI berjalan di http://localhost:${port}`);
 });
