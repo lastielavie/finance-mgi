@@ -6,6 +6,7 @@
 import { getSession, ApiError } from '../lib/accurate.js';
 import { INVOICE_BATCH_SIZE, INVOICE_CONCURRENCY, fetchInvoiceDetail } from '../lib/invoice.js';
 import { mapWithConcurrency } from '../lib/fanout.js';
+import { readCachedItems } from '../lib/cache.js';
 
 function describeError(error) {
   return {
@@ -81,23 +82,49 @@ export default async function handler(req, res) {
     return;
   }
 
-  let session;
-  try {
-    session = await getSession(branch);
-  } catch (error) {
-    const status = error instanceof ApiError && error.code === 'BRANCH_NOT_CONFIGURED' ? 503 : 502;
-    const { code, detail } = describeError(error);
-    res.status(status).json({ error: code, detail });
-    return;
+  // Perlengkapan rekap barang: item yang sudah ada di cache dipakai langsung,
+  // sisanya ditarik live supaya faktur baru belum tentu sudah tersinkron.
+  const liveOnly = String(body.source ?? '').toLowerCase() === 'live';
+  let cached = new Map();
+
+  if (!liveOnly) {
+    try {
+      cached = await readCachedItems(branch, numbers);
+    } catch {
+      cached = new Map();
+    }
   }
 
-  const results = await mapWithConcurrency(numbers, INVOICE_CONCURRENCY, async (number) => {
+  const missing = numbers.filter((number) => !cached.has(number));
+  const live = new Map();
+
+  if (missing.length) {
+    let session;
     try {
-      return { number, ...(await fetchInvoiceDetail(session, number)) };
+      session = await getSession(branch);
     } catch (error) {
-      return { number, error: describeError(error) };
+      const status = error instanceof ApiError && error.code === 'BRANCH_NOT_CONFIGURED' ? 503 : 502;
+      const { code, detail } = describeError(error);
+      res.status(status).json({ error: code, detail });
+      return;
     }
+
+    const results = await mapWithConcurrency(missing, INVOICE_CONCURRENCY, async (number) => {
+      try {
+        return { number, ...(await fetchInvoiceDetail(session, number)) };
+      } catch (error) {
+        return { number, error: describeError(error) };
+      }
+    });
+
+    for (const result of results) live.set(result.number, result);
+  }
+
+  const merged = numbers.map((number) => {
+    const cachedEntry = cached.get(number);
+    if (cachedEntry) return { number, ...cachedEntry };
+    return live.get(number) ?? { number, error: { message: 'Rincian tidak ditemukan.' } };
   });
 
-  res.status(200).json({ branch, results });
+  res.status(200).json({ branch, results: merged });
 }

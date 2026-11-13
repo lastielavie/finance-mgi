@@ -51,6 +51,7 @@ npx vercel dev
 | `lib/daily-export.js` | Workbook Daily Kas & Bank: satu sheet per tanggal, blok per cabang persis layout Book1, formula Selisih |
 | `lib/db.js` | Klien Neon/Vercel Postgres (`DATABASE_URL`) untuk cache hasil sync |
 | `lib/sync.js` | Backfill per rentang, rekonsiliasi outstanding, dan penarikan rincian item ke cache |
+| `lib/cache.js` | Baca cache Faktur penjualan + Rekap barang, termasuk fallback ke live |
 | `db/schema.sql` | Skema tabel `invoices`, `invoice_items`, `daily_cash`, `sync_state`, `sync_runs` |
 | `api/sync.js` | `POST /api/sync`, endpoint tulis cache dengan proteksi `SYNC_SECRET` |
 | `scripts/sync-backfill.mjs` | Backfill dan sync dari terminal tanpa batas durasi serverless |
@@ -242,7 +243,7 @@ Konsekuensinya:
 
 Dashboard tetap bisa menarik data langsung dari Accurate, tetapi untuk histori
 sejak 1 Oktober 2026 lebih hemat menariknya sekali lalu menyimpan salinan di
-Postgres. Cache ini disiapkan untuk **Faktur penjualan** dan **Rekap barang**.
+Postgres. Cache ini dipakai **Faktur penjualan** dan **Rekap barang**.
 
 **Faktur penjualan belum lunas** dan **Daily kas & bank** tetap seperti
 sekarang: selalu menarik langsung dari Accurate lewat `api/report.js` dan
@@ -369,14 +370,31 @@ dan `SYNC_BUDGET_MS` (maksimal sama dengan `maxDuration`, dalam milidetik).
   termasuk filter tanggal, umur tagihan, dan COA Kas/Bank.
 - Karena itu `daily_cash` hanya disiapkan di skema dan tidak diisi; jangan
   mengisi tabel itu tanpa memindahkan `api/daily.js` lebih dulu.
-- `age` disimpan sebagai nilai saat sync. Kalau nanti Faktur penjualan membaca
-  dari cache, umur tagihan sebaiknya dihitung ulang dari tanggal.
+- `age` disimpan sebagai nilai saat sync. Faktur penjualan dari cache tidak
+  memakai kolom itu; umur tagihan hanya relevan di Faktur belum lunas yang tetap
+  live.
 - Backfill **tidak** bisa membuat snapshot AR historis. `filter.outstanding`
   hanya memberi kondisi sekarang; riwayat AR per tanggal harus direkam mulai
   hari ini kalau suatu saat dibutuhkan.
-- `api/report.js` dan `api/daily.js` masih membaca langsung dari Accurate.
-  Cache belum dipakai UI sampai langkah read path dikerjakan, dan read path
-  nanti hanya mencakup Faktur penjualan serta Rekap barang.
+
+**Cara laporan membaca cache:**
+
+- `api/report.js` memakai cache untuk `faktur-penjualan` dan `rekap-barang`
+  lewat `lib/cache.js`, dan `api/invoices.js` memakai cache untuk rincian item.
+- Cache hanya dipakai kalau `from >= SYNC_BACKFILL_FROM` (default
+  `2026-10-01`) dan `to <=` watermark `sync_state` cabang tersebut. Di luar itu
+  otomatis jatuh ke tarikan live, termasuk kalau `DATABASE_URL` kosong atau
+  query cache gagal.
+- Faktur yang `items_synced_at` masih kosong juga ditarik live, jadi dashboard
+  tidak menampilkan rincian barang yang belum lengkap.
+- Untuk membandingkan cache dengan Accurate, tambahkan `?source=live` pada
+  `GET /api/report`, atau kirim `{"source":"live"}` pada `POST /api/invoices`.
+- Karena mode `auto` hanya maju dari cursor, koreksi pada faktur lama tidak ikut
+  tertangkap. Jalankan rekonsiliasi berkala (header saja, item tidak berubah):
+
+  ```powershell
+  node --env-file=.env.local scripts/sync-backfill.mjs --from=2026-10-01 --no-items
+  ```
 
 ## Menarik rincian item untuk XLSX
 

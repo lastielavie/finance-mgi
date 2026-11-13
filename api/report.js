@@ -1,6 +1,7 @@
 import { getSession, listBranches, ApiError } from '../lib/accurate.js';
 import { REPORT_SOURCES } from '../lib/mapping.js';
 import { mapWithConcurrency } from '../lib/fanout.js';
+import { readCachedReport } from '../lib/cache.js';
 
 const FANOUT_LIMIT = 4;
 
@@ -12,16 +13,25 @@ function describeError(error) {
   };
 }
 
-async function pull(source, slug, filters) {
+async function pull(source, slug, filters, reportId, useCache) {
+  if (useCache) {
+    const cached = await readCachedReport(reportId, slug, filters);
+    if (cached) return cached;
+  }
+
   const session = await getSession(slug);
   const rows = await source(session, filters);
   return Array.isArray(rows) ? rows : [];
 }
 
-async function pullAllBranches(source, branches, filters) {
+async function pullAllBranches(source, branches, filters, reportId, useCache) {
   const groups = await mapWithConcurrency(branches, FANOUT_LIMIT, async (branch) => {
     try {
-      return { id: branch.id, name: branch.name, rows: await pull(source, branch.id, filters) };
+      return {
+        id: branch.id,
+        name: branch.name,
+        rows: await pull(source, branch.id, filters, reportId, useCache)
+      };
     } catch (error) {
       return { id: branch.id, name: branch.name, error: describeError(error) };
     }
@@ -94,6 +104,8 @@ export default async function handler(req, res) {
   }
 
   const filters = { from, to };
+  // ?source=live memaksa tarikan Accurate, mis. saat membandingkan cache.
+  const useCache = String(req.query.source ?? '').toLowerCase() !== 'live';
 
   const branchesParam = String(req.query.branches ?? '').trim();
   if (branchesParam) {
@@ -108,7 +120,7 @@ export default async function handler(req, res) {
       return;
     }
 
-    const { groups, summary } = await pullAllBranches(source, selected, filters);
+    const { groups, summary } = await pullAllBranches(source, selected, filters, report, useCache);
     res.status(200).json({ mode: 'all', report, groups, summary });
     return;
   }
@@ -123,13 +135,13 @@ export default async function handler(req, res) {
       return;
     }
 
-    const { groups, summary } = await pullAllBranches(source, branches, filters);
+    const { groups, summary } = await pullAllBranches(source, branches, filters, report, useCache);
     res.status(200).json({ mode: 'all', report, groups, summary });
     return;
   }
 
   try {
-    const rows = await pull(source, branch, filters);
+    const rows = await pull(source, branch, filters, report, useCache);
     res.status(200).json({ mode: 'single', branch, report, rows });
   } catch (error) {
     const status = error instanceof ApiError && error.code === 'BRANCH_NOT_CONFIGURED' ? 503 : 502;
