@@ -17,6 +17,7 @@ export const REPORTS = [
     dateType: 'range',
     itemDetail: true,
     itemRecap: true,
+    invoiceDetail: true,
     branchPicker: true
   },
   {

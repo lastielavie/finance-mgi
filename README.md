@@ -445,12 +445,20 @@ Saat diisi lalu **Terapkan**:
    Postgres (`invoices` + `invoice_items`), bukan Accurate, jadi satu permintaan
    cukup untuk semua cabang.
 2. Panel menampilkan **Rekap barang** di atas daftar faktur: nama, kode, qty,
-   satuan, total, dan jumlah faktur. Daftar faktur di bawahnya menyempit ke
-   faktur yang benar-benar memuat barang itu (nomornya ikut dikembalikan endpoint).
+   satuan, dan total. Nama barang yang identik digabung jadi satu baris; kalau
+   ada beberapa kode, kolom kode berisi "N kode" dan barisnya bisa diklik untuk
+   membuka rincian per kode. Qty hanya dijumlah saat satuannya sama, selain itu
+   kolom qty dikosongkan dan satuannya "campuran" (PCS dan UNIT tidak bisa
+   dijumlahkan). Daftar faktur di bawahnya menyempit ke faktur yang benar-benar
+   memuat barang itu (nomornya ikut dikembalikan endpoint), dan selama filter
+   barang aktif daftar faktur menampilkan kolom **Barang** serta **Total barang**:
+   nilai barang yang cocok di faktur itu, bukan total faktur penuh.
 3. Dropdown cabang dan kolom cari tetap bekerja seperti biasa, tetapi hanya
    menyaring hasil rekap yang sudah ada.
-4. Unduhan XLSX menambahkan sheet **Rekap Barang** di depan, dan sheet per cabang
-   hanya memuat baris barang yang cocok. Nama berkas diberi akhiran kata kunci.
+4. Unduhan XLSX menambahkan sheet **Rekap Barang** di depan (bentuknya sama
+   dengan panel: digabung per nama, tanpa sub-baris rincian supaya tidak terhitung
+   dua kali), dan sheet per cabang hanya memuat baris barang yang cocok. Nama
+   berkas diberi akhiran kata kunci.
 
 Batasan:
 
@@ -502,8 +510,9 @@ sedangkan `lib/ar-export.js` menyusun data dashboard dan sheet cabang.
 
 ## Rincian faktur
 
-Di laporan **Faktur penjualan belum lunas**, nomor faktur bisa diklik untuk
-membuka dialog rincian lewat `/api/invoice`. Dialog menampilkan:
+Di laporan **Faktur penjualan** dan **Faktur penjualan belum lunas**, nomor
+faktur bisa diklik untuk membuka dialog rincian lewat `/api/invoice`. Dialog
+menampilkan:
 
 - Identitas: cabang, nomor faktur, pelanggan, tanggal.
 - Ringkasan: **Sub Total**, **Diskon** (nominal dan persen kalau ada),

@@ -670,6 +670,32 @@ button[disabled], .btn[disabled] { cursor: not-allowed; }
 
 .recap .table-wrap { margin-top: 10px; }
 
+.recap__group[data-action='toggle-recap'] { cursor: pointer; }
+.recap__group[data-action='toggle-recap']:hover { background: #f7f4ea; }
+.recap__group[data-action='toggle-recap']:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: -2px;
+}
+
+.recap__caret {
+  display: inline-block;
+  width: 14px;
+  color: var(--ink-soft);
+  transition: transform 0.12s ease;
+}
+
+.recap__group--open .recap__caret { transform: rotate(90deg); }
+
+.recap__detail td { background: #fdfbf4; color: var(--ink-soft); }
+.recap__detail .recap__indent { padding-left: 18px; }
+
+/* Kolom nama barang pada daftar faktur saat filter barang dipakai */
+.data-table td.recap__items {
+  white-space: normal;
+  min-width: 200px;
+  max-width: 320px;
+}
+
 /* Per-cabang blocks when pulling one report across all branches */
 .branch-group {
   margin-top: 16px;
