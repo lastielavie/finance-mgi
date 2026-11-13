@@ -18,7 +18,7 @@ import {
 import { hasDatabase } from '../lib/db.js';
 
 const BRANCH_CONCURRENCY = 2;
-const ITEM_CONCURRENCY = 6;
+const ITEM_CONCURRENCY = 10;
 const MAX_CHUNK_DAYS = 14;
 const DEFAULT_BACKFILL_FROM = process.env.SYNC_BACKFILL_FROM ?? '2026-10-01';
 
@@ -198,7 +198,7 @@ async function runAuto(branches, from, to, budgetMs) {
       if (left() <= 0) return;
 
       try {
-        const result = await syncInvoiceItems({ branch: branch.id, limit: 20, deadline });
+        const result = await syncInvoiceItems({ branch: branch.id, limit: 30, deadline });
         state.get(branch.id).itemsRemaining = result.remaining;
         if (result.processed > 0) progressed = true;
       } catch (error) {
