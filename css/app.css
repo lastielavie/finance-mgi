@@ -679,6 +679,45 @@ button[disabled], .btn[disabled] { cursor: not-allowed; }
 .dialog__body { padding: 20px 24px 24px; font-size: 14px; }
 .dialog__body > p { margin: 0 0 18px; color: var(--ink-soft); }
 
+.dialog--invoice {
+  width: min(980px, calc(100vw - 32px));
+}
+
+.invoice-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px 18px;
+  margin: 0 0 16px;
+}
+
+.invoice-meta dt {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+.invoice-meta dd {
+  margin: 2px 0 0;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.table__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--green);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.table__link:hover,
+.table__link:focus-visible {
+  color: var(--clay);
+}
+
 .steps {
   margin: 0 0 18px;
   padding: 0;

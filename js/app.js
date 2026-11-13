@@ -1,10 +1,13 @@
 import { REPORTS, GROUPS } from './data.js';
-import { fetchBranches, fetchReport, fetchInvoices, fetchDaily, ApiError } from './api.js';
+import { fetchBranches, fetchReport, fetchInvoices, fetchInvoice, fetchDaily, ApiError } from './api.js';
 import { arDateLabel, buildArWorkbook } from '../lib/ar-export.js';
 import { buildDailyWorkbook } from '../lib/daily-export.js';
 
 const main = document.getElementById('main');
 const dialog = document.getElementById('connect-dialog');
+const invoiceDialog = document.getElementById('invoice-dialog');
+const invoiceBody = document.getElementById('invoice-body');
+let invoiceRequestId = 0;
 
 const state = {
   group: 'semua',
@@ -280,12 +283,25 @@ function filterMarkup(report) {
   </form>`;
 }
 
-function tableMarkup(report, rows) {
+function tableMarkup(report, rows, options = {}) {
+  const numberIndex = report.invoiceDetail
+    ? report.columns.findIndex((column) => column.toLowerCase().includes('nomor faktur'))
+    : -1;
   const head = report.columns.map((column) => `<th scope="col">${esc(column)}</th>`).join('');
   const body = rows
     .map((row) => {
       const cells = report.columns
-        .map((_, index) => `<td>${esc(Array.isArray(row) ? row[index] ?? '' : row[report.columns[index]] ?? '')}</td>`)
+        .map((_, index) => {
+          const value = Array.isArray(row) ? row[index] ?? '' : row[report.columns[index]] ?? '';
+          if (index === numberIndex && options.branchId && value) {
+            return `<td><button type="button" class="table__link" data-action="open-invoice" data-branch="${esc(
+              options.branchId
+            )}" data-branch-name="${esc(options.branchName ?? '')}" data-number="${esc(value)}">${esc(
+              value
+            )}</button></td>`;
+          }
+          return `<td>${esc(value)}</td>`;
+        })
         .join('');
       return `<tr>${cells}</tr>`;
     })
@@ -346,7 +362,7 @@ function allBranchesMarkup(report, data) {
         </div>
         ${
           rows.length
-            ? `${summary}${tableMarkup(report, rows)}`
+            ? `${summary}${tableMarkup(report, rows, { branchId: group.id, branchName: group.name })}`
             : '<p class="branch-group__text">Accurate.id merespons, tetapi tidak ada baris pada periode ini.</p>'
         }
       </div>`;
@@ -425,7 +441,10 @@ function panelMarkup(report) {
         <span class="panel__label">${rows.length} baris</span>
         ${exportButton(report)}
       </div>
-      ${summary}${tableMarkup(report, rows)}`;
+      ${summary}${tableMarkup(report, rows, {
+        branchId: state.branch,
+        branchName: branchName() || state.branch
+      })}`;
   }
 
   const isSingle = report.dateType === 'single';
@@ -614,6 +633,55 @@ async function fetchItemSummary(report) {
 
   const result = aggregate(targets);
   return { mode: 'single', rows: result.rows, totals: result.totals };
+}
+
+async function openInvoiceDetail(branchId, branchNameValue, number) {
+  if (!invoiceDialog || !invoiceBody) return;
+
+  const requestId = ++invoiceRequestId;
+  const title = invoiceDialog.querySelector('#invoice-title');
+  if (title) title.textContent = `Rincian faktur ${number}`;
+  invoiceBody.innerHTML = '<p class="panel__text">Menarik rincian faktur...</p>';
+  if (!invoiceDialog.open) invoiceDialog.showModal();
+
+  try {
+    const detail = await fetchInvoice(branchId, number);
+    if (requestId !== invoiceRequestId) return;
+
+    const invoice = detail.invoice ?? {};
+    const items = Array.isArray(detail.items) ? detail.items : [];
+
+    const meta = `<dl class="invoice-meta">
+      <div><dt>Cabang</dt><dd>${esc(branchNameValue || branchId)}</dd></div>
+      <div><dt>Nomor faktur</dt><dd>${esc(invoice.number ?? number)}</dd></div>
+      <div><dt>Pelanggan</dt><dd>${esc(invoice.customer ?? '')}</dd></div>
+      <div><dt>Tanggal</dt><dd>${esc(invoice.date ?? '')}</dd></div>
+      <div><dt>Total faktur</dt><dd>${esc(formatAmount(invoice.total ?? 0))}</dd></div>
+    </dl>`;
+
+    const table = items.length
+      ? `<div class="table-wrap"><table class="data-table">
+          <thead><tr><th scope="col">Kode</th><th scope="col">Nama barang</th><th scope="col">Qty</th><th scope="col">Satuan</th><th scope="col">Harga</th><th scope="col">Total</th></tr></thead>
+          <tbody>${items
+            .map(
+              (item) =>
+                `<tr><td>${esc(item.code)}</td><td>${esc(item.name)}</td><td>${esc(
+                  formatQuantity(item.quantity)
+                )}</td><td>${esc(item.unit)}</td><td>${esc(formatAmount(item.price))}</td><td>${esc(
+                  formatAmount(item.total)
+                )}</td></tr>`
+            )
+            .join('')}</tbody>
+        </table></div>`
+      : '<p class="panel__text">Tidak ada item pada faktur ini.</p>';
+
+    invoiceBody.innerHTML = `${meta}${table}`;
+  } catch (error) {
+    if (requestId !== invoiceRequestId) return;
+    invoiceBody.innerHTML = `<p class="panel__text">${esc(error.message)}</p><pre class="panel__detail">${esc(
+      error.detail ?? error.code ?? 'Tidak ada keterangan tambahan.'
+    )}</pre>`;
+  }
 }
 
 async function retryReport(id) {
@@ -1030,6 +1098,10 @@ document.addEventListener('click', (event) => {
 
   if (action === 'open-connect') dialog.showModal();
   if (action === 'close-dialog') dialog.close();
+  if (action === 'open-invoice') {
+    openInvoiceDetail(trigger.dataset.branch, trigger.dataset.branchName, trigger.dataset.number);
+  }
+  if (action === 'close-invoice') invoiceDialog?.close();
   if (action === 'retry') retryReport(trigger.dataset.report);
   if (action === 'export-detailed' || action === 'export-plain') exportReport(trigger.dataset.report, trigger);
   if (action === 'daily-select-all' || action === 'daily-clear') {
@@ -1088,6 +1160,14 @@ document.addEventListener('submit', (event) => {
 
 dialog?.addEventListener('click', (event) => {
   if (event.target === dialog) dialog.close();
+});
+
+invoiceDialog?.addEventListener('click', (event) => {
+  if (event.target === invoiceDialog) invoiceDialog.close();
+});
+
+invoiceDialog?.addEventListener('close', () => {
+  invoiceRequestId += 1;
 });
 
 window.addEventListener('hashchange', render);

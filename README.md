@@ -263,6 +263,13 @@ Tombolnya menjadi **Unduh XLSX** dan menghasilkan:
 `lib/xlsx.js` menulis XLSX tanpa library eksternal (ZIP store-only + XML),
 sedangkan `lib/ar-export.js` menyusun data dashboard dan sheet cabang.
 
+## Rincian faktur
+
+Di laporan **Faktur penjualan belum lunas**, nomor faktur bisa diklik untuk
+membuka dialog rincian item (kode, nama barang, qty, satuan, harga, total) lewat
+`/api/invoice`. Berlaku untuk satu cabang maupun **Semua cabang**; cabang
+mengikuti blok tempat nomor faktur berada.
+
 ## Daily kas & bank
 
 Laporan `daily-kas-bank` menarik mutasi akun Kas/Bank per tanggal dari

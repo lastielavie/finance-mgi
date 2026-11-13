@@ -26,7 +26,8 @@ export const REPORTS = [
     cadence: 'Harian',
     dateType: 'single',
     itemDetail: false,
-    xlsx: true
+    xlsx: true,
+    invoiceDetail: true
   },
   {
     id: 'rekap-barang',
