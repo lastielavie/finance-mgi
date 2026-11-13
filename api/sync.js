@@ -185,6 +185,7 @@ async function runAuto(branches, from, to, budgetMs) {
   }
 
   let stagnant = 0;
+  const deadline = started + budgetMs;
 
   while (left() > 0 && stagnant < 2) {
     let progressed = false;
@@ -193,7 +194,7 @@ async function runAuto(branches, from, to, budgetMs) {
       if (!branch.configured || left() <= 0) continue;
 
       try {
-        const result = await syncInvoiceItems({ branch: branch.id, limit: 25 });
+        const result = await syncInvoiceItems({ branch: branch.id, limit: 15, deadline });
         state.get(branch.id).itemsRemaining = result.remaining;
         if (result.processed > 0) progressed = true;
       } catch (error) {
