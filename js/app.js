@@ -70,9 +70,6 @@ function updateStatus() {
 
   label.textContent = state.connected ? 'Tersambung ke Accurate.id' : 'Belum tersambung ke Accurate.id';
   document.querySelector('.status__dot')?.classList.toggle('status__dot--ok', state.connected);
-
-  const metaStatus = document.getElementById('meta-status');
-  if (metaStatus) metaStatus.textContent = state.connected ? 'Tersambung' : 'Menunggu koneksi API';
 }
 
 async function initBranches() {
@@ -509,18 +506,6 @@ function renderDetail(id) {
       <h1 class="detail__title" tabindex="-1">${esc(report.title)}</h1>
       <p class="detail__lede">${esc(report.summary)}</p>
     </div>
-    <aside class="detail__side" aria-labelledby="keterangan-title">
-      <h2 class="rail__title" id="keterangan-title">Keterangan</h2>
-      <dl class="meta">
-        <dt>Sumber data</dt><dd>Accurate.id, modul ${esc(report.module)}</dd>
-        <dt>Cabang</dt><dd>${esc(
-          report.daily ? reportScope(report) : isAllBranches() ? 'Semua cabang' : branchName() || 'Belum ada cabang'
-        )}</dd>
-        <dt>Frekuensi</dt><dd>${esc(report.cadence)}</dd>
-        <dt>Kolom</dt><dd>${report.columns.map(esc).join(', ')}</dd>
-        <dt>Status</dt><dd id="meta-status">${state.connected ? 'Tersambung' : 'Menunggu koneksi API'}</dd>
-      </dl>
-    </aside>
     <div class="detail__body">
       ${filterMarkup(report)}
       <div class="panel" id="data-panel" aria-live="polite"></div>
