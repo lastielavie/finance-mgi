@@ -377,7 +377,8 @@ diambil per faktur. Pilih rentang tanggal yang wajar agar penarikan tetap cepat.
 
 Tambahkan objek ke `REPORTS` di `js/data.js` dengan `group` yang sudah ada di
 `GROUPS`, lalu isi pemetaannya di `lib/mapping.js` dengan id yang sama. Jumlah di
-rail, judul kelompok, halaman detail, dan pemanggilan API mengikuti otomatis.
+tab kelompok, judul kelompok, halaman detail, dan pemanggilan API mengikuti
+otomatis.
 
 Contoh yang sudah jalan: `faktur-penjualan` memanggil `sales-invoice/list.do`
 dengan `fields` yang dipilih, lalu menarik 100 baris per halaman sampai habis.

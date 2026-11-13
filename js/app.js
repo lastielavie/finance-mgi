@@ -173,35 +173,26 @@ function filteredReports() {
   });
 }
 
-function renderRail() {
-  const items = [
-    `<a class="cat" href="#/" aria-current="${state.group === 'semua' ? 'page' : 'false'}">
-      <span class="cat__name">Semua</span><span class="cat__n">${REPORTS.length}</span>
-    </a>`,
-    ...GROUPS.map(
-      (group) =>
-        `<a class="cat" href="#/kelompok/${group.id}" aria-current="${state.group === group.id ? 'page' : 'false'}">
-          <span class="cat__name">${esc(group.title)}</span><span class="cat__n">${inGroup(group.id)}</span>
-        </a>`
-    )
+function renderGroupTabs() {
+  const tabs = [
+    { id: 'semua', title: 'Semua', count: REPORTS.length, href: '#/' },
+    ...GROUPS.map((group) => ({
+      id: group.id,
+      title: group.title,
+      count: inGroup(group.id),
+      href: `#/kelompok/${group.id}`
+    }))
   ];
 
-  return `<aside class="rail" aria-label="Katalog laporan">
-    <div class="rail__mast">
-      <p class="eyebrow">Katalog</p>
-      <p class="rail__total">${REPORTS.length}<span>laporan</span></p>
-      <p class="rail__sub">${GROUPS.length} kelompok</p>
-    </div>
-    <nav class="rail__nav" aria-label="Kelompok laporan">
-      <h2 class="rail__title">Kelompok</h2>
-      <div class="rail__list">${items.join('')}</div>
-    </nav>
-    <div class="rail__source">
-      <p class="rail__source-label">Sumber data</p>
-      <p class="rail__source-value">Accurate.id</p>
-      <p class="rail__source-note">Data ditarik saat laporan dibuka.</p>
-    </div>
-  </aside>`;
+  return `<nav class="group-tabs" aria-label="Kelompok laporan">${tabs
+    .map(
+      (tab) => `<a class="group-tab" href="${tab.href}" aria-current="${
+        state.group === tab.id ? 'page' : 'false'
+      }">
+        <span>${esc(tab.title)}</span><span class="group-tab__n">${tab.count}</span>
+      </a>`
+    )
+    .join('')}</nav>`;
 }
 
 function resultsMarkup(reports) {
@@ -226,11 +217,8 @@ function resultsMarkup(reports) {
       ${
         showGroupHead
           ? `<div class="group__head">
-        <div class="group__title-wrap">
-          <span class="group__mark" aria-hidden="true"></span>
-          <h2 class="group__title" id="group-${group.id}">${esc(group.title)}</h2>
-        </div>
-        <span class="count-chip">${rows.length} laporan</span>
+        <span class="group__mark" aria-hidden="true"></span>
+        <h2 class="group__title" id="group-${group.id}">${esc(group.title)}</h2>
       </div>`
           : ''
       }
@@ -239,16 +227,25 @@ function resultsMarkup(reports) {
           (report, index) => `<a class="report" href="#/laporan/${report.id}">
         <span class="report__num" aria-hidden="true">${pad(index + 1)}</span>
         <span class="report__body">
-          <span class="report__top">
-            <span class="report__title">${esc(report.title)}</span>
-            <span class="report__go" aria-hidden="true">Buka <span>&rarr;</span></span>
-          </span>
+          <span class="report__title">${esc(report.title)}</span>
           <span class="report__desc">${esc(report.summary)}</span>
-          <span class="report__meta">
-            <span>Modul ${esc(report.module)}</span>
-            <span>${report.columns.length} kolom</span>
-            <span>${esc(report.cadence)}</span>
+        </span>
+        <span class="report__meta">
+          <span class="report__spec">
+            <span class="report__spec-label">Modul</span>
+            <span class="report__spec-value">${esc(report.module)}</span>
           </span>
+          <span class="report__spec">
+            <span class="report__spec-label">Kolom</span>
+            <span class="report__spec-value">${report.columns.length}</span>
+          </span>
+          <span class="report__spec">
+            <span class="report__spec-label">Frekuensi</span>
+            <span class="report__spec-value">${esc(report.cadence)}</span>
+          </span>
+        </span>
+        <span class="report__go" aria-hidden="true">
+          <span class="report__go-label">Buka</span><span class="report__go-arrow">&rarr;</span>
         </span>
       </a>`
         )
@@ -260,44 +257,33 @@ function resultsMarkup(reports) {
 function updateResults() {
   const reports = filteredReports();
   const results = document.getElementById('results');
-  const count = document.getElementById('view-count');
   if (results) results.innerHTML = resultsMarkup(reports);
-  if (count) count.textContent = `${reports.length} dari ${REPORTS.length} laporan`;
+
+  const status = document.getElementById('results-status');
+  if (status) status.textContent = `${reports.length} laporan ditampilkan.`;
 }
 
 function renderList() {
   const reports = filteredReports();
   const title = state.group === 'semua' ? 'Daftar laporan' : groupTitle(state.group);
-  const lede =
-    state.group === 'semua'
-      ? 'Pilih laporan untuk menarik data. Setiap entri mencantumkan modul, kolom, dan frekuensi.'
-      : `Laporan pada kelompok ${groupTitle(state.group).toLowerCase()}, dengan modul dan kolom yang sudah disiapkan.`;
 
-  main.innerHTML = `<div class="layout">
-    ${renderRail()}
-    <section class="catalog" aria-labelledby="view-title">
-      <header class="catalog__head">
-        <div class="catalog__intro">
-          <p class="eyebrow">Indeks laporan</p>
-          <div class="catalog__title-row">
-            <h1 class="view__title" id="view-title" tabindex="-1">${esc(title)}</h1>
-            <span class="count-chip" id="view-count" aria-live="polite" aria-atomic="true">${reports.length} dari ${REPORTS.length} laporan</span>
-          </div>
-          <p class="view__lede">${esc(lede)}</p>
+  main.innerHTML = `<div class="catalog-page">
+    <header class="catalog__head">
+      <h1 class="view__title" id="view-title" tabindex="-1">${esc(title)}</h1>
+      <div class="catalog__search">
+        <label class="search__label" for="q">Cari laporan</label>
+        <div class="search">
+          <svg class="search__icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+            <circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"></circle>
+            <path d="M13.2 13.2 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
+          </svg>
+          <input id="q" type="search" placeholder="Nama, modul, atau kelompok" aria-controls="results" autocomplete="off" spellcheck="false">
         </div>
-        <div class="catalog__search">
-          <label class="search__label" for="q">Cari laporan</label>
-          <div class="search">
-            <svg class="search__icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-              <circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"></circle>
-              <path d="M13.2 13.2 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
-            </svg>
-            <input id="q" type="search" placeholder="Nama, modul, atau kelompok" aria-controls="results" autocomplete="off" spellcheck="false">
-          </div>
-        </div>
-      </header>
-      <div id="results">${resultsMarkup(reports)}</div>
-    </section>
+      </div>
+    </header>
+    ${renderGroupTabs()}
+    <div id="results">${resultsMarkup(reports)}</div>
+    <p class="visually-hidden" id="results-status" aria-live="polite">${reports.length} laporan ditampilkan.</p>
   </div>`;
 
   const input = document.getElementById('q');
