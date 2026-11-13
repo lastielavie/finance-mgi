@@ -147,33 +147,18 @@ function toggleRecapGroup(row) {
   }
 }
 
-// Rentang beberapa hari: satu baris per hari, lalu rincian kode bila harinya
-// memuat lebih dari satu kode.
+// Rentang beberapa hari: satu baris per hari berisi totalnya saja; rincian kode
+// tetap dipakai untuk rentang satu tanggal.
 function recapDayDetailMarkup(key, day) {
-  const single = day.codes.length === 1 ? day.codes[0] : null;
-  const row = `<tr class="recap__detail recap__day" data-recap-key="${esc(key)}" hidden>
+  const codeText = day.codes.length > 1 ? `${day.codes.length} kode` : day.codes[0]?.code ?? '';
+
+  return `<tr class="recap__detail recap__day" data-recap-key="${esc(key)}" hidden>
     <td class="recap__indent">${esc(formatShortDate(day.date))}</td>
-    <td>${esc(single ? single.code : `${day.codes.length} kode`)}</td>
+    <td>${esc(codeText)}</td>
     <td class="recap__num">${esc(formatQuantity(day.quantity))}</td>
     <td>${esc(day.units.join(' + '))}</td>
     <td class="recap__num">${esc(formatAmount(day.total))}</td>
   </tr>`;
-
-  if (single) return row;
-
-  const codes = day.codes
-    .map(
-      (item) => `<tr class="recap__detail recap__code" data-recap-key="${esc(key)}" hidden>
-        <td class="recap__indent"></td>
-        <td>${esc(item.code)}</td>
-        <td class="recap__num">${esc(formatQuantity(item.quantity))}</td>
-        <td>${esc(item.unit)}</td>
-        <td class="recap__num">${esc(formatAmount(item.total))}</td>
-      </tr>`
-    )
-    .join('');
-
-  return `${row}${codes}`;
 }
 
 function recapItemDetailMarkup(key, item) {

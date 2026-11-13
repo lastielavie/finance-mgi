@@ -450,8 +450,8 @@ Saat diisi lalu **Terapkan**:
    membuka rincian. Qty dijumlah dari semua kode; kalau satuannya lebih dari
    satu, kolom satuan menampilkan daftarnya ("PCS + UNIT") supaya angka qty
    tetap terbaca. Kalau rentangnya lebih dari satu hari, rincian yang dibuka
-   berisi **total per hari**, dan tiap hari dengan beberapa kode dipecah lagi
-   per kode. Daftar faktur di bawahnya menyempit ke faktur yang benar-benar
+   berisi **total per hari saja** (tanpa pecahan kode). Daftar faktur di bawahnya
+   menyempit ke faktur yang benar-benar
    memuat barang itu (nomornya ikut dikembalikan endpoint), dan selama filter
    barang aktif daftar faktur menampilkan kolom **Barang** serta **Total barang**:
    nilai barang yang cocok di faktur itu, bukan total faktur penuh.
@@ -459,7 +459,7 @@ Saat diisi lalu **Terapkan**:
    menyaring hasil rekap yang sudah ada.
 4. Unduhan XLSX menambahkan sheet **Rekap Barang** di depan dengan kolom
    **Tanggal**: satu baris ringkasan per nama barang, lalu baris total per hari
-   (dan rincian kode bila perlu). Sheet per cabang hanya memuat baris barang yang
+   (tanpa rincian kode). Sheet per cabang hanya memuat baris barang yang
    cocok. Nama berkas diberi akhiran kata kunci.
 
 Batasan:
