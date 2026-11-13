@@ -32,11 +32,77 @@ const branchName = () => state.branches.find((branch) => branch.id === state.bra
 const isAllBranches = () => state.branch === '*';
 const branchScope = () => (isAllBranches() ? 'semua cabang' : branchName() || 'cabang ini');
 const reportFilters = (id) => state.filters[id] ?? { from: '', to: '', items: '', branches: [] };
+
+const BRANCH_PREF_KEY = 'finance-mgi.branch';
+const branchPrefKey = (reportId) => `finance-mgi.branches.${reportId}`;
+
+function readStorage(key) {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key, value) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // localStorage diblokir: abaikan, tetap pakai default.
+  }
+}
+
+function removeStorage(key) {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // localStorage diblokir: abaikan.
+  }
+}
+
+const readStoredBranch = () => readStorage(BRANCH_PREF_KEY);
+
+function saveStoredBranch(id) {
+  writeStorage(BRANCH_PREF_KEY, id);
+}
+
+function readStoredBranches(reportId) {
+  const raw = readStorage(branchPrefKey(reportId));
+  if (!raw) return null;
+
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(String) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveStoredBranches(reportId, ids) {
+  const unique = [...new Set((ids ?? []).map(String))];
+  if (!unique.length) {
+    removeStorage(branchPrefKey(reportId));
+    return;
+  }
+  writeStorage(branchPrefKey(reportId), JSON.stringify(unique));
+}
+
+function reportBranchSelection(report) {
+  const saved = readStoredBranches(report.id);
+  if (Array.isArray(saved) && saved.length) {
+    const valid = saved.filter((id) => state.branches.some((branch) => branch.id === id));
+    if (valid.length) return valid;
+  }
+
+  const applied = reportFilters(report.id).branches;
+  if (Array.isArray(applied) && applied.length) return applied;
+
+  return state.branches.map((branch) => branch.id);
+}
+
 const reportScope = (report) => {
   if (!report.daily && !report.branchPicker) return branchScope();
-  const selected = reportFilters(report.id).branches;
-  const count = Array.isArray(selected) && selected.length ? selected.length : state.branches.length;
-  return `${count} cabang`;
+  return `${reportBranchSelection(report).length} cabang`;
 };
 
 const formatAmount = (value) => {
@@ -93,7 +159,11 @@ async function initBranches() {
     '<option value="*">Semua cabang</option>',
     ...branches.map((branch) => `<option value="${esc(branch.id)}">${esc(branch.name)}</option>`)
   ].join('');
-  state.branch = '*';
+
+  const savedBranch = readStoredBranch();
+  const validSaved = savedBranch === '*' || branches.some((branch) => branch.id === savedBranch);
+  state.branch = savedBranch && validSaved ? savedBranch : '*';
+  if (savedBranch && !validSaved) saveStoredBranch('*');
   select.value = state.branch;
 
   const incomplete = branches.filter((branch) => !branch.configured).length;
@@ -262,7 +332,8 @@ function branchPickerMarkup(report, selected) {
 function filterMarkup(report) {
   if (!report.dateType && !report.dateRange) return '';
 
-  const { from, to, items, branches } = reportFilters(report.id);
+  const { from, to, items } = reportFilters(report.id);
+  const branches = reportBranchSelection(report);
   const isSingle = report.dateType === 'single';
   const itemField = report.itemSummary
     ? `<div class="field">
@@ -1222,6 +1293,8 @@ document.addEventListener('click', (event) => {
       form.querySelectorAll('input[name="branches"]').forEach((input) => {
         input.checked = action === 'daily-select-all';
       });
+      const selected = [...form.querySelectorAll('input[name="branches"]:checked')].map((input) => input.value);
+      saveStoredBranches(form.dataset.report, selected);
     }
   }
   if (action === 'reset-range') {
@@ -1266,8 +1339,20 @@ document.addEventListener('submit', (event) => {
     return;
   }
 
+  if (report?.daily || report?.branchPicker) saveStoredBranches(reportId, branches);
   state.filters[reportId] = { from, to, items, branches };
   retryReport(reportId);
+});
+
+document.addEventListener('change', (event) => {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement) || input.name !== 'branches') return;
+
+  const form = input.closest('form.filters');
+  if (!form) return;
+
+  const selected = [...form.querySelectorAll('input[name="branches"]:checked')].map((el) => el.value);
+  saveStoredBranches(form.dataset.report, selected);
 });
 
 dialog?.addEventListener('click', (event) => {
@@ -1288,6 +1373,7 @@ const branchSelect = document.getElementById('branch');
 branchSelect?.addEventListener('change', () => {
   if (branchSelect.disabled) return;
   state.branch = branchSelect.value;
+  saveStoredBranch(state.branch);
   state.connected = false;
   updateStatus();
   render();
