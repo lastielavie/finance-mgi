@@ -86,6 +86,37 @@ function reportBranchSelection(report) {
   return state.branches.map((branch) => branch.id);
 }
 
+const viewBranch = (id) => reportFilters(id).view ?? '';
+
+const rowMatches = (row, needle) => {
+  if (!needle) return true;
+  const text = Array.isArray(row) ? row.join(' ') : Object.values(row ?? {}).join(' ');
+  return String(text).toLowerCase().includes(needle);
+};
+
+// Filter tampilan (dropdown cabang + pencarian) hanya menyaring data yang sudah
+// ditarik; tidak memanggil Accurate lagi.
+function applyDisplay(data, report) {
+  if (!report?.branchPicker || !data) return data;
+
+  const { q, view } = reportFilters(report.id);
+  const needle = String(q ?? '').trim().toLowerCase();
+
+  if (data.mode !== 'all') {
+    return { ...data, rows: (data.rows ?? []).filter((row) => rowMatches(row, needle)) };
+  }
+
+  const groups = (data.groups ?? [])
+    .filter((group) => !view || group.id === view)
+    .map((group) =>
+      group.error ? group : { ...group, rows: (group.rows ?? []).filter((row) => rowMatches(row, needle)) }
+    )
+    .filter((group) => group.error || view || (group.rows?.length ?? 0) > 0);
+
+  const ok = groups.filter((group) => !group.error).length;
+  return { ...data, groups, summary: { total: groups.length, ok, failed: groups.length - ok } };
+}
+
 function flashButton(button, text) {
   if (!button) return;
   if (!button.dataset.originalText) button.dataset.originalText = button.textContent;
@@ -310,6 +341,31 @@ function branchPickerMarkup(report, selected) {
   </div>`;
 }
 
+function displayControlsMarkup(report) {
+  if (!report.branchPicker) return '';
+
+  const selected = new Set(reportBranchSelection(report));
+  const chosen = state.branches.filter((branch) => selected.has(branch.id));
+  const { view = '', q = '' } = reportFilters(report.id);
+
+  const options = [
+    '<option value="">Semua cabang terpilih</option>',
+    ...chosen.map(
+      (branch) =>
+        `<option value="${esc(branch.id)}" ${branch.id === view ? 'selected' : ''}>${esc(branch.name)}</option>`
+    )
+  ].join('');
+
+  return `<div class="filters__view">
+    <label class="visually-hidden" for="view-branch">Cabang yang ditampilkan</label>
+    <select class="field__input filters__select" id="view-branch" name="view">${options}</select>
+    <label class="visually-hidden" for="row-search">Cari pada hasil</label>
+    <input class="field__input filters__search" id="row-search" name="q" type="search" value="${esc(
+      q
+    )}" placeholder="Cari nomor, pelanggan, status" autocomplete="off" spellcheck="false">
+  </div>`;
+}
+
 function filterMarkup(report) {
   if (!report.dateType && !report.dateRange) return '';
 
@@ -327,6 +383,7 @@ function filterMarkup(report) {
       <div class="filters__actions">
         <button type="submit" class="btn">Terapkan</button>
         <button type="button" class="btn btn--quiet" data-action="reset-range" data-report="${esc(report.id)}">Reset</button>
+        ${displayControlsMarkup(report)}
       </div>
     </form>`;
   }
@@ -344,6 +401,7 @@ function filterMarkup(report) {
     <div class="filters__actions">
       <button type="submit" class="btn">Terapkan</button>
       <button type="button" class="btn btn--quiet" data-action="reset-range" data-report="${esc(report.id)}">Reset</button>
+      ${displayControlsMarkup(report)}
     </div>
   </form>`;
 }
@@ -383,6 +441,13 @@ function allBranchesMarkup(report, data) {
   const rowCount = groups.reduce((sum, group) => sum + (group.rows?.length ?? 0), 0);
 
   if (!groups.length) {
+    const { q, view } = reportFilters(report.id);
+    if (view || String(q ?? '').trim()) {
+      return `<div class="panel__label">Kosong</div>
+        <h2 class="panel__title">Tidak ada baris yang cocok</h2>
+        <p class="panel__text">Ubah kata kunci pencarian atau pilih cabang lain pada dropdown di atas.</p>`;
+    }
+
     return `<div class="panel__label">Kosong</div>
       <h2 class="panel__title">Belum ada cabang yang bisa ditarik</h2>
       <p class="panel__text">Permintaan semua cabang tidak mengembalikan satu cabang pun. Isi ACCURATE_BRANCHES di environment server.</p>`;
@@ -468,15 +533,22 @@ function panelMarkup(report) {
   }
 
   if (panel.status === 'ready') {
-    const data = panel.data ?? { mode: 'single', rows: [] };
+    const data = applyDisplay(panel.data ?? { mode: 'single', rows: [] }, report);
 
     if (data.mode === 'all') return allBranchesMarkup(report, data);
 
     const rows = data.rows ?? [];
     if (!rows.length) {
+      const { q, view } = reportFilters(report.id);
+      const filtered = view || String(q ?? '').trim();
+
       return `<div class="panel__label">Kosong</div>
-        <h2 class="panel__title">Tidak ada baris pada periode ini</h2>
-        <p class="panel__text">Accurate.id merespons, tetapi laporan ini tidak mengembalikan data untuk periode yang diminta.</p>
+        <h2 class="panel__title">${filtered ? 'Tidak ada baris yang cocok' : 'Tidak ada baris pada periode ini'}</h2>
+        <p class="panel__text">${
+          filtered
+            ? 'Ubah kata kunci pencarian atau pilih cabang lain pada dropdown di atas.'
+            : 'Accurate.id merespons, tetapi laporan ini tidak mengembalikan data untuk periode yang diminta.'
+        }</p>
         <div class="panel__actions">
           <button type="button" class="btn btn--quiet" data-action="retry" data-report="${report.id}">Muat ulang</button>
         </div>`;
@@ -892,7 +964,7 @@ function exportDailyXlsx(report, data, buttonEl) {
 
 async function exportReport(reportId, buttonEl) {
   const report = reportById(reportId);
-  const data = state.panel.data;
+  const data = applyDisplay(state.panel.data, report);
   if (!report || !data) return;
 
   if (report.daily) {
@@ -1129,19 +1201,26 @@ document.addEventListener('click', (event) => {
     });
 
     const reportId = form.dataset.report;
-    state.filters[reportId] = { ...reportFilters(reportId), branches: [...valid] };
+    const view = valid.has(viewBranch(reportId)) ? viewBranch(reportId) : '';
+    state.filters[reportId] = { ...reportFilters(reportId), branches: [...valid], view };
     flashButton(trigger, 'Dimuat');
   }
   if (action === 'reset-range') {
     const reportId = trigger.dataset.report;
-    state.filters[reportId] = { from: '', to: '', branches: [] };
+    state.filters[reportId] = { from: '', to: '', branches: [], view: '', q: '' };
     const form = trigger.closest('form.filters');
-    if (form) form.reset();
+    if (form) {
+      form.reset();
+      form.querySelectorAll('select[name="view"], input[name="q"]').forEach((input) => {
+        input.value = '';
+      });
+    }
     state.panel = { status: 'idle' };
     const report = reportById(reportId);
     if (report) paintPanel(report);
   }
-  if (action === 'reset-search') {    state.query = '';
+  if (action === 'reset-search') {
+    state.query = '';
     const input = document.getElementById('q');
     if (input) {
       input.value = '';
@@ -1160,6 +1239,9 @@ document.addEventListener('submit', (event) => {
   const from = (formData.get('from') ?? '').trim();
   const to = (formData.get('to') ?? '').trim();
   const branches = formData.getAll('branches').map(String);
+  const q = (formData.get('q') ?? '').trim();
+  const picked = String(formData.get('view') ?? '').trim();
+  const view = picked && branches.includes(picked) ? picked : '';
 
   if (from && to && from > to) {
     alert('Tanggal awal tidak boleh melewati tanggal akhir.');
@@ -1172,8 +1254,41 @@ document.addEventListener('submit', (event) => {
     return;
   }
 
-  state.filters[reportId] = { from, to, branches };
+  state.filters[reportId] = { from, to, branches, view, q };
   retryReport(reportId);
+});
+
+// Dropdown cabang dan pencarian hanya menyaring hasil yang sudah ada, jadi
+// panel digambar ulang tanpa memanggil Accurate.
+document.addEventListener('input', (event) => {
+  const inputEl = event.target.closest('input[name="q"]');
+  const form = inputEl?.closest('form.filters');
+  if (!form) return;
+
+  const reportId = form.dataset.report;
+  const report = reportById(reportId);
+  if (!report) return;
+
+  state.filters[reportId] = { ...reportFilters(reportId), q: inputEl.value };
+  paintPanel(report);
+});
+
+document.addEventListener('change', (event) => {
+  const selectEl = event.target.closest('select[name="view"]');
+  const form = selectEl?.closest('form.filters');
+  if (!form) return;
+
+  const reportId = form.dataset.report;
+  const report = reportById(reportId);
+  if (!report) return;
+
+  state.filters[reportId] = { ...reportFilters(reportId), view: selectEl.value };
+  paintPanel(report);
+});
+
+// Enter di kolom pencarian tidak perlu menarik ulang data.
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && event.target.closest('input[name="q"]')) event.preventDefault();
 });
 
 dialog?.addEventListener('click', (event) => {
