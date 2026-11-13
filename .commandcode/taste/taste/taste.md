@@ -10,3 +10,4 @@
 - Prefers a global branch selector to default to **Semua cabang** (aggregate across all branches) instead of pre-selecting one branch ("atur default jadi semua cabang jangan mflash klender"). Confidence: 0.5
 - Wants solutions delivered through the API — rejects UI-automation/headless-browser, manual Excel export, or similar workarounds when an API path is expected ("maunya via api"). Confidence: 0.6
 - Wants every report page to let them choose which branches are included (multi-select branch filter in the web form), rather than being pinned to one branch: "di web di 2 laporan itu buat bisa selected cabang yg diingin kan". Confidence: 0.7
+- When a report filter (e.g. item-name search) yields no rows for a branch, prefers that branch's block to be hidden entirely — only branches with actual results shown/exported — instead of displaying empty per-branch sections: "jika hasil search item dicabang x tidak ada hide saja cabang tersebut". Confidence: 0.5
