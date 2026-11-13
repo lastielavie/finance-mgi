@@ -387,6 +387,13 @@ dan `SYNC_BUDGET_MS` (maksimal sama dengan `maxDuration`, dalam milidetik).
   query cache gagal.
 - Faktur yang `items_synced_at` masih kosong juga ditarik live, jadi dashboard
   tidak menampilkan rincian barang yang belum lengkap.
+- Untuk rentang yang menyentuh 2 hari terakhir, cache menyegarkan ekornya dulu
+  (satu tarikan kecil per cabang, dibatasi sekali per 5 menit) supaya faktur
+  yang dibuat mundur tetap muncul. Tanggal yang lebih lama tetap mengandalkan
+  cron/rekonsiliasi.
+- Header `X-Cache` pada `GET /api/report` menunjukkan `hit`, `miss`, atau
+  `partial:<n>/<total>` — berguna untuk memastikan sebuah permintaan benar-benar
+  dilayani cache.
 - Untuk membandingkan cache dengan Accurate, tambahkan `?source=live` pada
   `GET /api/report`, atau kirim `{"source":"live"}` pada `POST /api/invoices`.
 - Karena mode `auto` hanya maju dari cursor, koreksi pada faktur lama tidak ikut
