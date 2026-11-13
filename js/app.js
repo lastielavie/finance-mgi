@@ -506,12 +506,12 @@ function allBranchesMarkup(report, data) {
 
   return `<div class="panel__bar">
       <span class="panel__label">${esc(label)}</span>
-      ${exportButton(report)}
+      <div class="panel__bar-actions">
+        <button type="button" class="btn btn--quiet btn--small" data-action="retry" data-report="${report.id}">Muat ulang semua cabang</button>
+        ${exportButton(report)}
+      </div>
     </div>
-    ${blocks}
-    <div class="panel__actions">
-      <button type="button" class="btn btn--quiet" data-action="retry" data-report="${report.id}">Muat ulang semua cabang</button>
-    </div>`;
+    ${blocks}`;
 }
 
 const exportButton = (report) => {

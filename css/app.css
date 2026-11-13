@@ -848,6 +848,13 @@ code {
   margin-bottom: 6px;
 }
 
+.panel__bar-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .btn--small {
   min-height: 32px;
   padding: 4px 12px;
