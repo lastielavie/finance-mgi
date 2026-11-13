@@ -16,6 +16,7 @@ export const REPORTS = [
     cadence: 'Harian',
     dateType: 'range',
     itemDetail: true,
+    itemRecap: true,
     branchPicker: true
   },
   {

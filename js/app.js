@@ -1,5 +1,5 @@
 import { REPORTS, GROUPS } from './data.js';
-import { fetchBranches, fetchReport, fetchInvoices, fetchInvoice, fetchDaily, ApiError } from './api.js';
+import { fetchBranches, fetchReport, fetchInvoices, fetchInvoice, fetchDaily, fetchItemRecap, ApiError } from './api.js';
 import { arDateLabel, buildArWorkbook } from '../lib/ar-export.js';
 import { buildDailyWorkbook } from '../lib/daily-export.js';
 import { buildInvoiceDetailWorkbook } from '../lib/invoice-export.js';
@@ -17,6 +17,7 @@ const state = {
   branch: '',
   connected: false,
   panel: { status: 'idle' },
+  recap: { status: 'idle' },
   filters: {}
 };
 
@@ -30,7 +31,7 @@ const pad = (n) => String(n).padStart(2, '0');
 const branchName = () => state.branches.find((branch) => branch.id === state.branch)?.name ?? '';
 const isAllBranches = () => state.branch === '*';
 const branchScope = () => (isAllBranches() ? 'semua cabang' : branchName() || 'cabang ini');
-const reportFilters = (id) => state.filters[id] ?? { from: '', to: '', branches: [] };
+const reportFilters = (id) => state.filters[id] ?? { from: '', to: '', branches: [], item: '' };
 
 const BRANCHES_PREF_KEY = 'finance-mgi.branches';
 
@@ -88,6 +89,43 @@ function reportBranchSelection(report) {
 
 const viewBranch = (id) => reportFilters(id).view ?? '';
 
+const MAX_RECAP_KEYWORDS = 5;
+
+// Sama dengan lib/recap.js: kata kunci dipisah titik koma, digabung (union).
+function parseItemKeywords(value) {
+  const seen = new Set();
+  const words = [];
+
+  for (const part of String(value ?? '').split(/[;\n]+/)) {
+    const word = part.trim().slice(0, 40);
+    if (!word) continue;
+
+    const key = word.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    words.push(word);
+
+    if (words.length >= MAX_RECAP_KEYWORDS) break;
+  }
+
+  return words;
+}
+
+const recapKey = (reportId) => {
+  const { from = '', to = '', branches = [], item = '' } = reportFilters(reportId);
+  return [from, to, [...branches].sort().join(','), parseItemKeywords(item).join(';').toLowerCase()].join('|');
+};
+
+// Rekap lama tidak boleh menyaring daftar faktur setelah filter diganti, jadi
+// hanya rekap dengan kunci filter yang sama yang dipakai.
+function activeRecap(report) {
+  if (!report?.itemRecap) return null;
+  if (!parseItemKeywords(reportFilters(report.id).item).length) return null;
+  if (state.recap.status !== 'ready') return null;
+  if (state.recap.key !== recapKey(report.id)) return null;
+  return state.recap.data;
+}
+
 const rowMatches = (row, needle) => {
   if (!needle) return true;
   const text = Array.isArray(row) ? row.join(' ') : Object.values(row ?? {}).join(' ');
@@ -95,22 +133,37 @@ const rowMatches = (row, needle) => {
 };
 
 // Filter tampilan (dropdown cabang + pencarian) hanya menyaring data yang sudah
-// ditarik; tidak memanggil Accurate lagi.
+// ditarik; tidak memanggil Accurate lagi. Filter nama barang memakai nomor
+// faktur dari rekap, jadi daftar faktur ikut menyempit tanpa tarikan baru.
 function applyDisplay(data, report) {
   if (!report?.branchPicker || !data) return data;
 
   const { q, view } = reportFilters(report.id);
   const needle = String(q ?? '').trim().toLowerCase();
+  const recap = activeRecap(report);
+  const numberIndex = report.columns.findIndex((column) => column.toLowerCase().includes('nomor'));
+  const numberSets = recap
+    ? new Map(Object.entries(recap.numbers ?? {}).map(([id, list]) => [id, new Set((list ?? []).map(String))]))
+    : null;
+
+  const keep = (row, branchId) => {
+    if (!rowMatches(row, needle)) return false;
+    if (!numberSets) return true;
+
+    const numbers = numberSets.get(branchId);
+    if (!numbers) return false;
+
+    const value = Array.isArray(row) ? row[numberIndex] : row[report.columns[numberIndex]];
+    return numbers.has(String(value ?? ''));
+  };
 
   if (data.mode !== 'all') {
-    return { ...data, rows: (data.rows ?? []).filter((row) => rowMatches(row, needle)) };
+    return { ...data, rows: (data.rows ?? []).filter((row) => keep(row, state.branch)) };
   }
 
   const groups = (data.groups ?? [])
     .filter((group) => !view || group.id === view)
-    .map((group) =>
-      group.error ? group : { ...group, rows: (group.rows ?? []).filter((row) => rowMatches(row, needle)) }
-    )
+    .map((group) => (group.error ? group : { ...group, rows: (group.rows ?? []).filter((row) => keep(row, group.id)) }))
     .filter((group) => group.error || view || (group.rows?.length ?? 0) > 0);
 
   const ok = groups.filter((group) => !group.error).length;
@@ -385,6 +438,22 @@ function refreshViewSelect(reportId) {
   }
 }
 
+// Filter nama barang: satu-satunya filter yang memicu query server (rekap),
+// karena rincian barang tidak ada di baris laporan.
+function itemFilterMarkup(report) {
+  if (!report.itemRecap) return '';
+
+  const { item = '' } = reportFilters(report.id);
+
+  return `<div class="field field--wide">
+    <label class="field__label" for="item-keyword">Nama barang (opsional)</label>
+    <input class="field__input" id="item-keyword" name="item" type="search" value="${esc(
+      item
+    )}" placeholder="mis. kopi;teh — pisahkan dengan titik koma" autocomplete="off" spellcheck="false">
+    <p class="field__hint">Isi untuk melihat rekap penjualan barang itu. XLSX hanya memuat barang yang cocok.</p>
+  </div>`;
+}
+
 function filterMarkup(report) {
   if (!report.dateType && !report.dateRange) return '';
 
@@ -399,6 +468,7 @@ function filterMarkup(report) {
         <input class="field__input" id="as-of-date" name="to" type="date" value="${esc(to)}" required>
       </div>
       ${branchPickerMarkup(report, branches)}
+      ${itemFilterMarkup(report)}
       <div class="filters__actions">
         <button type="submit" class="btn">Terapkan</button>
         <button type="button" class="btn btn--quiet" data-action="reset-range" data-report="${esc(report.id)}">Reset</button>
@@ -417,6 +487,7 @@ function filterMarkup(report) {
       <input class="field__input" id="to-date" name="to" type="date" value="${esc(to)}" required>
     </div>
     ${branchPickerMarkup(report, branches)}
+    ${itemFilterMarkup(report)}
     <div class="filters__actions">
       <button type="submit" class="btn">Terapkan</button>
       <button type="button" class="btn btn--quiet" data-action="reset-range" data-report="${esc(report.id)}">Reset</button>
@@ -452,6 +523,98 @@ function tableMarkup(report, rows, options = {}) {
   return `<div class="table-wrap"><table class="data-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
+function recapMarkup(report) {
+  if (!report.itemRecap) return '';
+
+  const keywords = parseItemKeywords(reportFilters(report.id).item);
+  if (!keywords.length) return '';
+
+  const chips = keywords.map((word) => `<span class="recap__chip">${esc(word)}</span>`).join('');
+  const key = recapKey(report.id);
+
+  if (state.recap.status === 'error' && state.recap.key === key) {
+    return `<section class="recap recap--error">
+      <div class="recap__head">
+        <h2 class="recap__title">Rekap barang gagal dihitung</h2>
+        <p class="recap__meta">${chips}</p>
+      </div>
+      <p class="recap__note">${esc(state.recap.error?.message ?? 'Coba terapkan ulang filter.')}</p>
+      <pre class="panel__detail">${esc(
+        state.recap.error?.detail ?? state.recap.error?.code ?? 'Tidak ada keterangan tambahan.'
+      )}</pre>
+    </section>`;
+  }
+
+  const data = activeRecap(report);
+  if (!data) {
+    return `<section class="recap" aria-busy="true">
+      <div class="recap__head">
+        <h2 class="recap__title">Rekap barang</h2>
+        <p class="recap__meta">${chips}</p>
+      </div>
+      <p class="recap__note">Menghitung penjualan barang yang cocok…</p>
+    </section>`;
+  }
+
+  const items = data.items ?? [];
+  const warnings = [];
+
+  for (const name of data.uncovered ?? []) {
+    warnings.push(`${name} tidak masuk rekap: rentangnya di luar cache (mulai ${data.cacheSince ?? '...'}).`);
+  }
+
+  for (const branch of data.branches ?? []) {
+    if (branch.covered && branch.pendingItems > 0) {
+      warnings.push(`${branch.name}: ${branch.pendingItems} faktur rincian barangnya belum tersinkron.`);
+    }
+  }
+
+  const rows = items
+    .map(
+      (item) => `<tr>
+        <td>${esc(item.name)}</td>
+        <td>${esc(item.code)}</td>
+        <td class="recap__num">${esc(formatQuantity(item.quantity))}</td>
+        <td>${esc(item.unit)}</td>
+        <td class="recap__num">${esc(formatAmount(item.total))}</td>
+        <td class="recap__num">${esc(formatAmount(item.invoices))}</td>
+      </tr>`
+    )
+    .join('');
+
+  const table = items.length
+    ? `<div class="table-wrap"><table class="data-table">
+        <thead><tr>
+          <th scope="col">Nama barang</th>
+          <th scope="col">Kode</th>
+          <th scope="col" class="recap__num">Qty</th>
+          <th scope="col">Satuan</th>
+          <th scope="col" class="recap__num">Total</th>
+          <th scope="col" class="recap__num">Faktur</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+      <p class="recap__note">Daftar faktur di bawah hanya memuat faktur yang memuat barang ini.</p>`
+    : '<p class="recap__note">Tidak ada barang yang cocok pada rentang dan cabang ini.</p>';
+
+  return `<section class="recap">
+    <div class="recap__head">
+      <div>
+        <h2 class="recap__title">Rekap barang</h2>
+        <p class="recap__meta">${chips}<span class="recap__dot">·</span>${items.length} barang<span class="recap__dot">·</span>${
+          data.totals?.invoices ?? 0
+        } faktur<span class="recap__dot">·</span>${formatRupiah(data.totals?.total ?? 0)}</p>
+      </div>
+    </div>
+    ${table}
+    ${
+      warnings.length
+        ? `<ul class="recap__warnings">${warnings.map((warning) => `<li>${esc(warning)}</li>`).join('')}</ul>`
+        : ''
+    }
+  </section>`;
+}
+
 function allBranchesMarkup(report, data) {
   const groups = data.groups ?? [];
   const ok = data.summary?.ok ?? groups.filter((group) => !group.error).length;
@@ -460,11 +623,11 @@ function allBranchesMarkup(report, data) {
   const rowCount = groups.reduce((sum, group) => sum + (group.rows?.length ?? 0), 0);
 
   if (!groups.length) {
-    const { q, view } = reportFilters(report.id);
-    if (view || String(q ?? '').trim()) {
+    const { q, view, item } = reportFilters(report.id);
+    if (view || String(q ?? '').trim() || parseItemKeywords(item).length) {
       return `<div class="panel__label">Kosong</div>
         <h2 class="panel__title">Tidak ada baris yang cocok</h2>
-        <p class="panel__text">Ubah kata kunci pencarian atau pilih cabang lain pada dropdown di atas.</p>`;
+        <p class="panel__text">Ubah kata kunci pencarian, nama barang, atau pilih cabang lain pada dropdown di atas.</p>`;
     }
 
     return `<div class="panel__label">Kosong</div>
@@ -553,19 +716,20 @@ function panelMarkup(report) {
 
   if (panel.status === 'ready') {
     const data = applyDisplay(panel.data ?? { mode: 'single', rows: [] }, report);
+    const recap = recapMarkup(report);
 
-    if (data.mode === 'all') return allBranchesMarkup(report, data);
+    if (data.mode === 'all') return `${recap}${allBranchesMarkup(report, data)}`;
 
     const rows = data.rows ?? [];
     if (!rows.length) {
-      const { q, view } = reportFilters(report.id);
-      const filtered = view || String(q ?? '').trim();
+      const { q, view, item } = reportFilters(report.id);
+      const filtered = view || String(q ?? '').trim() || parseItemKeywords(item).length;
 
-      return `<div class="panel__label">Kosong</div>
+      return `${recap}<div class="panel__label">Kosong</div>
         <h2 class="panel__title">${filtered ? 'Tidak ada baris yang cocok' : 'Tidak ada baris pada periode ini'}</h2>
         <p class="panel__text">${
           filtered
-            ? 'Ubah kata kunci pencarian atau pilih cabang lain pada dropdown di atas.'
+            ? 'Ubah kata kunci pencarian, nama barang, atau pilih cabang lain pada dropdown di atas.'
             : 'Accurate.id merespons, tetapi laporan ini tidak mengembalikan data untuk periode yang diminta.'
         }</p>
         <div class="panel__actions">
@@ -573,7 +737,7 @@ function panelMarkup(report) {
         </div>`;
     }
 
-    return `<div class="panel__bar">
+    return `${recap}<div class="panel__bar">
         <span class="panel__label">${rows.length} baris</span>
         ${exportButton(report)}
       </div>
@@ -635,6 +799,7 @@ function renderDetail(id) {
 
 function render() {
   state.panel = { status: 'idle' };
+  state.recap = { status: 'idle' };
   const route = currentRoute();
   state.group = route.view === 'list' ? route.group : state.group;
 
@@ -738,6 +903,35 @@ async function openInvoiceDetail(branchId, branchNameValue, number) {
   }
 }
 
+// Rekap barang dihitung di server dari cache. Dipanggil sekali per penerapan
+// filter; hasilnya disimpan supaya filter tampilan tidak memicu query ulang.
+async function loadRecap(report) {
+  const filters = reportFilters(report.id);
+  const keywords = parseItemKeywords(filters.item);
+
+  if (!report.itemRecap || !keywords.length) {
+    state.recap = { status: 'idle' };
+    return;
+  }
+
+  const key = recapKey(report.id);
+  state.recap = { status: 'loading', key };
+
+  try {
+    const data = await fetchItemRecap({
+      branches: filters.branches,
+      from: filters.from,
+      to: filters.to,
+      q: keywords.join(';')
+    });
+    if (recapKey(report.id) !== key) return;
+    state.recap = { status: 'ready', key, data };
+  } catch (error) {
+    if (recapKey(report.id) !== key) return;
+    state.recap = { status: 'error', key, error };
+  }
+}
+
 async function retryReport(id) {
   const report = reportById(id);
   if (!report) return;
@@ -756,6 +950,7 @@ async function retryReport(id) {
   }
 
   state.panel = { status: 'loading' };
+  state.recap = { status: 'idle' };
   paintPanel(report);
 
   try {
@@ -776,7 +971,14 @@ async function retryReport(id) {
 
   updateStatus();
   const route = currentRoute();
-  if (route.view === 'detail' && route.id === id) paintPanel(report);
+  const visible = () => route.view === 'detail' && route.id === id;
+
+  if (visible()) paintPanel(report);
+
+  if (state.panel.status === 'ready' && state.panel.data) {
+    await loadRecap(report);
+    if (visible()) paintPanel(report);
+  }
 }
 
 const DETAIL_CACHE_TTL_MS = 15 * 60 * 1000;
@@ -986,6 +1188,12 @@ async function exportReport(reportId, buttonEl) {
   const data = applyDisplay(state.panel.data, report);
   if (!report || !data) return;
 
+  const keywords = report.itemRecap ? parseItemKeywords(reportFilters(report.id).item) : [];
+  if (keywords.length && !activeRecap(report)) {
+    alert('Rekap barang belum selesai dihitung. Tunggu sebentar, lalu unduh lagi.');
+    return;
+  }
+
   if (report.daily) {
     exportDailyXlsx(report, data, buttonEl);
     return;
@@ -1056,8 +1264,16 @@ async function exportReport(reportId, buttonEl) {
 
     if (withDetail) {
       const filters = reportFilters(report.id);
-      const bytes = buildInvoiceDetailWorkbook({ report, data, targetInvoices, details, filters });
-      downloadXlsxBytes(bytes, `${report.id}_${rangeLabel(filters)}.xlsx`);
+      const bytes = buildInvoiceDetailWorkbook({
+        report,
+        data,
+        targetInvoices,
+        details,
+        filters,
+        recap: activeRecap(report)
+      });
+      const suffix = keywords.length ? `_${keywords.join('-').replace(/[\\/:*?"<>|\s]+/g, '-')}` : '';
+      downloadXlsxBytes(bytes, `${report.id}_${rangeLabel(filters)}${suffix}.xlsx`);
       return;
     }
 
@@ -1227,11 +1443,12 @@ document.addEventListener('click', (event) => {
   }
   if (action === 'reset-range') {
     const reportId = trigger.dataset.report;
-    state.filters[reportId] = { from: '', to: '', branches: [], view: '', q: '' };
+    state.filters[reportId] = { from: '', to: '', branches: [], view: '', q: '', item: '' };
+    state.recap = { status: 'idle' };
     const form = trigger.closest('form.filters');
     if (form) {
       form.reset();
-      form.querySelectorAll('select[name="view"], input[name="q"]').forEach((input) => {
+      form.querySelectorAll('select[name="view"], input[name="q"], input[name="item"]').forEach((input) => {
         input.value = '';
       });
     }
@@ -1263,6 +1480,7 @@ document.addEventListener('submit', (event) => {
   const to = (formData.get('to') ?? '').trim();
   const branches = formData.getAll('branches').map(String);
   const q = (formData.get('q') ?? '').trim();
+  const item = String(formData.get('item') ?? '').trim();
   const picked = String(formData.get('view') ?? '').trim();
   const view = picked && branches.includes(picked) ? picked : '';
 
@@ -1277,7 +1495,7 @@ document.addEventListener('submit', (event) => {
     return;
   }
 
-  state.filters[reportId] = { from, to, branches, view, q };
+  state.filters[reportId] = { from, to, branches, view, q, item };
   refreshViewSelect(reportId);
   retryReport(reportId);
 });

@@ -432,6 +432,38 @@ Laporan yang tidak membutuhkan rincian barang cukup diberi `itemDetail: false`
 di `js/data.js` (contoh: `faktur-belum-lunas`). Tombolnya menjadi **Unduh XLSX**
 dan tidak memanggil `/api/invoices` sama sekali.
 
+## Rekap barang dengan filter nama barang
+
+**Faktur penjualan** punya kolom **Nama barang (opsional)** di form filter
+(`itemRecap: true` di `js/data.js`). Isinya kata kunci nama atau kode barang;
+beberapa kata kunci dipisah titik koma (`kopi;teh`), tidak peka huruf besar/kecil,
+dan hasilnya digabung.
+
+Saat diisi lalu **Terapkan**:
+
+1. Klien memanggil `GET /api/item-recap?from&to&branches&q`. Server membaca cache
+   Postgres (`invoices` + `invoice_items`), bukan Accurate, jadi satu permintaan
+   cukup untuk semua cabang.
+2. Panel menampilkan **Rekap barang** di atas daftar faktur: nama, kode, qty,
+   satuan, total, dan jumlah faktur. Daftar faktur di bawahnya menyempit ke
+   faktur yang benar-benar memuat barang itu (nomornya ikut dikembalikan endpoint).
+3. Dropdown cabang dan kolom cari tetap bekerja seperti biasa, tetapi hanya
+   menyaring hasil rekap yang sudah ada.
+4. Unduhan XLSX menambahkan sheet **Rekap Barang** di depan, dan sheet per cabang
+   hanya memuat baris barang yang cocok. Nama berkas diberi akhiran kata kunci.
+
+Batasan:
+
+- Hanya rentang yang tercakup cache. Batas bawahnya `SYNC_BACKFILL_FROM`
+  (default `2026-10-01`), batas atasnya watermark sinkron per cabang. Cabang di
+  luar rentang itu tidak dihitung dan disebut di peringatan panel, bukan
+  ditampilkan sebagai nol.
+- Faktur yang rincian barangnya belum tersinkron (`items_synced_at` kosong)
+  dihitung di peringatan panel. Cron menyinkronkan rincian 30 faktur per cabang
+  per run, lalu dilanjutkan pada run berikutnya.
+- Rekap membaca cache; tidak ada tarikan live, supaya 19 cabang tetap muat dalam
+  batas waktu fungsi serverless.
+
 Laporan **Faktur penjualan** dan **Faktur penjualan belum lunas** memakai
 checkbox cabang yang sama (Daily juga). Hasil unduhannya XLSX:
 

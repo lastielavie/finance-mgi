@@ -35,6 +35,7 @@ async function readError(response) {
 
   if (response.status === 503) message = 'Cabang ini belum siap di server.';
   if (response.status === 501) message = 'Laporan ini belum punya pemetaan data.';
+  if (code === 'CACHE_REQUIRED') message = 'Rekap barang belum bisa dihitung di server ini.';
   return new ApiError(code, message, detail, response.status);
 }
 
@@ -127,6 +128,23 @@ function isTransient(error) {
     return error.status !== null && error.status >= 500;
   }
   return error instanceof TypeError || error?.name === 'TimeoutError' || error?.name === 'AbortError';
+}
+
+export async function fetchItemRecap({ branches, from, to, q }) {
+  if (!connection.configured || !connection.baseUrl) {
+    throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
+  }
+
+  const params = new URLSearchParams({ from, to, q });
+  if (Array.isArray(branches) && branches.length) params.set('branches', branches.join(','));
+
+  const response = await fetch(`${connection.baseUrl}/item-recap?${params}`, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(30_000)
+  });
+
+  if (!response.ok) throw await readError(response);
+  return response.json();
 }
 
 export async function fetchInvoices(branchId, numbers) {

@@ -32,6 +32,7 @@ async function getApiHandlers() {
       const report = (await import('./api/report.js')).default;
       const invoice = (await import('./api/invoice.js')).default;
       const invoices = (await import('./api/invoices.js')).default;
+      const itemRecap = (await import('./api/item-recap.js')).default;
       const daily = (await import('./api/daily.js')).default;
       const sync = (await import('./api/sync.js')).default;
       apiHandlers = {
@@ -39,6 +40,7 @@ async function getApiHandlers() {
         '/api/report': report,
         '/api/invoice': invoice,
         '/api/invoices': invoices,
+        '/api/item-recap': itemRecap,
         '/api/daily': daily,
         '/api/sync': sync
       };

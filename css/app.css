@@ -305,6 +305,12 @@ button[disabled], .btn[disabled] { cursor: not-allowed; }
 .field__input::placeholder { color: #6b6657; }
 .field__input:focus { border-bottom-color: var(--green); }
 
+.field__hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
 /* Report list */
 .group { margin-top: 26px; }
 
@@ -602,6 +608,67 @@ button[disabled], .btn[disabled] { cursor: not-allowed; }
   color: var(--ink-soft);
   font-size: 12px;
 }
+
+/* Rekap barang saat filter nama barang dipakai */
+.recap {
+  margin: 4px 0 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule-strong);
+  background: #fffdf7;
+}
+
+.recap--error { border-color: #a3352b; }
+
+.recap__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+}
+
+.recap__title {
+  margin: 0;
+  font-size: 16px;
+}
+
+.recap__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+.recap__chip {
+  padding: 1px 7px;
+  border: 1px solid var(--rule-strong);
+  background: var(--paper);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--ink);
+}
+
+.recap__dot { color: var(--ink-soft); }
+
+.recap__note {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+.recap__num { text-align: right; }
+
+.recap__warnings {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  color: #8a4b00;
+}
+
+.recap .table-wrap { margin-top: 10px; }
 
 /* Per-cabang blocks when pulling one report across all branches */
 .branch-group {
