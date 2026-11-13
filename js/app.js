@@ -33,7 +33,6 @@ const isAllBranches = () => state.branch === '*';
 const branchScope = () => (isAllBranches() ? 'semua cabang' : branchName() || 'cabang ini');
 const reportFilters = (id) => state.filters[id] ?? { from: '', to: '', items: '', branches: [] };
 
-const BRANCH_PREF_KEY = 'finance-mgi.branch';
 const BRANCHES_PREF_KEY = 'finance-mgi.branches';
 
 function readStorage(key) {
@@ -58,12 +57,6 @@ function removeStorage(key) {
   } catch {
     // localStorage diblokir: abaikan.
   }
-}
-
-const readStoredBranch = () => readStorage(BRANCH_PREF_KEY);
-
-function saveStoredBranch(id) {
-  writeStorage(BRANCH_PREF_KEY, id);
 }
 
 function readStoredBranches() {
@@ -143,40 +136,12 @@ function updateStatus() {
 }
 
 async function initBranches() {
-  const select = document.getElementById('branch');
-  const note = document.getElementById('branch-note');
-  if (!select || !note) return;
-
   const branches = await fetchBranches();
   state.branches = branches;
-
-  if (!branches.length) {
-    select.disabled = true;
-    select.innerHTML = '<option>Belum ada cabang</option>';
-    note.textContent = 'Belum ada cabang dari server. Isi ACCURATE_BRANCHES setelah API terpasang.';
-    updateStatus();
-    return;
-  }
-
-  select.disabled = false;
-  select.innerHTML = [
-    '<option value="*">Semua cabang</option>',
-    ...branches.map((branch) => `<option value="${esc(branch.id)}">${esc(branch.name)}</option>`)
-  ].join('');
-
-  const savedBranch = readStoredBranch();
-  const validSaved = savedBranch === '*' || branches.some((branch) => branch.id === savedBranch);
-  state.branch = savedBranch && validSaved ? savedBranch : '*';
-  if (savedBranch && !validSaved) saveStoredBranch('*');
-  select.value = state.branch;
-
-  const incomplete = branches.filter((branch) => !branch.configured).length;
-  note.textContent = `${branches.length} cabang terdaftar${
-    incomplete ? `, ${incomplete} belum lengkap kredensialnya` : ''
-  }.`;
+  state.branch = '*';
 
   updateStatus();
-  if (currentRoute().view === 'detail') {
+  if (branches.length && currentRoute().view === 'detail') {
     render();
   }
 }
@@ -1004,7 +969,14 @@ function exportReportXlsx(report, data, buttonEl) {
     const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    const branchSlug = isAllBranches() ? 'semua-cabang' : state.branch || 'cabang';
+    const selectedCount = Array.isArray(filters.branches) ? filters.branches.length : 0;
+    const branchSlug = report.branchPicker
+      ? selectedCount === state.branches.length
+        ? 'semua-cabang'
+        : `${selectedCount || 0}-cabang`
+      : isAllBranches()
+        ? 'semua-cabang'
+        : state.branch || 'cabang';
     const todayIso = new Date().toISOString().slice(0, 10);
     a.href = url;
     a.download = `${report.id}_${branchSlug}_${todayIso}.xlsx`;
@@ -1391,16 +1363,6 @@ invoiceDialog?.addEventListener('close', () => {
 });
 
 window.addEventListener('hashchange', render);
-
-const branchSelect = document.getElementById('branch');
-branchSelect?.addEventListener('change', () => {
-  if (branchSelect.disabled) return;
-  state.branch = branchSelect.value;
-  saveStoredBranch(state.branch);
-  state.connected = false;
-  updateStatus();
-  render();
-});
 
 function init() {
   const formatted = new Intl.DateTimeFormat('id-ID', {

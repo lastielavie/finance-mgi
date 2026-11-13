@@ -29,7 +29,8 @@ export const REPORTS = [
     dateType: 'single',
     itemDetail: false,
     xlsx: true,
-    invoiceDetail: true
+    invoiceDetail: true,
+    branchPicker: true
   },
   {
     id: 'rekap-barang',

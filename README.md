@@ -53,12 +53,11 @@ npx vercel dev
 
 ## Model cabang
 
-Pilihan cabang di UI disimpan di `localStorage` browser, tidak dikirim ke server.
-Dropdown cabang global memakai `finance-mgi.branch`. Untuk checkbox cabang di
-semua laporan, defaultnya selalu **semua cabang**; klik **Simpan** untuk
-menyimpan pilihan ke `finance-mgi.branches` (satu preferensi untuk semua
-laporan), dan klik **Muat tersimpan** untuk memasang kembali pilihan itu.
-Preferensi hanya ada di browser masing-masing.
+Pilihan cabang ada di form tiap laporan (checkbox). Defaultnya selalu **semua
+cabang**; klik **Simpan** untuk menyimpan pilihan ke `finance-mgi.branches`
+(satu preferensi untuk semua laporan), dan klik **Muat tersimpan** untuk
+memasang kembali pilihan itu. Preferensi hanya ada di `localStorage` browser
+masing-masing, tidak dikirim ke server.
 
 Satu cabang sama dengan satu database Accurate. Tiga hal yang perlu dipisahkan:
 
@@ -249,12 +248,12 @@ Laporan yang tidak membutuhkan rincian barang cukup diberi `itemDetail: false`
 di `js/data.js` (contoh: `faktur-belum-lunas`). Tombolnya menjadi **Unduh XLSX**
 dan tidak memanggil `/api/invoices` sama sekali.
 
-Laporan **Faktur penjualan** dan **Rekap barang** punya checkbox cabang. Hasil
-unduhannya XLSX dengan **satu sheet per cabang**:
+Laporan **Faktur penjualan**, **Faktur penjualan belum lunas**, dan **Rekap
+barang** memakai checkbox cabang yang sama (Daily juga). Hasil unduhannya XLSX:
 
-- Faktur penjualan: kolom faktur + rincian item, satu baris per item.
-- Rekap barang: Tanggal, Nama Barang, Qty, plus sheet **Total semua cabang**
-  kalau lebih dari satu cabang dipilih.
+- Faktur penjualan: satu sheet per cabang, kolom faktur + rincian item.
+- Rekap barang: satu sheet per cabang, Tanggal, Nama Barang, Qty, Harga, plus
+  sheet **Total semua cabang** kalau lebih dari satu cabang dipilih.
 
 ## Ekspor AR ke XLSX
 
@@ -264,8 +263,10 @@ Tombolnya menjadi **Unduh XLSX** dan menghasilkan:
 - Setiap sheet diberi banner **`AR per tanggal DD/MM/YYYY`** memakai **tanggal
   tarik (tanggal form + 1 hari)**, karena AR ditarik H+1 — misalnya form 11/11
   menghasilkan banner 12/11.
-- Sheet **Dashboard AR** paling depan: baris **Semua Cabang**, lalu total per
-  cabang (jumlah faktur, Total, Piutang, Pembayaran).
+- Cabang dipilih lewat checkbox yang sama dengan laporan lain; XLSX hanya berisi
+  cabang yang dipilih.
+- Sheet **Dashboard AR** paling depan: baris **Semua Cabang** (total cabang yang
+  dipilih), lalu total per cabang (jumlah faktur, Total, Piutang, Pembayaran).
 - Sheet **Dashboard AR > 30 Hari**: ringkasan yang sama, khusus faktur dengan
   umur **lebih dari 30 hari**.
 - Satu sheet per cabang dengan kolom laporan. Di atas tabelnya ada ringkasan
