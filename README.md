@@ -447,9 +447,9 @@ Saat diisi lalu **Terapkan**:
 2. Panel menampilkan **Rekap barang** di atas daftar faktur: nama, kode, qty,
    satuan, dan total. Nama barang yang identik digabung jadi satu baris; kalau
    ada beberapa kode, kolom kode berisi "N kode" dan barisnya bisa diklik untuk
-   membuka rincian per kode. Qty hanya dijumlah saat satuannya sama, selain itu
-   kolom qty dikosongkan dan satuannya "campuran" (PCS dan UNIT tidak bisa
-   dijumlahkan). Daftar faktur di bawahnya menyempit ke faktur yang benar-benar
+   membuka rincian per kode. Qty dijumlah dari semua kode; kalau satuannya lebih
+   dari satu, kolom satuan menampilkan daftarnya ("PCS + UNIT") supaya angka qty
+   tetap terbaca. Daftar faktur di bawahnya menyempit ke faktur yang benar-benar
    memuat barang itu (nomornya ikut dikembalikan endpoint), dan selama filter
    barang aktif daftar faktur menampilkan kolom **Barang** serta **Total barang**:
    nilai barang yang cocok di faktur itu, bukan total faktur penuh.

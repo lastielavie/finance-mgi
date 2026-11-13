@@ -646,8 +646,8 @@ function recapMarkup(report) {
   const rows = grouped
     .map((group) => {
       const key = group.name.trim().toLowerCase();
-      const singleUnit = group.units.size === 1;
-      const [unit, quantity] = singleUnit ? [...group.units.entries()][0] : ['campuran', 0];
+      const totalQty = [...group.units.values()].reduce((sum, value) => sum + value, 0);
+      const unitLabel = [...group.units.keys()].filter(Boolean).join(' + ');
       const codeList = [...group.codes];
       const codeText = codeList.length > 1 ? `${codeList.length} kode` : codeList[0] ?? '';
       const expandable = group.rows.length > 1;
@@ -671,8 +671,8 @@ function recapMarkup(report) {
       return `<tr${attrs}>
           <td>${caret}${esc(group.name)}</td>
           <td>${esc(codeText)}</td>
-          <td class="recap__num">${singleUnit ? esc(formatQuantity(quantity)) : ''}</td>
-          <td>${esc(unit)}</td>
+          <td class="recap__num">${esc(formatQuantity(totalQty))}</td>
+          <td>${esc(unitLabel)}</td>
           <td class="recap__num">${esc(formatAmount(group.total))}</td>
         </tr>${detail}`;
     })
