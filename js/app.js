@@ -647,7 +647,7 @@ function recapMarkup(report) {
     .map((group) => {
       const key = group.name.trim().toLowerCase();
       const totalQty = [...group.units.values()].reduce((sum, value) => sum + value, 0);
-      const unitLabel = [...group.units.keys()].filter(Boolean).join(' + ');
+      const unitLabel = [...group.units.keys()].filter(Boolean).sort().join(' + ');
       const codeList = [...group.codes];
       const codeText = codeList.length > 1 ? `${codeList.length} kode` : codeList[0] ?? '';
       const expandable = group.rows.length > 1;
