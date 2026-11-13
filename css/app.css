@@ -702,6 +702,60 @@ button[disabled], .btn[disabled] { cursor: not-allowed; }
   color: var(--ink);
 }
 
+.invoice-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 0 0 18px;
+}
+
+.invoice-total {
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  background: #fffdf7;
+}
+
+.invoice-total__label {
+  display: block;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.invoice-total__value {
+  display: block;
+  margin-top: 4px;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.invoice-total--owing {
+  border-color: #b23b2e;
+  background: #fbe9e6;
+}
+
+.invoice-total--owing .invoice-total__label { color: #8a2a20; }
+
+.invoice-total--owing .invoice-total__value {
+  color: #8a2a20;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.invoice-total--paid {
+  border-color: var(--green);
+  background: var(--green-wash);
+}
+
+.invoice-total--paid .invoice-total__label { color: var(--green); }
+
+.invoice-total--paid .invoice-total__value {
+  color: var(--green);
+  font-weight: 700;
+}
+
 .table__link {
   padding: 0;
   border: 0;

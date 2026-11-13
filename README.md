@@ -266,9 +266,16 @@ sedangkan `lib/ar-export.js` menyusun data dashboard dan sheet cabang.
 ## Rincian faktur
 
 Di laporan **Faktur penjualan belum lunas**, nomor faktur bisa diklik untuk
-membuka dialog rincian item (kode, nama barang, qty, satuan, harga, total) lewat
-`/api/invoice`. Berlaku untuk satu cabang maupun **Semua cabang**; cabang
-mengikuti blok tempat nomor faktur berada.
+membuka dialog rincian lewat `/api/invoice`. Dialog menampilkan:
+
+- Identitas: cabang, nomor faktur, pelanggan, tanggal.
+- Ringkasan: **Sub Total**, **Diskon** (nominal dan persen kalau ada),
+  **Total Faktur**, dan **Piutang (AR)** yang ditonjolkan merah agar terlihat
+  saat dibagikan ke pelanggan.
+- Tabel item: kode, nama barang, qty, satuan, harga, **diskon**, total.
+
+Berlaku untuk satu cabang maupun **Semua cabang**; cabang mengikuti blok tempat
+nomor faktur berada.
 
 ## Daily kas & bank
 

@@ -42,6 +42,8 @@ const formatAmount = (value) => {
   return Number.isFinite(number) ? new Intl.NumberFormat('id-ID').format(number) : '';
 };
 
+const formatRupiah = (value) => `Rp ${formatAmount(value)}`;
+
 function updateStatus() {
   const label = document.getElementById('status-text');
   if (!label) return;
@@ -651,31 +653,63 @@ async function openInvoiceDetail(branchId, branchNameValue, number) {
     const invoice = detail.invoice ?? {};
     const items = Array.isArray(detail.items) ? detail.items : [];
 
+    const subtotal = Number(invoice.subtotal ?? invoice.total ?? 0);
+    const discount = Number(invoice.discount ?? 0);
+    const discountPercent = String(invoice.discountPercent ?? '').trim();
+    const discountText = discountPercent
+      ? `${formatRupiah(discount)} (${discountPercent}%)`
+      : formatRupiah(discount);
+    const owing = Number(invoice.owing ?? 0);
+    const owingText = owing > 0 ? formatRupiah(owing) : 'Lunas';
+    const owingClass = owing > 0 ? 'invoice-total--owing' : 'invoice-total--paid';
+
     const meta = `<dl class="invoice-meta">
       <div><dt>Cabang</dt><dd>${esc(branchNameValue || branchId)}</dd></div>
       <div><dt>Nomor faktur</dt><dd>${esc(invoice.number ?? number)}</dd></div>
       <div><dt>Pelanggan</dt><dd>${esc(invoice.customer ?? '')}</dd></div>
       <div><dt>Tanggal</dt><dd>${esc(invoice.date ?? '')}</dd></div>
-      <div><dt>Total faktur</dt><dd>${esc(formatAmount(invoice.total ?? 0))}</dd></div>
     </dl>`;
+
+    const totals = `<div class="invoice-totals">
+      <div class="invoice-total">
+        <span class="invoice-total__label">Sub Total</span>
+        <span class="invoice-total__value">${esc(formatRupiah(subtotal))}</span>
+      </div>
+      <div class="invoice-total">
+        <span class="invoice-total__label">Diskon</span>
+        <span class="invoice-total__value">${esc(discountText)}</span>
+      </div>
+      <div class="invoice-total">
+        <span class="invoice-total__label">Total Faktur</span>
+        <span class="invoice-total__value">${esc(formatRupiah(invoice.total ?? 0))}</span>
+      </div>
+      <div class="invoice-total ${owingClass}">
+        <span class="invoice-total__label">Piutang (AR)</span>
+        <span class="invoice-total__value">${esc(owingText)}</span>
+      </div>
+    </div>`;
 
     const table = items.length
       ? `<div class="table-wrap"><table class="data-table">
-          <thead><tr><th scope="col">Kode</th><th scope="col">Nama barang</th><th scope="col">Qty</th><th scope="col">Satuan</th><th scope="col">Harga</th><th scope="col">Total</th></tr></thead>
+          <thead><tr><th scope="col">Kode</th><th scope="col">Nama barang</th><th scope="col">Qty</th><th scope="col">Satuan</th><th scope="col">Harga</th><th scope="col">Diskon</th><th scope="col">Total</th></tr></thead>
           <tbody>${items
-            .map(
-              (item) =>
-                `<tr><td>${esc(item.code)}</td><td>${esc(item.name)}</td><td>${esc(
-                  formatQuantity(item.quantity)
-                )}</td><td>${esc(item.unit)}</td><td>${esc(formatAmount(item.price))}</td><td>${esc(
-                  formatAmount(item.total)
-                )}</td></tr>`
-            )
+            .map((item) => {
+              const itemPercent = String(item.discountPercent ?? '').trim();
+              const itemDiscount = itemPercent
+                ? `${formatAmount(item.discount ?? 0)} (${itemPercent}%)`
+                : formatAmount(item.discount ?? 0);
+
+              return `<tr><td>${esc(item.code)}</td><td>${esc(item.name)}</td><td>${esc(
+                formatQuantity(item.quantity)
+              )}</td><td>${esc(item.unit)}</td><td>${esc(formatAmount(item.price))}</td><td>${esc(
+                itemDiscount
+              )}</td><td>${esc(formatAmount(item.total))}</td></tr>`;
+            })
             .join('')}</tbody>
         </table></div>`
       : '<p class="panel__text">Tidak ada item pada faktur ini.</p>';
 
-    invoiceBody.innerHTML = `${meta}${table}`;
+    invoiceBody.innerHTML = `${meta}${totals}${table}`;
   } catch (error) {
     if (requestId !== invoiceRequestId) return;
     invoiceBody.innerHTML = `<p class="panel__text">${esc(error.message)}</p><pre class="panel__detail">${esc(
