@@ -717,6 +717,22 @@ function panelMarkup(report) {
   if (panel.status === 'ready') {
     const data = applyDisplay(panel.data ?? { mode: 'single', rows: [] }, report);
     const recap = recapMarkup(report);
+    const waitingRecap =
+      report.itemRecap && parseItemKeywords(reportFilters(report.id).item).length > 0 && !activeRecap(report);
+
+    // Daftar faktur belum disaring selama rekap dimuat; menampilkannya dulu
+    // akan terbaca seolah semua faktur memuat barang yang dicari.
+    if (waitingRecap) {
+      const failed = state.recap.status === 'error' && state.recap.key === recapKey(report.id);
+
+      return `${recap}
+        <div class="panel__label">${failed ? 'Rekap gagal' : 'Menunggu rekap'}</div>
+        <p class="panel__text">${
+          failed
+            ? 'Daftar faktur disembunyikan sampai rekap barang berhasil dihitung. Perbaiki kata kunci atau terapkan ulang filter.'
+            : 'Daftar faktur akan tampil setelah rekap barang selesai dihitung.'
+        }</p>`;
+    }
 
     if (data.mode === 'all') return `${recap}${allBranchesMarkup(report, data)}`;
 
