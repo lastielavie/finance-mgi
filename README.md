@@ -309,7 +309,8 @@ sheet `11` lalu `12`. Tiap sheet mengikuti layout Book1:
 - Blok per cabang berurutan: baris `Cabang`/tanggal, header, lima akun
   (Kas Di Kasir, EDC, BSI OPS, QRIS, OV/AR), lalu TOTAL.
 - Merge seperti Book1: `Cabang` 2 baris, tanggal `C:G`, nama cabang 6 baris
-  (lima akun + TOTAL).
+  (lima akun + TOTAL). Nama cabang memakai **wrap text** supaya nama panjang
+  tetap terbaca.
 - Header biru muda, tanggal kuning, **garis tabel penuh**, format angka
   accounting.
 - Data Accurate terisi otomatis; Data Actual dikosongkan; Selisih memakai
