@@ -1019,13 +1019,22 @@ function exportDailyXlsx(report, data, buttonEl) {
         : [data.date || reportFilters(report.id).to].filter(Boolean);
     const from = data.from ?? dates[0] ?? '';
     const to = data.to ?? dates[dates.length - 1] ?? '';
-    const range = from && to && from !== to ? `${from}_${to}` : from || 'tanpa-tanggal';
+    const formatFileDate = (value) => {
+      const iso = String(value ?? '');
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+      if (match) return `${match[3]}-${match[2]}-${match[1]}`;
+      return iso.replace(/[\\/:*?"<>|]/g, '-');
+    };
+    const fromLabel = formatFileDate(from);
+    const toLabel = formatFileDate(to);
+    const datePart =
+      fromLabel && toLabel && fromLabel !== toLabel ? `${fromLabel} - ${toLabel}` : fromLabel || toLabel;
     const bytes = buildDailyWorkbook({ dates, groups: data.groups ?? [] });
     const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${report.id}_${range}.xlsx`;
+    a.download = datePart ? `Audit Uang Masuk ${datePart}.xlsx` : 'Audit Uang Masuk.xlsx';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

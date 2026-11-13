@@ -311,6 +311,9 @@ dicocokkan lewat alias dan nama cabang oleh `resolveCoa`. Di form Daily pilih
 rentang tanggal (maksimal 31 hari) dan cabang lewat checkbox; `mgi-lima` tidak
 termasuk cabang daily.
 
+Nama file unduhan: `Audit Uang Masuk DD-MM-YYYY.xlsx`. Untuk rentang:
+`Audit Uang Masuk DD-MM-YYYY - DD-MM-YYYY.xlsx`.
+
 Output XLSX berisi **satu sheet per tanggal**, mis. rentang 11–12 menghasilkan
 sheet `11` lalu `12`. Tiap sheet mengikuti layout Book1:
 
@@ -322,7 +325,8 @@ sheet `11` lalu `12`. Tiap sheet mengikuti layout Book1:
 - Header biru muda, tanggal kuning, **garis tabel penuh**, format angka
   accounting.
 - Data Accurate terisi otomatis; Data Actual dikosongkan; Selisih memakai
-  formula dengan font merah.
+  formula `=D-E` (Data Accurate − Data Actual) dengan font merah, termasuk
+  baris TOTAL.
 - Tidak ada sheet Ringkasan atau Mapping COA di file hasil unduhan.
 
 ## Rekap barang
