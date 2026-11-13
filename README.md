@@ -459,10 +459,12 @@ Batasan:
   luar rentang itu tidak dihitung dan disebut di peringatan panel, bukan
   ditampilkan sebagai nol.
 - Faktur yang rincian barangnya belum tersinkron (`items_synced_at` kosong)
-  dihitung di peringatan panel. Cron menyinkronkan rincian 30 faktur per cabang
-  per run, lalu dilanjutkan pada run berikutnya.
-- Rekap membaca cache; tidak ada tarikan live, supaya 19 cabang tetap muat dalam
-  batas waktu fungsi serverless.
+  ditarik langsung oleh endpoint saat rekap dibuka, dibatasi waktu
+  (`RECAP_SYNC_BUDGET_MS`, default 12 detik) dan 15 faktur per cabang per
+  permintaan. Sisa yang belum sempat ditarik dihitung di peringatan panel dan
+  dilanjutkan pada permintaan berikutnya atau cron harian.
+- Rekap membaca cache; tidak ada tarikan ulang seluruh laporan, supaya 19 cabang
+  tetap muat dalam batas waktu fungsi serverless.
 
 Laporan **Faktur penjualan** dan **Faktur penjualan belum lunas** memakai
 checkbox cabang yang sama (Daily juga). Hasil unduhannya XLSX:

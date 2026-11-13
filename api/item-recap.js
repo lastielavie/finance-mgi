@@ -96,7 +96,13 @@ export default async function handler(req, res) {
   }
 
   try {
-    const recap = await readItemRecap({ branches, from, to, keywords });
+    const recap = await readItemRecap({
+      branches,
+      from,
+      to,
+      keywords,
+      sync: String(req.query.sync ?? '1') !== '0'
+    });
     res.status(200).json({ from, to, keywords, ...recap, unknownBranches: unknown });
   } catch (error) {
     res.status(500).json({

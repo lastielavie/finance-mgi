@@ -552,7 +552,7 @@ function recapMarkup(report) {
         <h2 class="recap__title">Rekap barang</h2>
         <p class="recap__meta">${chips}</p>
       </div>
-      <p class="recap__note">Menghitung penjualan barang yang cocok…</p>
+      <p class="recap__note">Menghitung penjualan barang yang cocok… Bila rincian barang belum tersinkron, server menariknya dulu beberapa detik.</p>
     </section>`;
   }
 
