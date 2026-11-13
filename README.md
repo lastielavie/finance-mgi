@@ -457,14 +457,18 @@ Batasan:
 - Hanya rentang yang tercakup cache. Batas bawahnya `SYNC_BACKFILL_FROM`
   (default `2026-10-01`), batas atasnya watermark sinkron per cabang. Cabang di
   luar rentang itu tidak dihitung dan disebut di peringatan panel, bukan
-  ditampilkan sebagai nol.
+  ditampilkan sebagai nol. Pesannya membedakan "dimulai sebelum cache" dan
+  "cache cabang ini baru sampai tanggal X".
+- Kalau rekap dibuka untuk tanggal yang belum pernah disinkronkan (biasanya hari
+  berjalan), endpoint menyegarkan header faktur rentang itu lebih dulu, maksimal
+  8 detik, baru menghitung. Tanpa ini rekap hari ini tampil kosong padahal
+  penjualannya ada.
 - Faktur yang rincian barangnya belum tersinkron (`items_synced_at` kosong)
-  ditarik langsung oleh endpoint saat rekap dibuka, dibatasi waktu
-  (`RECAP_SYNC_BUDGET_MS`, default 12 detik) dan 15 faktur per cabang per
-  permintaan. Sisa yang belum sempat ditarik dihitung di peringatan panel dan
-  dilanjutkan pada permintaan berikutnya atau cron harian.
+  ditarik langsung oleh endpoint saat rekap dibuka, maksimal 15 faktur per
+  cabang dan berhenti 20 detik setelah permintaan dimulai.
 - Rekap membaca cache; tidak ada tarikan ulang seluruh laporan, supaya 19 cabang
-  tetap muat dalam batas waktu fungsi serverless.
+  tetap muat dalam batas waktu fungsi serverless. Parameter `sync=0` mematikan
+  kedua tarikan bantuan di atas (dipakai untuk memeriksa isi cache apa adanya).
 
 Laporan **Faktur penjualan** dan **Faktur penjualan belum lunas** memakai
 checkbox cabang yang sama (Daily juga). Hasil unduhannya XLSX:
