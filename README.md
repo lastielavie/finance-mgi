@@ -53,10 +53,12 @@ npx vercel dev
 
 ## Model cabang
 
-Pilihan cabang di UI — dropdown cabang global dan checkbox cabang per laporan —
-disimpan di `localStorage` browser (`finance-mgi.branch` dan
-`finance-mgi.branches.<id-laporan>`). Preferensi ini hanya ada di browser
-masing-masing, tidak dikirim ke server.
+Pilihan cabang di UI disimpan di `localStorage` browser, tidak dikirim ke server.
+Dropdown cabang global memakai `finance-mgi.branch`. Untuk checkbox cabang di
+semua laporan, defaultnya selalu **semua cabang**; klik **Simpan** untuk
+menyimpan pilihan ke `finance-mgi.branches` (satu preferensi untuk semua
+laporan), dan klik **Muat tersimpan** untuk memasang kembali pilihan itu.
+Preferensi hanya ada di browser masing-masing.
 
 Satu cabang sama dengan satu database Accurate. Tiga hal yang perlu dipisahkan:
 

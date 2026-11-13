@@ -34,7 +34,7 @@ const branchScope = () => (isAllBranches() ? 'semua cabang' : branchName() || 'c
 const reportFilters = (id) => state.filters[id] ?? { from: '', to: '', items: '', branches: [] };
 
 const BRANCH_PREF_KEY = 'finance-mgi.branch';
-const branchPrefKey = (reportId) => `finance-mgi.branches.${reportId}`;
+const BRANCHES_PREF_KEY = 'finance-mgi.branches';
 
 function readStorage(key) {
   try {
@@ -66,8 +66,8 @@ function saveStoredBranch(id) {
   writeStorage(BRANCH_PREF_KEY, id);
 }
 
-function readStoredBranches(reportId) {
-  const raw = readStorage(branchPrefKey(reportId));
+function readStoredBranches() {
+  const raw = readStorage(BRANCHES_PREF_KEY);
   if (!raw) return null;
 
   try {
@@ -78,26 +78,30 @@ function readStoredBranches(reportId) {
   }
 }
 
-function saveStoredBranches(reportId, ids) {
+function saveStoredBranches(ids) {
   const unique = [...new Set((ids ?? []).map(String))];
   if (!unique.length) {
-    removeStorage(branchPrefKey(reportId));
+    removeStorage(BRANCHES_PREF_KEY);
     return;
   }
-  writeStorage(branchPrefKey(reportId), JSON.stringify(unique));
+  writeStorage(BRANCHES_PREF_KEY, JSON.stringify(unique));
 }
 
 function reportBranchSelection(report) {
-  const saved = readStoredBranches(report.id);
-  if (Array.isArray(saved) && saved.length) {
-    const valid = saved.filter((id) => state.branches.some((branch) => branch.id === id));
-    if (valid.length) return valid;
-  }
-
   const applied = reportFilters(report.id).branches;
   if (Array.isArray(applied) && applied.length) return applied;
 
   return state.branches.map((branch) => branch.id);
+}
+
+function flashButton(button, text) {
+  if (!button) return;
+  if (!button.dataset.originalText) button.dataset.originalText = button.textContent;
+  button.textContent = text;
+  clearTimeout(button._flashTimer);
+  button._flashTimer = setTimeout(() => {
+    button.textContent = button.dataset.originalText;
+  }, 1500);
 }
 
 const reportScope = (report) => {
@@ -325,6 +329,8 @@ function branchPickerMarkup(report, selected) {
     <div class="branch-picker__actions">
       <button type="button" class="btn btn--quiet btn--small" data-action="daily-select-all">Pilih semua</button>
       <button type="button" class="btn btn--quiet btn--small" data-action="daily-clear">Kosongkan</button>
+      <button type="button" class="btn btn--quiet btn--small" data-action="save-branches">Simpan</button>
+      <button type="button" class="btn btn--quiet btn--small" data-action="load-branches">Muat tersimpan</button>
     </div>
   </div>`;
 }
@@ -1293,9 +1299,38 @@ document.addEventListener('click', (event) => {
       form.querySelectorAll('input[name="branches"]').forEach((input) => {
         input.checked = action === 'daily-select-all';
       });
-      const selected = [...form.querySelectorAll('input[name="branches"]:checked')].map((input) => input.value);
-      saveStoredBranches(form.dataset.report, selected);
     }
+  }
+  if (action === 'save-branches') {
+    const form = trigger.closest('form.filters');
+    if (!form) return;
+    const selected = [...form.querySelectorAll('input[name="branches"]:checked')].map((input) => input.value);
+    if (!selected.length) {
+      alert('Pilih minimal satu cabang sebelum disimpan.');
+      return;
+    }
+    saveStoredBranches(selected);
+    flashButton(trigger, 'Tersimpan');
+  }
+  if (action === 'load-branches') {
+    const form = trigger.closest('form.filters');
+    if (!form) return;
+    const inputs = [...form.querySelectorAll('input[name="branches"]')];
+    const saved = readStoredBranches();
+    const valid = new Set((saved ?? []).filter((id) => inputs.some((input) => input.value === id)));
+
+    if (!valid.size) {
+      alert('Belum ada pilihan cabang tersimpan yang cocok.');
+      return;
+    }
+
+    inputs.forEach((input) => {
+      input.checked = valid.has(input.value);
+    });
+
+    const reportId = form.dataset.report;
+    state.filters[reportId] = { ...reportFilters(reportId), branches: [...valid] };
+    flashButton(trigger, 'Dimuat');
   }
   if (action === 'reset-range') {
     const reportId = trigger.dataset.report;
@@ -1339,20 +1374,8 @@ document.addEventListener('submit', (event) => {
     return;
   }
 
-  if (report?.daily || report?.branchPicker) saveStoredBranches(reportId, branches);
   state.filters[reportId] = { from, to, items, branches };
   retryReport(reportId);
-});
-
-document.addEventListener('change', (event) => {
-  const input = event.target;
-  if (!(input instanceof HTMLInputElement) || input.name !== 'branches') return;
-
-  const form = input.closest('form.filters');
-  if (!form) return;
-
-  const selected = [...form.querySelectorAll('input[name="branches"]:checked')].map((el) => el.value);
-  saveStoredBranches(form.dataset.report, selected);
 });
 
 dialog?.addEventListener('click', (event) => {

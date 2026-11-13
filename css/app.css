@@ -867,6 +867,7 @@ code {
 
 .branch-picker__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-top: 6px;
 }
