@@ -33,20 +33,6 @@ export const REPORTS = [
     branchPicker: true
   },
   {
-    id: 'rekap-barang',
-    title: 'Rekap barang',
-    group: 'penjualan',
-    module: 'Penjualan',
-    summary: 'Kuantitas dan harga barang terjual per tanggal pada rentang yang dipilih.',
-    columns: ['Tanggal', 'Nama Barang', 'Qty', 'Harga'],
-    cadence: 'Harian',
-    dateType: 'range',
-    itemDetail: false,
-    itemSummary: true,
-    branchPicker: true,
-    xlsx: true
-  },
-  {
     id: 'daily-kas-bank',
     title: 'Daily kas & bank',
     group: 'kas-bank',

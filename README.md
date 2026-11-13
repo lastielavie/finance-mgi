@@ -46,12 +46,11 @@ npx vercel dev
 | `lib/xlsx.js` | Generator XLSX minimal tanpa dependensi: multi-sheet, header berwarna, border, angka |
 | `lib/ar-export.js` | Penyusun workbook AR: sheet Dashboard AR + satu sheet per cabang |
 | `lib/invoice-export.js` | Workbook Faktur Penjualan + rincian item, satu sheet per cabang |
-| `lib/report-export.js` | Workbook rekap ringkas (Rekap Barang), satu sheet per cabang |
 | `lib/coa-map.js` | Mapping COA Kas & Bank per cabang, diekstrak dari JSON Accurate-Journal |
 | `lib/daily-export.js` | Workbook Daily Kas & Bank: satu sheet per tanggal, blok per cabang persis layout Book1, formula Selisih |
 | `lib/db.js` | Klien Neon/Vercel Postgres (`DATABASE_URL`) untuk cache hasil sync |
 | `lib/sync.js` | Backfill per rentang, rekonsiliasi outstanding, dan penarikan rincian item ke cache |
-| `lib/cache.js` | Baca cache Faktur penjualan + Rekap barang, termasuk fallback ke live |
+| `lib/cache.js` | Baca cache Faktur penjualan, termasuk fallback ke live |
 | `db/schema.sql` | Skema tabel `invoices`, `invoice_items`, `daily_cash`, `sync_state`, `sync_runs` |
 | `api/sync.js` | `POST /api/sync`, endpoint tulis cache dengan proteksi `SYNC_SECRET` |
 | `scripts/sync-backfill.mjs` | Backfill dan sync dari terminal tanpa batas durasi serverless |
@@ -243,7 +242,7 @@ Konsekuensinya:
 
 Dashboard tetap bisa menarik data langsung dari Accurate, tetapi untuk histori
 sejak 1 Oktober 2026 lebih hemat menariknya sekali lalu menyimpan salinan di
-Postgres. Cache ini dipakai **Faktur penjualan** dan **Rekap barang**.
+Postgres. Cache ini dipakai **Faktur penjualan**.
 
 **Faktur penjualan belum lunas** dan **Daily kas & bank** tetap seperti
 sekarang: selalu menarik langsung dari Accurate lewat `api/report.js` dan
@@ -379,8 +378,8 @@ dan `SYNC_BUDGET_MS` (maksimal sama dengan `maxDuration`, dalam milidetik).
 
 **Cara laporan membaca cache:**
 
-- `api/report.js` memakai cache untuk `faktur-penjualan` dan `rekap-barang`
-  lewat `lib/cache.js`, dan `api/invoices.js` memakai cache untuk rincian item.
+- `api/report.js` memakai cache untuk `faktur-penjualan` lewat `lib/cache.js`,
+  dan `api/invoices.js` memakai cache untuk rincian item faktur.
 - Cache hanya dipakai kalau `from >= SYNC_BACKFILL_FROM` (default
   `2026-10-01`) dan `to <=` watermark `sync_state` cabang tersebut. Di luar itu
   otomatis jatuh ke tarikan live, termasuk kalau `DATABASE_URL` kosong atau
@@ -429,12 +428,11 @@ Laporan yang tidak membutuhkan rincian barang cukup diberi `itemDetail: false`
 di `js/data.js` (contoh: `faktur-belum-lunas`). Tombolnya menjadi **Unduh XLSX**
 dan tidak memanggil `/api/invoices` sama sekali.
 
-Laporan **Faktur penjualan**, **Faktur penjualan belum lunas**, dan **Rekap
-barang** memakai checkbox cabang yang sama (Daily juga). Hasil unduhannya XLSX:
+Laporan **Faktur penjualan** dan **Faktur penjualan belum lunas** memakai
+checkbox cabang yang sama (Daily juga). Hasil unduhannya XLSX:
 
 - Faktur penjualan: satu sheet per cabang, kolom faktur + rincian item.
-- Rekap barang: satu sheet per cabang, Tanggal, Nama Barang, Qty, Harga, plus
-  sheet **Total semua cabang** kalau lebih dari satu cabang dipilih.
+- Faktur penjualan belum lunas: lihat bagian **Ekspor AR ke XLSX**.
 
 ## Ekspor AR ke XLSX
 
@@ -509,31 +507,6 @@ sheet `11` lalu `12`. Tiap sheet mengikuti layout Book1:
   formula `=D-E` (Data Accurate − Data Actual) dengan font merah, termasuk
   baris TOTAL.
 - Tidak ada sheet Ringkasan atau Mapping COA di file hasil unduhan.
-
-## Rekap barang
-
-Laporan `rekap-barang` bisa memilih beberapa cabang lewat checkbox. Unduhannya
-berupa XLSX dengan satu sheet per cabang (plus sheet Total semua cabang bila
-lebih dari satu). Laporan ini menarik daftar faktur untuk rentang tanggal lewat
-`sales-invoice/list.do`, lalu mengambil rincian item lewat `POST /api/invoices`
-dari browser. Hasilnya diagregasi per tanggal + nama barang + harga:
-
-- **Qty** = jumlah barang pada tanggal itu.
-- **Harga** = harga satuan barang.
-- **Total per barang** = jumlah barang sepanjang periode (tabel ringkasan).
-
-Pada mode **Semua cabang**, blok **Total semua cabang** ditampilkan paling atas
-dan menjumlahkan qty tiap barang dari seluruh cabang, sementara blok per cabang
-tetap ada sebagai rincian. Blok total juga menampilkan tabel **Total per barang**;
-tabel rincian per tanggal berisi Tanggal, Nama Barang, Qty, dan Harga.
-
-Isi kolom **Nama barang** dengan kata kunci yang dipisah koma (misalnya
-`BATERAI, LCD`); kosong berarti semua barang. Kalau filter nama barang diisi,
-cabang yang tidak punya barang cocok akan disembunyikan — hanya cabang yang
-punya hasil yang tampil dan ikut diunduh. Accurate tidak punya endpoint
-rekap item sekaligus — `sales-invoice/list.do` tidak bisa mengisi `detailItem`
-dan `detail-invoice.do` hanya mengembalikan header faktur — jadi rincian tetap
-diambil per faktur. Pilih rentang tanggal yang wajar agar penarikan tetap cepat.
 
 ## Yang perlu dicek saat integrasi
 

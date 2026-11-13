@@ -82,8 +82,8 @@ export default async function handler(req, res) {
     return;
   }
 
-  // Perlengkapan rekap barang: item yang sudah ada di cache dipakai langsung,
-  // sisanya ditarik live supaya faktur baru belum tentu sudah tersinkron.
+  // Rincian item: yang sudah ada di cache dipakai langsung, sisanya ditarik
+  // live supaya faktur baru yang belum tersinkron tetap lengkap.
   const liveOnly = String(body.source ?? '').toLowerCase() === 'live';
   let cached = new Map();
 

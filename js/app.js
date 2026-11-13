@@ -3,7 +3,6 @@ import { fetchBranches, fetchReport, fetchInvoices, fetchInvoice, fetchDaily, Ap
 import { arDateLabel, buildArWorkbook } from '../lib/ar-export.js';
 import { buildDailyWorkbook } from '../lib/daily-export.js';
 import { buildInvoiceDetailWorkbook } from '../lib/invoice-export.js';
-import { buildItemSummaryWorkbook } from '../lib/report-export.js';
 
 const main = document.getElementById('main');
 const dialog = document.getElementById('connect-dialog');
@@ -31,7 +30,7 @@ const pad = (n) => String(n).padStart(2, '0');
 const branchName = () => state.branches.find((branch) => branch.id === state.branch)?.name ?? '';
 const isAllBranches = () => state.branch === '*';
 const branchScope = () => (isAllBranches() ? 'semua cabang' : branchName() || 'cabang ini');
-const reportFilters = (id) => state.filters[id] ?? { from: '', to: '', items: '', branches: [] };
+const reportFilters = (id) => state.filters[id] ?? { from: '', to: '', branches: [] };
 
 const BRANCHES_PREF_KEY = 'finance-mgi.branches';
 
@@ -314,15 +313,9 @@ function branchPickerMarkup(report, selected) {
 function filterMarkup(report) {
   if (!report.dateType && !report.dateRange) return '';
 
-  const { from, to, items } = reportFilters(report.id);
+  const { from, to } = reportFilters(report.id);
   const branches = reportBranchSelection(report);
   const isSingle = report.dateType === 'single';
-  const itemField = report.itemSummary
-    ? `<div class="field">
-        <label class="field__label" for="item-filter">Nama barang</label>
-        <input class="field__input" id="item-filter" name="items" type="text" value="${esc(items ?? '')}" placeholder="Contoh: BATERAI, LCD. Kosongkan untuk semua barang.">
-      </div>`
-    : '';
 
   if (isSingle) {
     return `<form class="filters" data-report="${esc(report.id)}" data-type="single">
@@ -348,7 +341,6 @@ function filterMarkup(report) {
       <input class="field__input" id="to-date" name="to" type="date" value="${esc(to)}" required>
     </div>
     ${branchPickerMarkup(report, branches)}
-    ${itemField}
     <div class="filters__actions">
       <button type="submit" class="btn">Terapkan</button>
       <button type="button" class="btn btn--quiet" data-action="reset-range" data-report="${esc(report.id)}">Reset</button>
@@ -383,29 +375,12 @@ function tableMarkup(report, rows, options = {}) {
   return `<div class="table-wrap"><table class="data-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
-function totalsMarkup(totals) {
-  if (!Array.isArray(totals) || !totals.length) return '';
-
-  return `<p class="panel__label">Total per barang</p>
-    <div class="table-wrap"><table class="data-table">
-      <thead><tr><th scope="col">Nama Barang</th><th scope="col">Total Qty</th></tr></thead>
-      <tbody>${totals
-        .map(([name, total]) => `<tr><td>${esc(name)}</td><td>${esc(total)}</td></tr>`)
-        .join('')}</tbody>
-    </table></div>
-    <p class="panel__label">Rincian per tanggal</p>`;
-}
-
 function allBranchesMarkup(report, data) {
   const groups = data.groups ?? [];
   const ok = data.summary?.ok ?? groups.filter((group) => !group.error).length;
   const total = data.summary?.total ?? groups.length;
   const failed = data.summary?.failed ?? total - ok;
-  // Blok total hanya ringkasan, jangan ikut dihitung sebagai baris cabang.
-  const rowCount = groups.reduce(
-    (sum, group) => (group.id === '__total' ? sum : sum + (group.rows?.length ?? 0)),
-    0
-  );
+  const rowCount = groups.reduce((sum, group) => sum + (group.rows?.length ?? 0), 0);
 
   if (!groups.length) {
     return `<div class="panel__label">Kosong</div>
@@ -427,7 +402,6 @@ function allBranchesMarkup(report, data) {
       }
 
       const rows = group.rows ?? [];
-      const summary = group.id === '__total' ? totalsMarkup(group.totals) : '';
       return `<div class="branch-group">
         <div class="branch-group__head">
           <h2 class="branch-group__name">${esc(group.name)}</h2>
@@ -435,7 +409,7 @@ function allBranchesMarkup(report, data) {
         </div>
         ${
           rows.length
-            ? `${summary}${tableMarkup(report, rows, { branchId: group.id, branchName: group.name })}`
+            ? tableMarkup(report, rows, { branchId: group.id, branchName: group.name })
             : '<p class="branch-group__text">Accurate.id merespons, tetapi tidak ada baris pada periode ini.</p>'
         }
       </div>`;
@@ -508,13 +482,11 @@ function panelMarkup(report) {
         </div>`;
     }
 
-    const summary = report.itemSummary ? totalsMarkup(data.totals) : '';
-
     return `<div class="panel__bar">
         <span class="panel__label">${rows.length} baris</span>
         ${exportButton(report)}
       </div>
-      ${summary}${tableMarkup(report, rows, {
+      ${tableMarkup(report, rows, {
         branchId: state.branch,
         branchName: branchName() || state.branch
       })}`;
@@ -593,135 +565,6 @@ const formatQuantity = (value) => {
   if (!Number.isFinite(number)) return '';
   return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 3 }).format(number);
 };
-
-async function fetchItemSummary(report) {
-  const filters = reportFilters(report.id);
-  const branchIds = report.branchPicker ? filters.branches : null;
-  const base = await fetchReport(report.id, state.branch, filters, branchIds);
-
-  const keywords = String(filters.items ?? '')
-    .split(',')
-    .map((value) => value.trim().toLowerCase())
-    .filter(Boolean);
-
-  const targets = [];
-  const pushRows = (branchId, branchName, rows) => {
-    for (const row of rows ?? []) {
-      const number = Array.isArray(row) ? row[0] : '';
-      if (!number) continue;
-      targets.push({
-        branchId,
-        branchName,
-        number,
-        dateLabel: Array.isArray(row) ? row[1] ?? '' : '',
-        dateIso: Array.isArray(row) ? row[2] ?? '' : ''
-      });
-    }
-  };
-
-  if (base.mode === 'all') {
-    for (const group of base.groups ?? []) {
-      if (!group.error) pushRows(group.id, group.name, group.rows);
-    }
-  } else {
-    pushRows(state.branch, branchName() || state.branch, base.rows);
-  }
-
-  const details = await pullInvoiceDetails(targets, (done, total, label) => {
-    state.panel = { status: 'loading', progress: `${label} (${done}/${total})...` };
-    paintPanel(report);
-  });
-
-  const aggregate = (branchTargets) => {
-    const perDate = new Map();
-    const perItem = new Map();
-
-    for (const target of branchTargets) {
-      const detail = details.get(`${target.branchId}:${target.number}`);
-      if (!detail || detail.error) continue;
-
-      for (const item of detail.items ?? []) {
-        const name = String(item.name ?? '').trim();
-        if (!name) continue;
-        if (keywords.length && !keywords.some((keyword) => name.toLowerCase().includes(keyword))) continue;
-
-        const qty = Number(item.quantity ?? 0);
-        if (!Number.isFinite(qty) || qty === 0) continue;
-
-        const price = Number(item.price ?? 0);
-        const nameKey = name.toLowerCase();
-        const dateKey = target.dateIso || target.dateLabel;
-        const key = `${dateKey}|${nameKey}|${price}`;
-        const row = perDate.get(key) ?? {
-          dateIso: target.dateIso,
-          dateLabel: target.dateLabel,
-          name,
-          price,
-          qty: 0
-        };
-        row.qty += qty;
-        perDate.set(key, row);
-
-        const total = perItem.get(nameKey);
-        if (total) total.qty += qty;
-        else perItem.set(nameKey, { name, qty });
-      }
-    }
-
-    const rows = [...perDate.values()]
-      .sort(
-        (a, b) =>
-          a.dateIso.localeCompare(b.dateIso) ||
-          a.name.localeCompare(b.name) ||
-          a.price - b.price
-      )
-      .map((row) => [row.dateLabel, row.name, formatQuantity(row.qty), formatAmount(row.price)]);
-
-    const totals = [...perItem.values()]
-      .sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name))
-      .map((item) => [item.name, formatQuantity(item.qty)]);
-
-    return { rows, totals };
-  };
-
-  if (base.mode === 'all') {
-    const filtered = keywords.length > 0;
-    const groups = (base.groups ?? [])
-      .map((group) => {
-        if (group.error) return group;
-        const result = aggregate(targets.filter((target) => target.branchId === group.id));
-        return { id: group.id, name: group.name, rows: result.rows };
-      })
-      .filter((group) => group.error || !filtered || (group.rows?.length ?? 0) > 0);
-
-    if (!groups.length) {
-      return { mode: 'single', rows: [], totals: [] };
-    }
-
-    // Satu blok tambahan berisi penjumlahan qty dari semua cabang.
-    const okGroups = groups.filter((group) => !group.error);
-    const total = okGroups.length > 1 ? aggregate(targets) : null;
-    const summary = filtered
-      ? {
-          total: base.summary?.total ?? groups.length,
-          ok: okGroups.length,
-          failed: groups.filter((group) => group.error).length
-        }
-      : base.summary;
-
-    return {
-      mode: 'all',
-      groups:
-        total && total.rows.length
-          ? [{ id: '__total', name: 'Total semua cabang', rows: total.rows, totals: total.totals }, ...groups]
-          : groups,
-      summary
-    };
-  }
-
-  const result = aggregate(targets);
-  return { mode: 'single', rows: result.rows, totals: result.totals };
-}
 
 async function openInvoiceDetail(branchId, branchNameValue, number) {
   if (!invoiceDialog || !invoiceBody) return;
@@ -828,9 +671,7 @@ async function retryReport(id) {
     const filters = reportFilters(id);
     const data = report.daily
       ? await fetchDaily(filters.branches, filters.from, filters.to)
-      : report.itemSummary
-        ? await fetchItemSummary(report)
-        : await fetchReport(id, state.branch, filters, report.branchPicker ? filters.branches : null);
+      : await fetchReport(id, state.branch, filters, report.branchPicker ? filters.branches : null);
     state.panel = { status: 'ready', data };
     state.connected = report.daily
       ? (data.groups ?? []).some((group) => !group.error)
@@ -1049,34 +890,6 @@ function exportDailyXlsx(report, data, buttonEl) {
   }
 }
 
-function exportSummaryXlsx(report, data, buttonEl) {
-  const originalText = buttonEl ? buttonEl.textContent : 'Unduh XLSX';
-  if (buttonEl) {
-    buttonEl.disabled = true;
-    buttonEl.textContent = 'Menyiapkan XLSX...';
-  }
-
-  try {
-    const filters = reportFilters(report.id);
-    const groups =
-      data.mode === 'all'
-        ? (data.groups ?? [])
-            .filter((group) => !group.error)
-            .map((group) => ({ id: group.id, name: group.name, rows: group.rows ?? [] }))
-        : [{ id: state.branch, name: branchName() || state.branch || 'Cabang', rows: data.rows ?? [] }];
-
-    const bytes = buildItemSummaryWorkbook({ report, groups, filters });
-    downloadXlsxBytes(bytes, `${report.id}_${rangeLabel(filters)}.xlsx`);
-  } catch (error) {
-    alert(`Gagal membuat XLSX: ${error.message}`);
-  } finally {
-    if (buttonEl) {
-      buttonEl.disabled = false;
-      buttonEl.textContent = originalText;
-    }
-  }
-}
-
 async function exportReport(reportId, buttonEl) {
   const report = reportById(reportId);
   const data = state.panel.data;
@@ -1084,11 +897,6 @@ async function exportReport(reportId, buttonEl) {
 
   if (report.daily) {
     exportDailyXlsx(report, data, buttonEl);
-    return;
-  }
-
-  if (report.itemSummary) {
-    exportSummaryXlsx(report, data, buttonEl);
     return;
   }
 
@@ -1257,7 +1065,7 @@ async function exportReport(reportId, buttonEl) {
     const branchSlug = isAllBranches() ? 'semua-cabang' : state.branch || 'cabang';
     const todayIso = new Date().toISOString().slice(0, 10);
     a.href = url;
-    const fileSuffix = withDetail ? 'rincian_barang' : report.itemSummary ? 'rekap_barang' : 'faktur';
+    const fileSuffix = withDetail ? 'rincian_barang' : 'faktur';
     a.download = `${report.id}_${fileSuffix}_${branchSlug}_${todayIso}.csv`;
     document.body.appendChild(a);
     a.click();
@@ -1326,15 +1134,14 @@ document.addEventListener('click', (event) => {
   }
   if (action === 'reset-range') {
     const reportId = trigger.dataset.report;
-    state.filters[reportId] = { from: '', to: '', items: '', branches: [] };
+    state.filters[reportId] = { from: '', to: '', branches: [] };
     const form = trigger.closest('form.filters');
     if (form) form.reset();
     state.panel = { status: 'idle' };
     const report = reportById(reportId);
     if (report) paintPanel(report);
   }
-  if (action === 'reset-search') {
-    state.query = '';
+  if (action === 'reset-search') {    state.query = '';
     const input = document.getElementById('q');
     if (input) {
       input.value = '';
@@ -1352,7 +1159,6 @@ document.addEventListener('submit', (event) => {
   const formData = new FormData(form);
   const from = (formData.get('from') ?? '').trim();
   const to = (formData.get('to') ?? '').trim();
-  const items = (formData.get('items') ?? '').trim();
   const branches = formData.getAll('branches').map(String);
 
   if (from && to && from > to) {
@@ -1366,7 +1172,7 @@ document.addEventListener('submit', (event) => {
     return;
   }
 
-  state.filters[reportId] = { from, to, items, branches };
+  state.filters[reportId] = { from, to, branches };
   retryReport(reportId);
 });
 
