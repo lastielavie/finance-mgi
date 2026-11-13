@@ -770,7 +770,7 @@ async function openInvoiceDetail(branchId, branchNameValue, number) {
         <span class="invoice-total__value">${esc(formatRupiah(invoice.total ?? 0))}</span>
       </div>
       <div class="invoice-total ${owingClass}">
-        <span class="invoice-total__label">Piutang (AR)</span>
+        <span class="invoice-total__label">Piutang</span>
         <span class="invoice-total__value">${esc(owingText)}</span>
       </div>
     </div>`;

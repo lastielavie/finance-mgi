@@ -286,7 +286,7 @@ membuka dialog rincian lewat `/api/invoice`. Dialog menampilkan:
 
 - Identitas: cabang, nomor faktur, pelanggan, tanggal.
 - Ringkasan: **Sub Total**, **Diskon** (nominal dan persen kalau ada),
-  **Total Faktur**, dan **Piutang (AR)** yang ditonjolkan merah agar terlihat
+  **Total Faktur**, dan **Piutang** yang ditonjolkan merah agar terlihat
   saat dibagikan ke pelanggan.
 - Tabel item: kode, nama barang, qty, satuan, harga, **diskon**, total.
 
