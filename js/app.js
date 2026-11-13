@@ -341,29 +341,48 @@ function branchPickerMarkup(report, selected) {
   </div>`;
 }
 
-function displayControlsMarkup(report) {
-  if (!report.branchPicker) return '';
-
+function viewOptionsMarkup(report) {
   const selected = new Set(reportBranchSelection(report));
   const chosen = state.branches.filter((branch) => selected.has(branch.id));
-  const { view = '', q = '' } = reportFilters(report.id);
+  const { view = '' } = reportFilters(report.id);
 
-  const options = [
+  return [
     '<option value="">Semua cabang terpilih</option>',
     ...chosen.map(
       (branch) =>
         `<option value="${esc(branch.id)}" ${branch.id === view ? 'selected' : ''}>${esc(branch.name)}</option>`
     )
   ].join('');
+}
+
+function displayControlsMarkup(report) {
+  if (!report.branchPicker) return '';
+
+  const { q = '' } = reportFilters(report.id);
 
   return `<div class="filters__view">
     <label class="visually-hidden" for="view-branch">Cabang yang ditampilkan</label>
-    <select class="field__input filters__select" id="view-branch" name="view">${options}</select>
+    <select class="field__input filters__select" id="view-branch" name="view">${viewOptionsMarkup(report)}</select>
     <label class="visually-hidden" for="row-search">Cari pada hasil</label>
     <input class="field__input filters__search" id="row-search" name="q" type="search" value="${esc(
       q
     )}" placeholder="Cari nomor, pelanggan, status" autocomplete="off" spellcheck="false">
   </div>`;
+}
+
+// Pilihan cabang berubah tanpa menggambar ulang form, jadi dropdown disegarkan
+// manual supaya hanya memuat cabang yang benar-benar ditarik.
+function refreshViewSelect(reportId) {
+  const report = reportById(reportId);
+  const form = document.querySelector(`form.filters[data-report="${CSS.escape(reportId)}"]`);
+  const select = form?.querySelector('select[name="view"]');
+  if (!report || !select) return;
+
+  select.innerHTML = viewOptionsMarkup(report);
+
+  if (select.value !== (reportFilters(reportId).view ?? '')) {
+    state.filters[reportId] = { ...reportFilters(reportId), view: select.value };
+  }
 }
 
 function filterMarkup(report) {
@@ -1203,6 +1222,7 @@ document.addEventListener('click', (event) => {
     const reportId = form.dataset.report;
     const view = valid.has(viewBranch(reportId)) ? viewBranch(reportId) : '';
     state.filters[reportId] = { ...reportFilters(reportId), branches: [...valid], view };
+    refreshViewSelect(reportId);
     flashButton(trigger, 'Dimuat');
   }
   if (action === 'reset-range') {
@@ -1217,7 +1237,10 @@ document.addEventListener('click', (event) => {
     }
     state.panel = { status: 'idle' };
     const report = reportById(reportId);
-    if (report) paintPanel(report);
+    if (report) {
+      refreshViewSelect(reportId);
+      paintPanel(report);
+    }
   }
   if (action === 'reset-search') {
     state.query = '';
@@ -1255,6 +1278,7 @@ document.addEventListener('submit', (event) => {
   }
 
   state.filters[reportId] = { from, to, branches, view, q };
+  refreshViewSelect(reportId);
   retryReport(reportId);
 });
 
