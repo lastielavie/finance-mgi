@@ -168,13 +168,14 @@ export async function fetchInvoices(branchId, numbers) {
   throw new ApiError('ACCURATE_UNKNOWN', 'Gagal menarik rincian faktur.', 'Percobaan ulang habis.');
 }
 
-export async function fetchDaily(branches, date) {
+export async function fetchDaily(branches, from, to) {
   if (!connection.configured || !connection.baseUrl) {
     throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
   }
 
   const params = new URLSearchParams();
-  if (date) params.set('date', date);
+  if (from) params.set('from', from);
+  if (to) params.set('to', to);
   if (Array.isArray(branches) && branches.length) params.set('branches', branches.join(','));
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -189,7 +190,9 @@ export async function fetchDaily(branches, date) {
       const payload = await response.json();
       return {
         mode: 'single',
-        date: payload.date ?? date,
+        from: payload.from ?? from,
+        to: payload.to ?? to,
+        dates: Array.isArray(payload.dates) ? payload.dates : [],
         rows: Array.isArray(payload.rows) ? payload.rows : [],
         groups: Array.isArray(payload.groups) ? payload.groups : [],
         summary: payload.summary ?? { total: 0, ok: 0, failed: 0 }

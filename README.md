@@ -40,12 +40,12 @@ npx vercel dev
 | `lib/xlsx.js` | Generator XLSX minimal tanpa dependensi: multi-sheet, header berwarna, border, angka |
 | `lib/ar-export.js` | Penyusun workbook AR: sheet Dashboard AR + satu sheet per cabang |
 | `lib/coa-map.js` | Mapping COA Kas & Bank per cabang, diekstrak dari JSON Accurate-Journal |
-| `lib/daily-export.js` | Workbook Daily Kas & Bank: satu sheet, blok per cabang persis layout Book1, formula Selisih |
+| `lib/daily-export.js` | Workbook Daily Kas & Bank: satu sheet per tanggal, blok per cabang persis layout Book1, formula Selisih |
 | `api/branches.js` | `GET /api/branches`, daftar cabang tanpa kredensial |
 | `api/report.js` | `GET /api/report?branch=&report=`, satu-satunya pintu data, termasuk `branch=*` |
 | `api/invoice.js` | `GET /api/invoice?branch=&number=`, rincian item satu faktur |
 | `api/invoices.js` | `POST /api/invoices` dengan `{ branch, numbers }`, rincian hingga 50 faktur sekali jalan |
-| `api/daily.js` | `GET /api/daily?date=&branches=`, uang masuk Kas & Bank per cabang |
+| `api/daily.js` | `GET /api/daily?from=&to=&branches=`, uang masuk Kas & Bank per cabang per tanggal |
 | `scripts/check-accurate.mjs` | Uji API token, host database, dan satu endpoint dari terminal |
 | `serve.mjs` | Server pengujian lokal tanpa dependensi yang menjalankan frontend dan fungsi `/api` |
 
@@ -289,11 +289,14 @@ Laporan `daily-kas-bank` menarik mutasi akun Kas/Bank per tanggal dari
 - Baris **OV/AR** = SPY debit `Kas OV Diluar AR` + `Kas AR Diluar OV`.
 
 COA per cabang diambil dari `lib/coa-map.js` (hasil ekstraksi
-`Pandora-Stack/Tools/Accurate-Journal/data/accounts/*.json`). Di form Daily bisa
-memilih beberapa cabang lewat checkbox; `mgi-lima` tidak termasuk cabang daily.
+`Pandora-Stack/Tools/Accurate-Journal/data/accounts/*.json`). Slug yang berbeda
+dari nama file JSON (mis. `sawangan-depok`, `telukjambe`, `karawang`)
+dicocokkan lewat alias dan nama cabang oleh `resolveCoa`. Di form Daily pilih
+rentang tanggal (maksimal 31 hari) dan cabang lewat checkbox; `mgi-lima` tidak
+termasuk cabang daily.
 
-Output XLSX hanya berisi **satu sheet** dengan nama tanggal (mis. `11`),
-mengikuti layout Book1:
+Output XLSX berisi **satu sheet per tanggal**, mis. rentang 11–12 menghasilkan
+sheet `11` lalu `12`. Tiap sheet mengikuti layout Book1:
 
 - Blok per cabang berurutan: baris `Cabang`/tanggal, header, lima akun
   (Kas Di Kasir, EDC, BSI OPS, QRIS, OV/AR), lalu TOTAL.

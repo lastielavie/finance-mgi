@@ -1,17 +1,18 @@
-// Rekap uang masuk Kas & Bank per tanggal.
+// Rekap uang masuk Kas & Bank per tanggal, bisa satu tanggal atau rentang.
 //
-// Sumber: glaccount/history.do per akun, lalu hanya transaksi
-// transactionType = SPY (Penerimaan Penjualan) yang dihitung, memakai debitAmount.
-// COA per cabang diambil dari lib/coa-map.js.
+// Sumber: glaccount/history.do per akun untuk seluruh rentang, lalu hasilnya
+// dipecah per tanggal. Hanya SPY (Penerimaan Penjualan) yang dihitung, ditambah
+// PPY (Pembayaran Pembelian) khusus QRIS. COA per cabang dari lib/coa-map.js.
 
 import { getSession, listBranches, accurateGet, ApiError } from '../lib/accurate.js';
 import { mapWithConcurrency } from '../lib/fanout.js';
-import { COA_MAP } from '../lib/coa-map.js';
+import { resolveCoa } from '../lib/coa-map.js';
 
 const BRANCH_CONCURRENCY = 6;
 const ACCOUNT_CONCURRENCY = 6;
 const MAX_ATTEMPTS = 3;
 const MIN_INTERVAL_MS = 125;
+const MAX_RANGE_DAYS = 31;
 
 const slots = new Map();
 
@@ -41,7 +42,26 @@ function describeError(error) {
   };
 }
 
-async function fetchDebitSum(session, code, accurateDate, types) {
+const accurateDate = (iso) => iso.split('-').reverse().join('/');
+const formatDateLabel = (iso) => iso.split('-').reverse().join('/');
+
+const isoFromAccurate = (value) => {
+  const text = String(value ?? '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text);
+  return match ? `${match[3]}-${match[2]}-${match[1]}` : '';
+};
+
+const formatAmount = (value) => {
+  const number = Number(value);
+  if (!Number.isFinite(number) || number === 0) return '';
+  return new Intl.NumberFormat('id-ID').format(number);
+};
+
+const emptyValues = () => ({ kas: 0, edc: 0, bsi: 0, qris: 0, ovAr: 0 });
+
+async function fetchDebitMap(session, code, fromAccurate, toAccurate, types) {
   let lastError;
 
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
@@ -50,16 +70,21 @@ async function fetchDebitSum(session, code, accurateDate, types) {
     try {
       const payload = await accurateGet(session, 'glaccount/history.do', {
         no: code,
-        fromDate: accurateDate,
-        toDate: accurateDate,
+        fromDate: fromAccurate,
+        toDate: toAccurate,
         'sp.pageSize': 1000,
         'sp.page': 1
       });
 
-      const rows = Array.isArray(payload.d) ? payload.d : [];
-      return rows
-        .filter((row) => types.has(row.transactionType))
-        .reduce((sum, row) => sum + (Number(row.debitAmount ?? 0) || 0), 0);
+      const perDate = new Map();
+      for (const row of Array.isArray(payload.d) ? payload.d : []) {
+        if (!types.has(row.transactionType)) continue;
+        const iso = isoFromAccurate(row.transDate) || isoFromAccurate(row.transDateView);
+        if (!iso) continue;
+        perDate.set(iso, (perDate.get(iso) ?? 0) + (Number(row.debitAmount ?? 0) || 0));
+      }
+
+      return perDate;
     } catch (error) {
       lastError = error;
       if (!isTransient(error) || attempt === MAX_ATTEMPTS - 1) throw error;
@@ -86,11 +111,17 @@ function parseIsoDate(value) {
   return text;
 }
 
-const formatAmount = (value) => {
-  const number = Number(value);
-  if (!Number.isFinite(number) || number === 0) return '';
-  return new Intl.NumberFormat('id-ID').format(number);
-};
+function enumerateDates(from, to) {
+  const start = Date.parse(`${from}T00:00:00Z`);
+  const end = Date.parse(`${to}T00:00:00Z`);
+  const dates = [];
+
+  for (let time = start; time <= end; time += 86400000) {
+    dates.push(new Date(time).toISOString().slice(0, 10));
+  }
+
+  return dates;
+}
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -100,9 +131,28 @@ export default async function handler(req, res) {
     return;
   }
 
-  const date = parseIsoDate(req.query.date);
-  if (!date) {
-    res.status(400).json({ error: 'DATE_INVALID', detail: 'Parameter date harus tanggal YYYY-MM-DD yang valid.' });
+  const from = parseIsoDate(req.query.from ?? req.query.date);
+  const to = parseIsoDate(req.query.to ?? req.query.date);
+
+  if (!from || !to) {
+    res.status(400).json({
+      error: 'DATE_INVALID',
+      detail: 'Parameter from dan to harus tanggal YYYY-MM-DD yang valid.'
+    });
+    return;
+  }
+
+  if (from > to) {
+    res.status(400).json({ error: 'DATE_ORDER', detail: 'Tanggal awal tidak boleh melewati tanggal akhir.' });
+    return;
+  }
+
+  const dates = enumerateDates(from, to);
+  if (dates.length > MAX_RANGE_DAYS) {
+    res.status(400).json({
+      error: 'DATE_RANGE_TOO_LARGE',
+      detail: `Maksimal ${MAX_RANGE_DAYS} hari per permintaan.`
+    });
     return;
   }
 
@@ -122,19 +172,22 @@ export default async function handler(req, res) {
     return;
   }
 
-  const accurateDate = date.split('-').reverse().join('/');
+  const fromAccurate = accurateDate(from);
+  const toAccurate = accurateDate(to);
 
   const groups = await mapWithConcurrency(branches, BRANCH_CONCURRENCY, async (branch) => {
-    const coa = COA_MAP[branch.id];
+    const coa = resolveCoa(branch);
+
     if (!coa) {
       return {
         id: branch.id,
         name: branch.name,
         error: {
           code: 'COA_NOT_MAPPED',
-          message: `COA cabang "${branch.id}" belum ada di mapping.`,
-          detail: 'Lengkapi lib/coa-map.js.'
-        }
+          message: `COA cabang "${branch.name}" belum ada di mapping.`,
+          detail: `Slug "${branch.id}" tidak cocok dengan kunci lib/coa-map.js.`
+        },
+        days: dates.map((date) => ({ date, values: emptyValues(), total: 0 }))
       };
     }
 
@@ -146,7 +199,8 @@ export default async function handler(req, res) {
           code: 'BRANCH_NOT_CONFIGURED',
           message: `Cabang "${branch.name}" belum punya kredensial lengkap.`,
           detail: 'Isi API token cabang ini di environment.'
-        }
+        },
+        days: dates.map((date) => ({ date, values: emptyValues(), total: 0 }))
       };
     }
 
@@ -163,55 +217,70 @@ export default async function handler(req, res) {
         ar: { code: coa.ar.code, types: ['SPY'] }
       };
 
-      const amounts = {};
+      const maps = {};
       await mapWithConcurrency(Object.entries(codes), ACCOUNT_CONCURRENCY, async ([key, entry]) => {
-        amounts[key] = await fetchDebitSum(session, entry.code, accurateDate, new Set(entry.types));
+        maps[key] = await fetchDebitMap(session, entry.code, fromAccurate, toAccurate, new Set(entry.types));
       });
 
-      const values = {
-        kas: amounts.kas ?? 0,
-        edc: amounts.edc ?? 0,
-        bsi: amounts.bsi ?? 0,
-        qris: amounts.qris ?? 0,
-        ovAr: (amounts.ov ?? 0) + (amounts.ar ?? 0)
-      };
-      const total = values.kas + values.edc + values.bsi + values.qris + values.ovAr;
+      const days = dates.map((date) => {
+        const values = {
+          kas: maps.kas?.get(date) ?? 0,
+          edc: maps.edc?.get(date) ?? 0,
+          bsi: maps.bsi?.get(date) ?? 0,
+          qris: maps.qris?.get(date) ?? 0,
+          ovAr: (maps.ov?.get(date) ?? 0) + (maps.ar?.get(date) ?? 0)
+        };
 
-      return {
-        id: branch.id,
-        name: branch.name,
-        values,
-        total,
-        rows: [
-          [
-            branch.name,
-            formatAmount(values.kas),
-            formatAmount(values.edc),
-            formatAmount(values.bsi),
-            formatAmount(values.qris),
-            formatAmount(values.ovAr),
-            formatAmount(total)
-          ]
-        ]
-      };
+        return {
+          date,
+          values,
+          total: values.kas + values.edc + values.bsi + values.qris + values.ovAr
+        };
+      });
+
+      return { id: branch.id, name: branch.name, days };
     } catch (error) {
       return {
         id: branch.id,
         name: branch.name,
         error: describeError(error),
-        values: { kas: 0, edc: 0, bsi: 0, qris: 0, ovAr: 0 },
-        total: 0,
-        rows: [[branch.name, 'GAGAL', '', '', '', '', '']]
+        days: dates.map((date) => ({ date, values: emptyValues(), total: 0 }))
       };
     }
   });
 
-  const rows = groups.flatMap((group) => group.rows ?? []);
+  const rows = [];
+  for (const date of dates) {
+    const label = formatDateLabel(date);
+    for (const group of groups) {
+      const day = group.days?.find((item) => item.date === date);
+
+      if (group.error) {
+        rows.push([label, group.name, 'GAGAL', '', '', '', '', '']);
+        continue;
+      }
+
+      const values = day?.values ?? emptyValues();
+      rows.push([
+        label,
+        group.name,
+        formatAmount(values.kas),
+        formatAmount(values.edc),
+        formatAmount(values.bsi),
+        formatAmount(values.qris),
+        formatAmount(values.ovAr),
+        formatAmount(day?.total ?? 0)
+      ]);
+    }
+  }
+
   const ok = groups.filter((group) => !group.error).length;
 
   res.status(200).json({
     mode: 'single',
-    date,
+    from,
+    to,
+    dates,
     rows,
     groups,
     summary: { total: groups.length, ok, failed: groups.length - ok }

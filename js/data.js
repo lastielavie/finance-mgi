@@ -47,9 +47,9 @@ export const REPORTS = [
     group: 'kas-bank',
     module: 'Kas & Bank',
     summary: 'Uang masuk Kas & Bank dari penerimaan penjualan dan pembayaran pembelian QRIS.',
-    columns: ['Cabang', 'Kas Di Kasir', 'EDC', 'BSI OPS', 'QRIS', 'OV/AR', 'Total'],
+    columns: ['Tanggal', 'Cabang', 'Kas Di Kasir', 'EDC', 'BSI OPS', 'QRIS', 'OV/AR', 'Total'],
     cadence: 'Harian',
-    dateType: 'single',
+    dateType: 'range',
     itemDetail: false,
     daily: true
   }

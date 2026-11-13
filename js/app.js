@@ -277,6 +277,7 @@ function filterMarkup(report) {
       <label class="field__label" for="to-date">Sampai tanggal</label>
       <input class="field__input" id="to-date" name="to" type="date" value="${esc(to)}" required>
     </div>
+    ${branchPickerMarkup(report, branches)}
     ${itemField}
     <div class="filters__actions">
       <button type="submit" class="btn">Terapkan</button>
@@ -741,7 +742,7 @@ async function retryReport(id) {
   try {
     const filters = reportFilters(id);
     const data = report.daily
-      ? await fetchDaily(filters.branches, filters.to)
+      ? await fetchDaily(filters.branches, filters.from, filters.to)
       : report.itemSummary
         ? await fetchItemSummary(report)
         : await fetchReport(id, state.branch, filters);
@@ -920,14 +921,19 @@ function exportDailyXlsx(report, data, buttonEl) {
   }
 
   try {
-    const dateIso = data.date || reportFilters(report.id).to;
-    const dateLabel = dateIso ? dateIso.split('-').reverse().join('/') : '';
-    const bytes = buildDailyWorkbook({ dateIso, dateLabel, groups: data.groups ?? [] });
+    const dates =
+      Array.isArray(data.dates) && data.dates.length
+        ? data.dates
+        : [data.date || reportFilters(report.id).to].filter(Boolean);
+    const from = data.from ?? dates[0] ?? '';
+    const to = data.to ?? dates[dates.length - 1] ?? '';
+    const range = from && to && from !== to ? `${from}_${to}` : from || 'tanpa-tanggal';
+    const bytes = buildDailyWorkbook({ dates, groups: data.groups ?? [] });
     const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${report.id}_${dateIso || 'tanpa-tanggal'}.xlsx`;
+    a.download = `${report.id}_${range}.xlsx`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
