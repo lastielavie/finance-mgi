@@ -192,6 +192,11 @@ const formatAmount = (value) => {
 
 const formatRupiah = (value) => `Rp ${formatAmount(value)}`;
 
+const formatShortDate = (iso) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? ''));
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : String(iso ?? '');
+};
+
 const rangeLabel = (filters) => {
   const from = filters.from || 'awal';
   const to = filters.to || 'akhir';
@@ -558,9 +563,22 @@ function recapMarkup(report) {
 
   const items = data.items ?? [];
   const warnings = [];
+  const requestedFrom = reportFilters(report.id).from ?? '';
 
-  for (const name of data.uncovered ?? []) {
-    warnings.push(`${name} tidak masuk rekap: rentangnya di luar cache (mulai ${data.cacheSince ?? '...'}).`);
+  for (const branch of data.branches ?? []) {
+    if (branch.covered) continue;
+
+    if (data.cacheSince && requestedFrom && requestedFrom < data.cacheSince) {
+      warnings.push(
+        `${branch.name} tidak masuk rekap: rentangnya dimulai sebelum cache (sejak ${formatShortDate(data.cacheSince)}).`
+      );
+    } else if (branch.cacheThrough) {
+      warnings.push(
+        `${branch.name} tidak masuk rekap: cache cabang ini baru sampai ${formatShortDate(branch.cacheThrough)}.`
+      );
+    } else {
+      warnings.push(`${branch.name} tidak masuk rekap: belum ada cache untuk cabang ini.`);
+    }
   }
 
   for (const branch of data.branches ?? []) {
