@@ -1,5 +1,5 @@
-// Server untuk pengembangan lokal tanpa dependensi.
-// Menangani berkas statis dan fungsi /api (branches, report, invoice, invoices, daily).
+// Server untuk pengembangan lokal. Menangani berkas statis dan fungsi /api
+// (branches, report, invoice, invoices, daily, sync).
 // Jalankan: node serve.mjs   lalu buka http://localhost:5173
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -33,12 +33,14 @@ async function getApiHandlers() {
       const invoice = (await import('./api/invoice.js')).default;
       const invoices = (await import('./api/invoices.js')).default;
       const daily = (await import('./api/daily.js')).default;
+      const sync = (await import('./api/sync.js')).default;
       apiHandlers = {
         '/api/branches': branches,
         '/api/report': report,
         '/api/invoice': invoice,
         '/api/invoices': invoices,
-        '/api/daily': daily
+        '/api/daily': daily,
+        '/api/sync': sync
       };
     } catch (err) {
       console.warn('Handler API belum aktif:', err.message);
@@ -88,7 +90,7 @@ createServer(async (req, res) => {
       }
     };
     try {
-      await handler({ method: req.method, query, body }, fakeRes);
+      await handler({ method: req.method, query, headers: req.headers, body }, fakeRes);
     } catch (err) {
       res.statusCode = 500;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');

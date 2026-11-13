@@ -4,6 +4,11 @@
   "type": "module",
   "scripts": {
     "dev": "node serve.mjs",
-    "dev:vercel": "vercel dev"
+    "dev:vercel": "vercel dev",
+    "sync": "node --env-file=.env.local scripts/sync-backfill.mjs",
+    "sync:schema": "node --env-file=.env.local scripts/sync-backfill.mjs --schema-only"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.0"
   }
 }

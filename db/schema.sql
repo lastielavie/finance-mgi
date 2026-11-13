@@ -1,0 +1,76 @@
+-- Skema cache Neon/Vercel Postgres untuk dashboard Finance MGI.
+-- Jalankan sekali dengan:
+--   node --env-file=.env.local scripts/sync-backfill.mjs --schema
+-- atau tempel isi berkas ini di SQL Editor Neon.
+
+create table if not exists invoices (
+  branch text not null,
+  accurate_id bigint not null,
+  number text not null,
+  trans_date date not null,
+  customer text,
+  total_amount numeric(18, 2) not null default 0,
+  owing numeric(18, 2) not null default 0,
+  payment numeric(18, 2) not null default 0,
+  status text,
+  age integer,
+  synced_at timestamptz not null default now(),
+  items_synced_at timestamptz,
+  primary key (branch, accurate_id)
+);
+
+create index if not exists invoices_branch_date_idx on invoices (branch, trans_date);
+create index if not exists invoices_outstanding_idx on invoices (branch) where owing > 0;
+create index if not exists invoices_items_pending_idx on invoices (branch) where items_synced_at is null;
+
+create table if not exists invoice_items (
+  branch text not null,
+  accurate_id bigint not null,
+  line_no integer not null,
+  code text,
+  name text,
+  quantity numeric(18, 4) not null default 0,
+  unit text,
+  price numeric(18, 2) not null default 0,
+  discount numeric(18, 2) not null default 0,
+  total numeric(18, 2) not null default 0,
+  primary key (branch, accurate_id, line_no),
+  foreign key (branch, accurate_id) references invoices (branch, accurate_id) on delete cascade
+);
+
+create table if not exists daily_cash (
+  branch text not null,
+  trans_date date not null,
+  kas numeric(18, 2) not null default 0,
+  edc numeric(18, 2) not null default 0,
+  bsi numeric(18, 2) not null default 0,
+  qris numeric(18, 2) not null default 0,
+  ov_ar numeric(18, 2) not null default 0,
+  total numeric(18, 2) not null default 0,
+  synced_at timestamptz not null default now(),
+  primary key (branch, trans_date)
+);
+
+create table if not exists sync_state (
+  branch text not null,
+  job text not null,
+  watermark date,
+  last_run_at timestamptz,
+  last_status text,
+  last_error text,
+  primary key (branch, job)
+);
+
+create table if not exists sync_runs (
+  id bigserial primary key,
+  mode text not null,
+  branch text,
+  date_from date,
+  date_to date,
+  started_at timestamptz not null default now(),
+  finished_at timestamptz,
+  status text not null default 'running',
+  rows_seen integer not null default 0,
+  rows_written integer not null default 0,
+  detail jsonb
+);

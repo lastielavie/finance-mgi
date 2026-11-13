@@ -8,6 +8,15 @@
     },
     "api/daily.js": {
       "maxDuration": 30
+    },
+    "api/sync.js": {
+      "maxDuration": 60
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/sync",
+      "schedule": "0 17 * * *"
+    }
+  ]
 }

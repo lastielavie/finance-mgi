@@ -11,7 +11,13 @@ dihapus dari dashboard.
 
 ## Menjalankan
 
-Halaman statis saja, tanpa fungsi server:
+Pasang dependensi sekali (dipakai cache sync Neon):
+
+```powershell
+npm.cmd install
+```
+
+Lalu jalankan server lokal:
 
 ```powershell
 node serve.mjs
@@ -43,6 +49,11 @@ npx vercel dev
 | `lib/report-export.js` | Workbook rekap ringkas (Rekap Barang), satu sheet per cabang |
 | `lib/coa-map.js` | Mapping COA Kas & Bank per cabang, diekstrak dari JSON Accurate-Journal |
 | `lib/daily-export.js` | Workbook Daily Kas & Bank: satu sheet per tanggal, blok per cabang persis layout Book1, formula Selisih |
+| `lib/db.js` | Klien Neon/Vercel Postgres (`DATABASE_URL`) untuk cache hasil sync |
+| `lib/sync.js` | Backfill per rentang, rekonsiliasi outstanding, dan penarikan rincian item ke cache |
+| `db/schema.sql` | Skema tabel `invoices`, `invoice_items`, `daily_cash`, `sync_state`, `sync_runs` |
+| `api/sync.js` | `POST /api/sync`, endpoint tulis cache dengan proteksi `SYNC_SECRET` |
+| `scripts/sync-backfill.mjs` | Backfill dan sync dari terminal tanpa batas durasi serverless |
 | `api/branches.js` | `GET /api/branches`, daftar cabang tanpa kredensial |
 | `api/report.js` | `GET /api/report?branch=&branches=&report=`, satu-satunya pintu data, termasuk `branch=*` |
 | `api/invoice.js` | `GET /api/invoice?branch=&number=`, rincian item satu faktur |
@@ -92,7 +103,8 @@ dipasang memang milik database cabang tersebut.
    ```
 
    Untuk `vercel dev`, salin ke `.env.local`. Berkas `.env` asli jangan
-   di-commit.
+   di-commit. Kalau cache sync dipakai, tambahkan juga `DATABASE_URL` dan
+   `SYNC_SECRET` seperti di bagian **Backfill dan sync data ke Postgres**.
 
 4. Buka `js/api.js`, isi `baseUrl: '/api'` dan `configured: true`, lalu deploy
    ulang.
@@ -225,6 +237,146 @@ Konsekuensinya:
 - **Sebagian gagal**: status di masthead menjadi "Tersambung" kalau minimal satu
   cabang berhasil, dan blok cabang yang gagal menampilkan kode serta keterangan
   yang bisa ditindaklanjuti.
+
+## Backfill dan sync data ke Postgres
+
+Dashboard tetap bisa menarik data langsung dari Accurate, tetapi untuk histori
+sejak 1 Oktober 2026 lebih hemat menariknya sekali lalu menyimpan salinan di
+Postgres. Cache ini disiapkan untuk **Faktur penjualan** dan **Rekap barang**.
+
+**Faktur penjualan belum lunas** dan **Daily kas & bank** tetap seperti
+sekarang: selalu menarik langsung dari Accurate lewat `api/report.js` dan
+`api/daily.js`, tanpa membaca cache. Keduanya tidak diubah oleh sync ini.
+
+**1. Siapkan database**
+
+Buat database di Neon atau Vercel Postgres, lalu isi `.env.local`:
+
+```text
+DATABASE_URL=postgresql://user:password@ep-xxx.aws.neon.tech/neondb?sslmode=require
+SYNC_SECRET=<nilai acak panjang>
+```
+
+`SYNC_SECRET` hanya dipakai endpoint `POST /api/sync`, bukan oleh browser.
+Pasang `@neondatabase/serverless` (sudah ada di `package.json`):
+
+```powershell
+npm.cmd install
+```
+
+**2. Buat tabel**
+
+```powershell
+npm.cmd run sync:schema
+```
+
+Skema ada di `db/schema.sql`; aman dijalankan berulang (`create table if not
+exists`). Kalau tidak ingin menjalankan apa pun di lokal, buka SQL Editor Neon
+dan tempel isi `db/schema.sql` sekali.
+
+**3. Backfill 1 Oktober sampai hari ini**
+
+```powershell
+node --env-file=.env.local scripts/sync-backfill.mjs --from=2026-10-01
+```
+
+Skrip bekerja per cabang dan per potongan 7 hari, lalu menarik rincian item.
+Progresnya dicetak sebagai satu baris JSON per langkah. Jalankan ulang kapan
+saja: penulisan memakai `on conflict`, dan baris yang tidak berubah tidak
+dihitung sebagai tulisan.
+
+Pilihan lain:
+
+```powershell
+# hanya faktur, tanpa rincian item (jauh lebih cepat)
+node --env-file=.env.local scripts/sync-backfill.mjs --from=2026-10-01 --no-items
+
+# hanya satu cabang
+node --env-file=.env.local scripts/sync-backfill.mjs --from=2026-10-01 --branch=cimanggis
+
+# opsional: rekonsiliasi piutang kalau nanti AR ikut di-cache
+node --env-file=.env.local scripts/sync-backfill.mjs --mode=outstanding --no-items
+```
+
+**4. Sync harian**
+
+Yang berubah tiap hari bukan hanya faktur baru:
+
+- faktur lama bisa dibayar kapan saja, sehingga `primeOwing` berubah;
+- koreksi bisa terjadi di luar tanggal transaksi;
+- umur tagihan bertambah tiap hari.
+
+Karena itu jadwal harian cukup menjalankan:
+
+```powershell
+# overlap 14 hari untuk menangkap faktur baru dan koreksi
+node --env-file=.env.local scripts/sync-backfill.mjs --from=2026-11-01 --no-items
+```
+
+Rekonsiliasi penuh (mis. sekali seminggu) cukup menjalankan ulang backfill
+1 Oktober–hari ini tanpa `--no-items`; biayanya hanya baris yang berubah.
+`--mode=outstanding` hanya perlu kalau piutang mulai dibaca dari cache.
+
+**5. Endpoint serverless**
+
+`POST /api/sync` dipakai kalau sync dijalankan dari cron Vercel, bukan terminal:
+
+```json
+{ "mode": "invoices", "branch": "cimanggis", "from": "2026-10-01", "to": "2026-11-13", "chunkDays": 7 }
+```
+
+Balasannya memuat `nextFrom`; panggil lagi selama `nextFrom` tidak `null`.
+Mode lain: `outstanding` dan `items` (dengan `limit`, maksimal 50 faktur per
+panggilan). Header wajib: `x-sync-secret: <SYNC_SECRET>`.
+
+**6. Backfill online tanpa terminal**
+
+Mode `auto` menyimpan cursor di `sync_state`, jadi satu panggilan bisa
+dilanjutkan panggilan berikutnya tanpa mengirim ulang tanggal:
+
+```powershell
+$headers = @{ 'x-sync-secret' = $env:SYNC_SECRET }
+do {
+  $result = Invoke-RestMethod -Method Post `
+    -Uri https://<proyek>.vercel.app/api/sync `
+    -Headers $headers -ContentType 'application/json' `
+    -Body '{"mode":"auto"}'
+  $result | Select-Object done, from, to, budgetMs
+} while (-not $result.done)
+```
+
+Tiap panggilan bekerja maksimal `budgetMs` (default 45 detik) lalu berhenti
+dengan `done: false`; cursor per cabang ada di `branches[].cursor`. Tidak ada
+potongan yang diulang, jadi aman dijalankan berkali-kali.
+
+`GET /api/sync` juga menjalankan mode `auto`, dipakai Vercel Cron. Jadwal di
+`vercel.json` adalah `0 17 * * *` UTC (00:00 WIB). Vercel Cron mengirim
+`Authorization: Bearer <CRON_SECRET>`, jadi isi `CRON_SECRET` dengan nilai yang
+sama seperti `SYNC_SECRET`.
+
+Catatan paket Vercel: pada Hobby, cron hanya boleh sekali sehari. Backfill awal
+44 hari tetap perlu diulang manual dengan loop di atas atau lewat penjadwal
+eksternal (mis. GitHub Actions tiap 5 menit). Setelah `done: true`, cron harian
+cukup untuk menjaga cache tetap dekat.
+
+Kalau butuh sekali jalan lebih lama di Pro, naikkan `maxDuration` `api/sync.js`
+dan `SYNC_BUDGET_MS` (maksimal sama dengan `maxDuration`, dalam milidetik).
+
+**Batasan dan keputusan cakupan:**
+
+- **Faktur penjualan belum lunas** dan **Daily kas & bank** sengaja **tidak**
+  di-cache. Keduanya tetap membaca langsung dari Accurate seperti sebelumnya,
+  termasuk filter tanggal, umur tagihan, dan COA Kas/Bank.
+- Karena itu `daily_cash` hanya disiapkan di skema dan tidak diisi; jangan
+  mengisi tabel itu tanpa memindahkan `api/daily.js` lebih dulu.
+- `age` disimpan sebagai nilai saat sync. Kalau nanti Faktur penjualan membaca
+  dari cache, umur tagihan sebaiknya dihitung ulang dari tanggal.
+- Backfill **tidak** bisa membuat snapshot AR historis. `filter.outstanding`
+  hanya memberi kondisi sekarang; riwayat AR per tanggal harus direkam mulai
+  hari ini kalau suatu saat dibutuhkan.
+- `api/report.js` dan `api/daily.js` masih membaca langsung dari Accurate.
+  Cache belum dipakai UI sampai langkah read path dikerjakan, dan read path
+  nanti hanya mencakup Faktur penjualan serta Rekap barang.
 
 ## Menarik rincian item untuk XLSX
 
