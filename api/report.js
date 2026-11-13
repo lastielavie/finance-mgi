@@ -95,6 +95,24 @@ export default async function handler(req, res) {
 
   const filters = { from, to };
 
+  const branchesParam = String(req.query.branches ?? '').trim();
+  if (branchesParam) {
+    const ids = [...new Set(branchesParam.split(',').map((id) => id.trim()).filter(Boolean))];
+    const selected = listBranches().filter((item) => ids.includes(item.id));
+
+    if (!selected.length) {
+      res.status(400).json({
+        error: 'BRANCH_NOT_FOUND',
+        detail: `Tidak ada cabang yang cocok dengan "${branchesParam}" di ACCURATE_BRANCHES.`
+      });
+      return;
+    }
+
+    const { groups, summary } = await pullAllBranches(source, selected, filters);
+    res.status(200).json({ mode: 'all', report, groups, summary });
+    return;
+  }
+
   if (branch === '*') {
     const branches = listBranches();
     if (!branches.length) {

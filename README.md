@@ -32,17 +32,19 @@ npx vercel dev
 | `css/app.css` | Seluruh tampilan, termasuk breakpoint 860px dan 620px |
 | `js/data.js` | 4 laporan dalam 2 kelompok: judul, modul, ringkasan, kolom, frekuensi |
 | `js/api.js` | Panggilan `/branches`, `/report`, `/invoice`, `/invoices`, dan `/daily`, termasuk pesan error |
-| `js/app.js` | Routing hash, filter kelompok, pencarian, pemilih cabang, filter tanggal, unduh CSV, modal rincian faktur |
+| `js/app.js` | Routing hash, filter kelompok, pencarian, pemilih cabang, filter tanggal, unduh XLSX, modal rincian faktur |
 | `lib/accurate.js` | Tanda tangan request, penemuan host, dan helper baca data per cabang |
 | `lib/fanout.js` | Pembatas konkurensi untuk menarik beberapa cabang sekaligus |
 | `lib/mapping.js` | Pemetaan laporan ke endpoint Accurate, saat ini dua laporan faktur penjualan |
 | `lib/invoice.js` | Helper rincian item, retry untuk 429/5xx/timeout, dan throttle 8 request/detik per cabang |
 | `lib/xlsx.js` | Generator XLSX minimal tanpa dependensi: multi-sheet, header berwarna, border, angka |
 | `lib/ar-export.js` | Penyusun workbook AR: sheet Dashboard AR + satu sheet per cabang |
+| `lib/invoice-export.js` | Workbook Faktur Penjualan + rincian item, satu sheet per cabang |
+| `lib/report-export.js` | Workbook rekap ringkas (Rekap Barang), satu sheet per cabang |
 | `lib/coa-map.js` | Mapping COA Kas & Bank per cabang, diekstrak dari JSON Accurate-Journal |
 | `lib/daily-export.js` | Workbook Daily Kas & Bank: satu sheet per tanggal, blok per cabang persis layout Book1, formula Selisih |
 | `api/branches.js` | `GET /api/branches`, daftar cabang tanpa kredensial |
-| `api/report.js` | `GET /api/report?branch=&report=`, satu-satunya pintu data, termasuk `branch=*` |
+| `api/report.js` | `GET /api/report?branch=&branches=&report=`, satu-satunya pintu data, termasuk `branch=*` |
 | `api/invoice.js` | `GET /api/invoice?branch=&number=`, rincian item satu faktur |
 | `api/invoices.js` | `POST /api/invoices` dengan `{ branch, numbers }`, rincian hingga 50 faktur sekali jalan |
 | `api/daily.js` | `GET /api/daily?from=&to=&branches=`, uang masuk Kas & Bank per cabang per tanggal |
@@ -218,12 +220,12 @@ Konsekuensinya:
   cabang berhasil, dan blok cabang yang gagal menampilkan kode serta keterangan
   yang bisa ditindaklanjuti.
 
-## Menarik rincian item untuk CSV
+## Menarik rincian item untuk XLSX
 
 `sales-invoice/list.do` tidak mengembalikan `detailItem` walau diminta lewat
 `fields`, jadi rincian barang tetap harus diambil per faktur dengan
 `sales-invoice/detail.do`. Supaya tidak menjadi satu invocation serverless per
-faktur, ekspor "CSV + Rincian Barang" memakai `POST /api/invoices`:
+faktur, ekspor **XLSX + Rincian Barang** memakai `POST /api/invoices`:
 
 1. Klien mengelompokkan nomor faktur per cabang, lalu mengirim batch maksimal 50
    nomor per permintaan.
@@ -237,9 +239,15 @@ faktur, ekspor "CSV + Rincian Barang" memakai `POST /api/invoices`:
    muncul dengan kolom item kosong.
 
 Laporan yang tidak membutuhkan rincian barang cukup diberi `itemDetail: false`
-di `js/data.js` (contoh: `faktur-belum-lunas`). Tombolnya menjadi **Unduh CSV**
-dan tidak memanggil `/api/invoices` sama sekali, jadi tidak ada tambahan
-pemanggilan Accurate maupun invocation Vercel untuk rincian.
+di `js/data.js` (contoh: `faktur-belum-lunas`). Tombolnya menjadi **Unduh XLSX**
+dan tidak memanggil `/api/invoices` sama sekali.
+
+Laporan **Faktur penjualan** dan **Rekap barang** punya checkbox cabang. Hasil
+unduhannya XLSX dengan **satu sheet per cabang**:
+
+- Faktur penjualan: kolom faktur + rincian item, satu baris per item.
+- Rekap barang: Tanggal, Nama Barang, Qty, plus sheet **Total semua cabang**
+  kalau lebih dari satu cabang dipilih.
 
 ## Ekspor AR ke XLSX
 
@@ -310,7 +318,9 @@ sheet `11` lalu `12`. Tiap sheet mengikuti layout Book1:
 
 ## Rekap barang
 
-Laporan `rekap-barang` menarik daftar faktur untuk rentang tanggal lewat
+Laporan `rekap-barang` bisa memilih beberapa cabang lewat checkbox. Unduhannya
+berupa XLSX dengan satu sheet per cabang (plus sheet Total semua cabang bila
+lebih dari satu). Laporan ini menarik daftar faktur untuk rentang tanggal lewat
 `sales-invoice/list.do`, lalu mengambil rincian item lewat `POST /api/invoices`
 dari browser. Hasilnya diagregasi per tanggal + nama barang:
 

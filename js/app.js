@@ -2,6 +2,8 @@ import { REPORTS, GROUPS } from './data.js';
 import { fetchBranches, fetchReport, fetchInvoices, fetchInvoice, fetchDaily, ApiError } from './api.js';
 import { arDateLabel, buildArWorkbook } from '../lib/ar-export.js';
 import { buildDailyWorkbook } from '../lib/daily-export.js';
+import { buildInvoiceDetailWorkbook } from '../lib/invoice-export.js';
+import { buildItemSummaryWorkbook } from '../lib/report-export.js';
 
 const main = document.getElementById('main');
 const dialog = document.getElementById('connect-dialog');
@@ -31,7 +33,7 @@ const isAllBranches = () => state.branch === '*';
 const branchScope = () => (isAllBranches() ? 'semua cabang' : branchName() || 'cabang ini');
 const reportFilters = (id) => state.filters[id] ?? { from: '', to: '', items: '', branches: [] };
 const reportScope = (report) => {
-  if (!report.daily) return branchScope();
+  if (!report.daily && !report.branchPicker) return branchScope();
   const selected = reportFilters(report.id).branches;
   const count = Array.isArray(selected) && selected.length ? selected.length : state.branches.length;
   return `${count} cabang`;
@@ -43,6 +45,24 @@ const formatAmount = (value) => {
 };
 
 const formatRupiah = (value) => `Rp ${formatAmount(value)}`;
+
+const rangeLabel = (filters) => {
+  const from = filters.from || 'awal';
+  const to = filters.to || 'akhir';
+  return from === to ? from : `${from}_${to}`;
+};
+
+function downloadXlsxBytes(bytes, filename) {
+  const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 function updateStatus() {
   const label = document.getElementById('status-text');
@@ -216,7 +236,7 @@ function renderList() {
 /* ---------- detail view ---------- */
 
 function branchPickerMarkup(report, selected) {
-  if (!report.daily) return '';
+  if (!report.daily && !report.branchPicker) return '';
 
   const ids = new Set(
     Array.isArray(selected) && selected.length ? selected : state.branches.map((branch) => branch.id)
@@ -391,7 +411,7 @@ const exportButton = (report) => {
   const label = report.daily
     ? 'Unduh Daily XLSX'
     : withDetail
-      ? 'Unduh CSV + Rincian Barang'
+      ? 'Unduh XLSX + Rincian Barang'
       : report.xlsx
         ? 'Unduh XLSX'
         : 'Unduh CSV';
@@ -538,7 +558,8 @@ const formatQuantity = (value) => {
 
 async function fetchItemSummary(report) {
   const filters = reportFilters(report.id);
-  const base = await fetchReport(report.id, state.branch, filters);
+  const branchIds = report.branchPicker ? filters.branches : null;
+  const base = await fetchReport(report.id, state.branch, filters, branchIds);
 
   const keywords = String(filters.items ?? '')
     .split(',')
@@ -745,7 +766,7 @@ async function retryReport(id) {
       ? await fetchDaily(filters.branches, filters.from, filters.to)
       : report.itemSummary
         ? await fetchItemSummary(report)
-        : await fetchReport(id, state.branch, filters);
+        : await fetchReport(id, state.branch, filters, report.branchPicker ? filters.branches : null);
     state.panel = { status: 'ready', data };
     state.connected = report.daily
       ? (data.groups ?? []).some((group) => !group.error)
@@ -948,6 +969,34 @@ function exportDailyXlsx(report, data, buttonEl) {
   }
 }
 
+function exportSummaryXlsx(report, data, buttonEl) {
+  const originalText = buttonEl ? buttonEl.textContent : 'Unduh XLSX';
+  if (buttonEl) {
+    buttonEl.disabled = true;
+    buttonEl.textContent = 'Menyiapkan XLSX...';
+  }
+
+  try {
+    const filters = reportFilters(report.id);
+    const groups =
+      data.mode === 'all'
+        ? (data.groups ?? [])
+            .filter((group) => !group.error)
+            .map((group) => ({ id: group.id, name: group.name, rows: group.rows ?? [] }))
+        : [{ id: state.branch, name: branchName() || state.branch || 'Cabang', rows: data.rows ?? [] }];
+
+    const bytes = buildItemSummaryWorkbook({ report, groups, filters });
+    downloadXlsxBytes(bytes, `${report.id}_${rangeLabel(filters)}.xlsx`);
+  } catch (error) {
+    alert(`Gagal membuat XLSX: ${error.message}`);
+  } finally {
+    if (buttonEl) {
+      buttonEl.disabled = false;
+      buttonEl.textContent = originalText;
+    }
+  }
+}
+
 async function exportReport(reportId, buttonEl) {
   const report = reportById(reportId);
   const data = state.panel.data;
@@ -958,13 +1007,18 @@ async function exportReport(reportId, buttonEl) {
     return;
   }
 
+  if (report.itemSummary) {
+    exportSummaryXlsx(report, data, buttonEl);
+    return;
+  }
+
   if (report.xlsx) {
     exportReportXlsx(report, data, buttonEl);
     return;
   }
 
   const withDetail = report.itemDetail !== false;
-  const originalText = buttonEl ? buttonEl.textContent : withDetail ? 'Unduh CSV + Rincian Barang' : 'Unduh CSV';
+  const originalText = buttonEl ? buttonEl.textContent : withDetail ? 'Unduh XLSX + Rincian Barang' : 'Unduh CSV';
   if (buttonEl) {
     buttonEl.disabled = true;
   }
@@ -1020,6 +1074,13 @@ async function exportReport(reportId, buttonEl) {
           if (buttonEl) buttonEl.textContent = `${label} (${done}/${total})...`;
         })
       : new Map();
+
+    if (withDetail) {
+      const filters = reportFilters(report.id);
+      const bytes = buildInvoiceDetailWorkbook({ report, data, targetInvoices, details, filters });
+      downloadXlsxBytes(bytes, `${report.id}_${rangeLabel(filters)}.xlsx`);
+      return;
+    }
 
     const isAll = data.mode === 'all';
     let headers;
@@ -1189,7 +1250,7 @@ document.addEventListener('submit', (event) => {
   }
 
   const report = reportById(reportId);
-  if (report?.daily && !branches.length) {
+  if ((report?.daily || report?.branchPicker) && !branches.length) {
     alert('Pilih minimal satu cabang.');
     return;
   }

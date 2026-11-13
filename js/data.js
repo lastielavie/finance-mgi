@@ -14,7 +14,9 @@ export const REPORTS = [
     summary: 'Semua faktur yang sudah diterbitkan, lengkap dengan pelanggan dan nilai tagihannya.',
     columns: ['Nomor faktur', 'Tanggal', 'Pelanggan', 'Total', 'Sisa tagihan', 'Status'],
     cadence: 'Harian',
-    dateType: 'range'
+    dateType: 'range',
+    itemDetail: true,
+    branchPicker: true
   },
   {
     id: 'faktur-belum-lunas',
@@ -39,7 +41,9 @@ export const REPORTS = [
     cadence: 'Harian',
     dateType: 'range',
     itemDetail: false,
-    itemSummary: true
+    itemSummary: true,
+    branchPicker: true,
+    xlsx: true
   },
   {
     id: 'daily-kas-bank',

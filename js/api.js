@@ -53,7 +53,7 @@ export async function fetchBranches() {
   }
 }
 
-export async function fetchReport(reportId, branchId, filters = {}) {
+export async function fetchReport(reportId, branchId, filters = {}, branchIds = null) {
   const started = Date.now();
 
   try {
@@ -65,11 +65,13 @@ export async function fetchReport(reportId, branchId, filters = {}) {
       );
     }
 
-    if (!branchId) {
+    const hasBranchIds = Array.isArray(branchIds) && branchIds.length > 0;
+    if (!branchId && !hasBranchIds) {
       throw new ApiError('BRANCH_REQUIRED', 'Belum ada cabang yang dipilih.', 'Daftar cabang dibaca dari endpoint /branches di server.');
     }
 
-    const params = new URLSearchParams({ branch: branchId, report: reportId });
+    const params = new URLSearchParams({ branch: hasBranchIds ? '*' : branchId, report: reportId });
+    if (hasBranchIds) params.set('branches', branchIds.join(','));
     if (filters.from) params.set('from', filters.from);
     if (filters.to) params.set('to', filters.to);
 
