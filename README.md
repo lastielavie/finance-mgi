@@ -323,18 +323,21 @@ Laporan `rekap-barang` bisa memilih beberapa cabang lewat checkbox. Unduhannya
 berupa XLSX dengan satu sheet per cabang (plus sheet Total semua cabang bila
 lebih dari satu). Laporan ini menarik daftar faktur untuk rentang tanggal lewat
 `sales-invoice/list.do`, lalu mengambil rincian item lewat `POST /api/invoices`
-dari browser. Hasilnya diagregasi per tanggal + nama barang:
+dari browser. Hasilnya diagregasi per tanggal + nama barang + harga:
 
 - **Qty** = jumlah barang pada tanggal itu.
-- **Total per barang** = jumlah barang sepanjang periode.
+- **Harga** = harga satuan barang.
+- **Total per barang** = jumlah barang sepanjang periode (tabel ringkasan).
 
 Pada mode **Semua cabang**, blok **Total semua cabang** ditampilkan paling atas
 dan menjumlahkan qty tiap barang dari seluruh cabang, sementara blok per cabang
 tetap ada sebagai rincian. Blok total juga menampilkan tabel **Total per barang**;
-tabel rincian per tanggal hanya berisi Tanggal, Nama Barang, dan Qty.
+tabel rincian per tanggal berisi Tanggal, Nama Barang, Qty, dan Harga.
 
 Isi kolom **Nama barang** dengan kata kunci yang dipisah koma (misalnya
-`BATERAI, LCD`); kosong berarti semua barang. Accurate tidak punya endpoint
+`BATERAI, LCD`); kosong berarti semua barang. Kalau filter nama barang diisi,
+cabang yang tidak punya barang cocok akan disembunyikan — hanya cabang yang
+punya hasil yang tampil dan ikut diunduh. Accurate tidak punya endpoint
 rekap item sekaligus — `sales-invoice/list.do` tidak bisa mengisi `detailItem`
 dan `detail-invoice.do` hanya mengembalikan header faktur — jadi rincian tetap
 diambil per faktur. Pilih rentang tanggal yang wajar agar penarikan tetap cepat.

@@ -610,10 +610,17 @@ async function fetchItemSummary(report) {
         const qty = Number(item.quantity ?? 0);
         if (!Number.isFinite(qty) || qty === 0) continue;
 
+        const price = Number(item.price ?? 0);
         const nameKey = name.toLowerCase();
         const dateKey = target.dateIso || target.dateLabel;
-        const key = `${dateKey}|${nameKey}`;
-        const row = perDate.get(key) ?? { dateIso: target.dateIso, dateLabel: target.dateLabel, name, qty: 0 };
+        const key = `${dateKey}|${nameKey}|${price}`;
+        const row = perDate.get(key) ?? {
+          dateIso: target.dateIso,
+          dateLabel: target.dateLabel,
+          name,
+          price,
+          qty: 0
+        };
         row.qty += qty;
         perDate.set(key, row);
 
@@ -624,8 +631,13 @@ async function fetchItemSummary(report) {
     }
 
     const rows = [...perDate.values()]
-      .sort((a, b) => a.dateIso.localeCompare(b.dateIso) || a.name.localeCompare(b.name))
-      .map((row) => [row.dateLabel, row.name, formatQuantity(row.qty)]);
+      .sort(
+        (a, b) =>
+          a.dateIso.localeCompare(b.dateIso) ||
+          a.name.localeCompare(b.name) ||
+          a.price - b.price
+      )
+      .map((row) => [row.dateLabel, row.name, formatQuantity(row.qty), formatAmount(row.price)]);
 
     const totals = [...perItem.values()]
       .sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name))
@@ -635,15 +647,29 @@ async function fetchItemSummary(report) {
   };
 
   if (base.mode === 'all') {
-    const groups = (base.groups ?? []).map((group) => {
-      if (group.error) return group;
-      const result = aggregate(targets.filter((target) => target.branchId === group.id));
-      return { id: group.id, name: group.name, rows: result.rows };
-    });
+    const filtered = keywords.length > 0;
+    const groups = (base.groups ?? [])
+      .map((group) => {
+        if (group.error) return group;
+        const result = aggregate(targets.filter((target) => target.branchId === group.id));
+        return { id: group.id, name: group.name, rows: result.rows };
+      })
+      .filter((group) => group.error || !filtered || (group.rows?.length ?? 0) > 0);
+
+    if (!groups.length) {
+      return { mode: 'single', rows: [], totals: [] };
+    }
 
     // Satu blok tambahan berisi penjumlahan qty dari semua cabang.
     const okGroups = groups.filter((group) => !group.error);
     const total = okGroups.length > 1 ? aggregate(targets) : null;
+    const summary = filtered
+      ? {
+          total: base.summary?.total ?? groups.length,
+          ok: okGroups.length,
+          failed: groups.filter((group) => group.error).length
+        }
+      : base.summary;
 
     return {
       mode: 'all',
@@ -651,7 +677,7 @@ async function fetchItemSummary(report) {
         total && total.rows.length
           ? [{ id: '__total', name: 'Total semua cabang', rows: total.rows, totals: total.totals }, ...groups]
           : groups,
-      summary: base.summary
+      summary
     };
   }
 
