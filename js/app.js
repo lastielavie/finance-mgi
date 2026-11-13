@@ -175,19 +175,33 @@ function filteredReports() {
 
 function renderRail() {
   const items = [
-    `<a class="cat" href="#/" aria-current="${state.group === 'semua' ? 'page' : 'false'}">Semua <span class="cat__n">${REPORTS.length}</span></a>`,
+    `<a class="cat" href="#/" aria-current="${state.group === 'semua' ? 'page' : 'false'}">
+      <span class="cat__name">Semua</span><span class="cat__n">${REPORTS.length}</span>
+    </a>`,
     ...GROUPS.map(
       (group) =>
-        `<a class="cat" href="#/kelompok/${group.id}" aria-current="${state.group === group.id ? 'page' : 'false'}">${esc(
-          group.title
-        )} <span class="cat__n">${inGroup(group.id)}</span></a>`
+        `<a class="cat" href="#/kelompok/${group.id}" aria-current="${state.group === group.id ? 'page' : 'false'}">
+          <span class="cat__name">${esc(group.title)}</span><span class="cat__n">${inGroup(group.id)}</span>
+        </a>`
     )
   ];
-  return `<nav class="rail" aria-label="Kelompok laporan">
-    <h2 class="rail__title">Kelompok</h2>
-    <div class="rail__list">${items.join('')}</div>
-    <p class="rail__note">Sumber data: Accurate.id. Data ditarik saat laporan dibuka.</p>
-  </nav>`;
+
+  return `<aside class="rail" aria-label="Katalog laporan">
+    <div class="rail__mast">
+      <p class="eyebrow">Katalog</p>
+      <p class="rail__total">${REPORTS.length}<span>laporan</span></p>
+      <p class="rail__sub">${GROUPS.length} kelompok</p>
+    </div>
+    <nav class="rail__nav" aria-label="Kelompok laporan">
+      <h2 class="rail__title">Kelompok</h2>
+      <div class="rail__list">${items.join('')}</div>
+    </nav>
+    <div class="rail__source">
+      <p class="rail__source-label">Sumber data</p>
+      <p class="rail__source-value">Accurate.id</p>
+      <p class="rail__source-note">Data ditarik saat laporan dibuka.</p>
+    </div>
+  </aside>`;
 }
 
 function resultsMarkup(reports) {
@@ -201,24 +215,40 @@ function resultsMarkup(reports) {
     </div>`;
   }
 
+  const showGroupHead = state.group === 'semua';
+
   return GROUPS.map((group) => {
     const rows = reports.filter((report) => report.group === group.id);
     if (!rows.length) return '';
-    return `<section class="group" aria-labelledby="group-${group.id}">
-      <div class="group__head">
-        <h2 class="group__title" id="group-${group.id}">${esc(group.title)}</h2>
-        <span class="group__count">${rows.length} laporan</span>
-      </div>
+    return `<section class="group" ${
+      showGroupHead ? `aria-labelledby="group-${group.id}"` : `aria-label="${esc(group.title)}"`
+    }>
+      ${
+        showGroupHead
+          ? `<div class="group__head">
+        <div class="group__title-wrap">
+          <span class="group__mark" aria-hidden="true"></span>
+          <h2 class="group__title" id="group-${group.id}">${esc(group.title)}</h2>
+        </div>
+        <span class="count-chip">${rows.length} laporan</span>
+      </div>`
+          : ''
+      }
       ${rows
         .map(
           (report, index) => `<a class="report" href="#/laporan/${report.id}">
         <span class="report__num" aria-hidden="true">${pad(index + 1)}</span>
-        <span>
-          <span class="report__title">${esc(report.title)}</span>
+        <span class="report__body">
+          <span class="report__top">
+            <span class="report__title">${esc(report.title)}</span>
+            <span class="report__go" aria-hidden="true">Buka <span>&rarr;</span></span>
+          </span>
           <span class="report__desc">${esc(report.summary)}</span>
-          <span class="report__meta">Modul ${esc(report.module)} · ${report.columns.length} kolom · ${esc(
-            report.cadence
-          )}</span>
+          <span class="report__meta">
+            <span>Modul ${esc(report.module)}</span>
+            <span>${report.columns.length} kolom</span>
+            <span>${esc(report.cadence)}</span>
+          </span>
         </span>
       </a>`
         )
@@ -240,23 +270,32 @@ function renderList() {
   const title = state.group === 'semua' ? 'Daftar laporan' : groupTitle(state.group);
   const lede =
     state.group === 'semua'
-      ? 'Setiap laporan menyebut sumber modul dan kolom yang akan tampil. Pilih satu untuk melihat datanya.'
-      : `Laporan pada kelompok ${groupTitle(state.group).toLowerCase()}, dengan sumber modul dan kolom yang sudah disiapkan.`;
+      ? 'Pilih laporan untuk menarik data. Setiap entri mencantumkan modul, kolom, dan frekuensi.'
+      : `Laporan pada kelompok ${groupTitle(state.group).toLowerCase()}, dengan modul dan kolom yang sudah disiapkan.`;
 
   main.innerHTML = `<div class="layout">
     ${renderRail()}
-    <section aria-labelledby="view-title">
-      <div class="view__head">
-        <h1 class="view__title" id="view-title" tabindex="-1">${esc(title)}</h1>
-        <p class="view__count" id="view-count">${reports.length} dari ${REPORTS.length} laporan</p>
-      </div>
-      <p class="view__lede">${esc(lede)}</p>
-      <div class="toolbar">
-        <div class="field">
-          <label class="field__label" for="q">Cari laporan</label>
-          <input class="field__input" id="q" type="search" placeholder="Nama laporan, modul, atau kelompok" autocomplete="off" spellcheck="false">
+    <section class="catalog" aria-labelledby="view-title">
+      <header class="catalog__head">
+        <div class="catalog__intro">
+          <p class="eyebrow">Indeks laporan</p>
+          <div class="catalog__title-row">
+            <h1 class="view__title" id="view-title" tabindex="-1">${esc(title)}</h1>
+            <span class="count-chip" id="view-count" aria-live="polite" aria-atomic="true">${reports.length} dari ${REPORTS.length} laporan</span>
+          </div>
+          <p class="view__lede">${esc(lede)}</p>
         </div>
-      </div>
+        <div class="catalog__search">
+          <label class="search__label" for="q">Cari laporan</label>
+          <div class="search">
+            <svg class="search__icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+              <circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"></circle>
+              <path d="M13.2 13.2 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
+            </svg>
+            <input id="q" type="search" placeholder="Nama, modul, atau kelompok" aria-controls="results" autocomplete="off" spellcheck="false">
+          </div>
+        </div>
+      </header>
       <div id="results">${resultsMarkup(reports)}</div>
     </section>
   </div>`;
