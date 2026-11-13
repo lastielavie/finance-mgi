@@ -147,6 +147,45 @@ function toggleRecapGroup(row) {
   }
 }
 
+// Rentang beberapa hari: satu baris per hari, lalu rincian kode bila harinya
+// memuat lebih dari satu kode.
+function recapDayDetailMarkup(key, day) {
+  const single = day.codes.length === 1 ? day.codes[0] : null;
+  const row = `<tr class="recap__detail recap__day" data-recap-key="${esc(key)}" hidden>
+    <td class="recap__indent">${esc(formatShortDate(day.date))}</td>
+    <td>${esc(single ? single.code : `${day.codes.length} kode`)}</td>
+    <td class="recap__num">${esc(formatQuantity(day.quantity))}</td>
+    <td>${esc(day.units.join(' + '))}</td>
+    <td class="recap__num">${esc(formatAmount(day.total))}</td>
+  </tr>`;
+
+  if (single) return row;
+
+  const codes = day.codes
+    .map(
+      (item) => `<tr class="recap__detail recap__code" data-recap-key="${esc(key)}" hidden>
+        <td class="recap__indent"></td>
+        <td>${esc(item.code)}</td>
+        <td class="recap__num">${esc(formatQuantity(item.quantity))}</td>
+        <td>${esc(item.unit)}</td>
+        <td class="recap__num">${esc(formatAmount(item.total))}</td>
+      </tr>`
+    )
+    .join('');
+
+  return `${row}${codes}`;
+}
+
+function recapItemDetailMarkup(key, item) {
+  return `<tr class="recap__detail" data-recap-key="${esc(key)}" hidden>
+    <td class="recap__indent"></td>
+    <td>${esc(item.code)}</td>
+    <td class="recap__num">${esc(formatQuantity(item.quantity))}</td>
+    <td>${esc(item.unit)}</td>
+    <td class="recap__num">${esc(formatAmount(item.total))}</td>
+  </tr>`;
+}
+
 const rowMatches = (row, needle) => {
   if (!needle) return true;
   const text = Array.isArray(row) ? row.join(' ') : Object.values(row ?? {}).join(' ');
@@ -643,6 +682,9 @@ function recapMarkup(report) {
 
   const grouped = [...groups.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'id'));
 
+  const days = data.days ?? {};
+  const multiDay = Object.values(days).some((list) => (list?.length ?? 0) > 1);
+
   const rows = grouped
     .map((group) => {
       const key = group.name.trim().toLowerCase();
@@ -650,23 +692,18 @@ function recapMarkup(report) {
       const unitLabel = [...group.units.keys()].filter(Boolean).sort().join(' + ');
       const codeList = [...group.codes];
       const codeText = codeList.length > 1 ? `${codeList.length} kode` : codeList[0] ?? '';
-      const expandable = group.rows.length > 1;
+      const dayList = days[key] ?? [];
+      const expandable = group.rows.length > 1 || dayList.length > 1;
       const caret = expandable ? '<span class="recap__caret" aria-hidden="true">&#9656;</span>' : '';
       const attrs = expandable
         ? ` class="recap__group" data-action="toggle-recap" data-recap-key="${esc(key)}" tabindex="0" role="button" aria-expanded="false"`
         : ' class="recap__group"';
 
-      const detail = group.rows
-        .map(
-          (item) => `<tr class="recap__detail" data-recap-key="${esc(key)}" hidden>
-            <td class="recap__indent"></td>
-            <td>${esc(item.code)}</td>
-            <td class="recap__num">${esc(formatQuantity(item.quantity))}</td>
-            <td>${esc(item.unit)}</td>
-            <td class="recap__num">${esc(formatAmount(item.total))}</td>
-          </tr>`
-        )
-        .join('');
+      const detail = !expandable
+        ? ''
+        : dayList.length > 1
+          ? dayList.map((day) => recapDayDetailMarkup(key, day)).join('')
+          : group.rows.map((item) => recapItemDetailMarkup(key, item)).join('');
 
       return `<tr${attrs}>
           <td>${caret}${esc(group.name)}</td>
@@ -689,7 +726,11 @@ function recapMarkup(report) {
         </tr></thead>
         <tbody>${rows}</tbody>
       </table></div>
-      <p class="recap__note">Nama barang yang sama digabung. Klik barisnya untuk melihat rincian per kode.</p>`
+      <p class="recap__note">${
+        multiDay
+          ? 'Nama barang yang sama digabung. Klik barisnya untuk melihat total per hari.'
+          : 'Nama barang yang sama digabung. Klik barisnya untuk melihat rincian per kode.'
+      }</p>`
     : '<p class="recap__note">Tidak ada barang yang cocok pada rentang dan cabang ini.</p>';
 
   return `<section class="recap">

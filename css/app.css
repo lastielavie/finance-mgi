@@ -689,6 +689,15 @@ button[disabled], .btn[disabled] { cursor: not-allowed; }
 .recap__detail td { background: #fdfbf4; color: var(--ink-soft); }
 .recap__detail .recap__indent { padding-left: 18px; }
 
+.recap__day td {
+  background: #f8f4e6;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.recap__code .recap__indent { padding-left: 34px; }
+.recap__code td { background: #fdfbf4; font-weight: 400; }
+
 /* Kolom nama barang pada daftar faktur saat filter barang dipakai */
 .data-table td.recap__items {
   white-space: normal;
