@@ -76,7 +76,7 @@ async function initBranches() {
     '<option value="*">Semua cabang</option>',
     ...branches.map((branch) => `<option value="${esc(branch.id)}">${esc(branch.name)}</option>`)
   ].join('');
-  state.branch = branches[0].id;
+  state.branch = '*';
   select.value = state.branch;
 
   const incomplete = branches.filter((branch) => !branch.configured).length;
