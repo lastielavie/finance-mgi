@@ -224,6 +224,10 @@ dilakukan di server:
    sebagai blok sendiri, jadi angka dari dua cabang tidak pernah tercampur dalam
    satu tabel.
 
+Setelah data tampil, dropdown **cabang tampil** (sejajar tombol Reset) dan kolom
+**Cari** hanya menyaring hasil yang sudah ditarik — tanpa memanggil Accurate
+lagi. Unduhan XLSX/CSV mengikuti baris yang sedang terlihat.
+
 Konsekuensinya:
 
 - **Waktu**: 10 cabang berarti 10 tarikan di server. Batas `api/report.js` di
