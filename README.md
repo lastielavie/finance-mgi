@@ -394,6 +394,10 @@ dan `SYNC_BUDGET_MS` (maksimal sama dengan `maxDuration`, dalam milidetik).
 - Header `X-Cache` pada `GET /api/report` menunjukkan `hit`, `miss`, atau
   `partial:<n>/<total>` — berguna untuk memastikan sebuah permintaan benar-benar
   dilayani cache.
+- Rincian item dari cache tidak memuat diskon tingkat faktur, jadi
+  `invoice.subtotal` = `invoice.total` dan `invoice.discount` = 0. `total`,
+  `owing`, tanggal, pelanggan, dan seluruh baris item tetap sama dengan
+  Accurate; dialog rincian satuan (`GET /api/invoice`) tetap live.
 - Untuk membandingkan cache dengan Accurate, tambahkan `?source=live` pada
   `GET /api/report`, atau kirim `{"source":"live"}` pada `POST /api/invoices`.
 - Karena mode `auto` hanya maju dari cursor, koreksi pada faktur lama tidak ikut
