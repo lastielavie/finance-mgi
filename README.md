@@ -39,7 +39,7 @@ npx vercel dev
 | `middleware.js` | Gerbang login di Vercel: halaman dialihkan ke `/login.html`, API tanpa sesi dijawab 401 |
 | `css/app.css` | Seluruh tampilan, termasuk breakpoint 860px dan 620px |
 | `js/data.js` | 4 laporan dalam 2 kelompok: judul, modul, ringkasan, kolom, frekuensi |
-| `js/api.js` | Panggilan `/branches`, `/report`, `/invoice`, `/invoices`, dan `/daily`, termasuk pesan error |
+| `js/api.js` | Panggilan `/branches`, `/report`, `/invoice`, `/invoices`, `/daily`, `/item-recap`, dan `/autosync`, termasuk pesan error |
 | `js/app.js` | Routing hash, filter kelompok, pencarian, pemilih cabang, filter tanggal, unduh XLSX, modal rincian faktur |
 | `lib/accurate.js` | Tanda tangan request, penemuan host, dan helper baca data per cabang |
 | `lib/fanout.js` | Pembatas konkurensi untuk menarik beberapa cabang sekaligus |
@@ -55,6 +55,7 @@ npx vercel dev
 | `lib/cache.js` | Baca cache Faktur penjualan, termasuk fallback ke live |
 | `db/schema.sql` | Skema tabel `invoices`, `invoice_items`, `daily_cash`, `sync_state`, `sync_runs` |
 | `api/sync.js` | `POST /api/sync`, endpoint tulis cache dengan proteksi `SYNC_SECRET` |
+| `api/autosync.js` | `POST /api/autosync`, sinkron ringan saat web dibuka (sesi login, kunci 5 menit per cabang) |
 | `scripts/sync-backfill.mjs` | Backfill dan sync dari terminal tanpa batas durasi serverless |
 | `api/branches.js` | `GET /api/branches`, daftar cabang tanpa kredensial |
 | `api/report.js` | `GET /api/report?branch=&branches=&report=`, satu-satunya pintu data, termasuk `branch=*` |
@@ -415,6 +416,29 @@ cukup untuk menjaga cache tetap dekat.
 
 Kalau butuh sekali jalan lebih lama di Pro, naikkan `maxDuration` `api/sync.js`
 dan `SYNC_BUDGET_MS` (maksimal sama dengan `maxDuration`, dalam milidetik).
+
+**Sinkron saat web dibuka (autosync):**
+
+`POST /api/autosync` dipanggil otomatis setiap aplikasi dibuka, lewat
+`syncRecent()` di `js/app.js`, dengan proteksi sesi yang sama seperti endpoint
+lain. Endpoint ini:
+
+- menyegarkan header faktur 3 hari terakhir untuk semua cabang yang
+  dikonfigurasi, lalu menarik maksimal 15 rincian barang yang masih tertunda per
+  cabang — termasuk antrean Oktober yang belum selesai;
+- mengunci tiap cabang di `sync_state` (`job = 'autosync'`) selama 5 menit
+  dengan klaim atomik, jadi tab atau instance lain yang dibuka bersamaan hanya
+  membaca cache;
+- berhenti sebelum batas 60 detik (`maxDuration` `api/autosync.js`); sisanya
+  dikerjakan pembukaan berikutnya atau tombol **Lanjutkan tarik rincian**.
+
+Browser juga menyimpan watermark 5 menit di `localStorage`
+(`mgi:autosync:last`), jadi memuat ulang halaman berkali-kali tidak memicu
+tarikan baru. Selama berjalan, status di kepala halaman berbunyi
+**Menyegarkan data terbaru…**. Kalau ada data baru, laporan yang sedang terbuka
+dimuat ulang otomatis; kalau tidak, tampilan tetap memakai cache. Ini bukan
+realtime detik-per-detik — data baru masuk paling cepat 5 menit setelah tarikan
+terakhir.
 
 **Batasan dan keputusan cakupan:**
 

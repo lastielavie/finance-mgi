@@ -1,5 +1,14 @@
 import { REPORTS, GROUPS } from './data.js';
-import { fetchBranches, fetchReport, fetchInvoices, fetchInvoice, fetchDaily, fetchItemRecap, ApiError } from './api.js';
+import {
+  fetchBranches,
+  fetchReport,
+  fetchInvoices,
+  fetchInvoice,
+  fetchDaily,
+  fetchItemRecap,
+  syncRecent,
+  ApiError
+} from './api.js';
 import { arDateLabel, buildArWorkbook } from '../lib/ar-export.js';
 import { buildDailyWorkbook } from '../lib/daily-export.js';
 import { buildInvoiceDetailWorkbook } from '../lib/invoice-export.js';
@@ -18,6 +27,7 @@ const state = {
   connected: false,
   panel: { status: 'idle' },
   recap: { status: 'idle' },
+  sync: { status: 'idle' },
   filters: {}
 };
 
@@ -268,8 +278,57 @@ function updateStatus() {
   const label = document.getElementById('status-text');
   if (!label) return;
 
-  label.textContent = state.connected ? 'Tersambung ke Accurate.id' : 'Belum tersambung ke Accurate.id';
+  label.textContent =
+    state.sync?.status === 'running'
+      ? 'Menyegarkan data terbaru…'
+      : state.connected
+        ? 'Tersambung ke Accurate.id'
+        : 'Belum tersambung ke Accurate.id';
   document.querySelector('.status__dot')?.classList.toggle('status__dot--ok', state.connected);
+}
+
+// Sinkron ringan saat web dibuka. Watermark 5 menit disimpan di browser dan di
+// server (sync_state job autosync), jadi membuka banyak tab tidak menambah
+// tarikan ke Accurate.
+const AUTOSYNC_KEY = 'mgi:autosync:last';
+const AUTOSYNC_GAP_MS = 5 * 60 * 1000;
+
+function readAutoSyncAt() {
+  try {
+    return Number(localStorage.getItem(AUTOSYNC_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeAutoSyncAt(at) {
+  try {
+    localStorage.setItem(AUTOSYNC_KEY, String(at));
+  } catch {
+    // localStorage bisa diblokir; kunci di server tetap mencegah tarikan ganda.
+  }
+}
+
+async function startAutoSync() {
+  if (Date.now() - readAutoSyncAt() < AUTOSYNC_GAP_MS) return;
+
+  // Ditandai sebelum request supaya tab lain tidak memulai tarikan yang sama.
+  writeAutoSyncAt(Date.now());
+  state.sync = { status: 'running' };
+  updateStatus();
+
+  const result = await syncRecent();
+  const changed = Number(result?.changed ?? result?.ran ?? 0);
+  state.sync = { status: 'idle', changed, at: Date.now() };
+  updateStatus();
+
+  // Hanya muat ulang laporan yang sedang terbuka dan sudah siap; saat masih
+  // memuat, tarikan yang berjalan sendiri akan memakai cache terbaru.
+  const route = currentRoute();
+  if (!changed || route.view !== 'detail' || state.panel.status !== 'ready') return;
+
+  const report = reportById(route.id);
+  if (report) retryReport(report.id);
 }
 
 async function initBranches() {
@@ -1834,6 +1893,7 @@ function init() {
   render();
   initBranches();
   initSessionUi();
+  startAutoSync();
 }
 
 init();

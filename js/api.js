@@ -142,6 +142,25 @@ function isTransient(error) {
   return error instanceof TypeError || error?.name === 'TimeoutError' || error?.name === 'AbortError';
 }
 
+// Sinkron ringan saat aplikasi dibuka: header beberapa hari terakhir dan
+// rincian yang tertunda. Kegagalan diabaikan supaya pemakaian tidak terganggu.
+export async function syncRecent() {
+  if (!connection.configured || !connection.baseUrl) return null;
+
+  try {
+    const response = await fetch(`${connection.baseUrl}/autosync`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({}),
+      signal: AbortSignal.timeout(65_000)
+    });
+    if (!response.ok) return null;
+    return response.json();
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchItemRecap({ branches, from, to, q, sync = true }) {
   if (!connection.configured || !connection.baseUrl) {
     throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');

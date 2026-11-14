@@ -1,5 +1,5 @@
 // Server untuk pengembangan lokal. Menangani berkas statis dan fungsi /api
-// (branches, report, invoice, invoices, daily, sync).
+// (branches, report, invoice, invoices, item-recap, daily, sync, autosync).
 // Jalankan: node serve.mjs   lalu buka http://localhost:5173
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -35,6 +35,7 @@ async function getApiHandlers() {
       const itemRecap = (await import('./api/item-recap.js')).default;
       const daily = (await import('./api/daily.js')).default;
       const sync = (await import('./api/sync.js')).default;
+      const autosync = (await import('./api/autosync.js')).default;
       const login = (await import('./api/login.js')).default;
       const logout = (await import('./api/logout.js')).default;
       const session = (await import('./api/session.js')).default;
@@ -46,6 +47,7 @@ async function getApiHandlers() {
         '/api/item-recap': itemRecap,
         '/api/daily': daily,
         '/api/sync': sync,
+        '/api/autosync': autosync,
         '/api/login': login,
         '/api/logout': logout,
         '/api/session': session
