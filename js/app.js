@@ -126,6 +126,24 @@ function activeRecap(report) {
   return state.recap.data;
 }
 
+// Jumlah faktur yang rincian barangnya belum ada di cache. Selama angkanya
+// bukan nol, rekap masih sementara dan daftar faktur belum lengkap.
+const recapPending = (data) =>
+  (data?.branches ?? []).reduce(
+    (sum, branch) => sum + (branch.covered ? Number(branch.pendingItems ?? 0) : 0),
+    0
+  );
+
+// Cabang yang cache-nya belum mencakup periode juga perlu tahap tarik, supaya
+// tanggal hari ini tidak tampil kosong hanya karena belum pernah disinkronkan.
+const recapNeedsSync = (data) =>
+  (data?.branches ?? []).some((branch) => !branch.covered || Number(branch.pendingItems ?? 0) > 0);
+
+const detailVisible = (report) => {
+  const route = currentRoute();
+  return route.view === 'detail' && route.id === report.id;
+};
+
 // Nilai dan qty barang yang cocok per nomor faktur, dipakai kolom Barang, Qty,
 // Harga satuan, dan Total harga.
 function recapMatches(report, branchId) {
@@ -617,7 +635,7 @@ function recapMarkup(report) {
         <h2 class="recap__title">Rekap barang</h2>
         <p class="recap__meta">${chips}</p>
       </div>
-      <p class="recap__note">Menghitung penjualan barang yang cocok… Bila rincian barang belum tersinkron, server menariknya dulu, bisa sampai ±45 detik.</p>
+      <p class="recap__note">Memuat isi cache…</p>
     </section>`;
   }
 
@@ -649,8 +667,19 @@ function recapMarkup(report) {
     }
   }
 
+  const syncing = state.recap.syncing === true;
+  const syncError = state.recap.syncError ?? null;
+
   if (pendingTotal > 0) {
-    warnings.push(`Masih ada ${pendingTotal} faktur. Klik Terapkan lagi untuk melanjutkan penarikan rincian.`);
+    warnings.push(
+      syncing
+        ? `Sedang menarik ${pendingTotal} faktur yang belum tersimpan. Angka di bawah masih sementara.`
+        : `Masih ada ${pendingTotal} faktur. Klik Lanjutkan tarik rincian untuk melanjutkan.`
+    );
+  }
+
+  if (syncError) {
+    warnings.push(`Penarikan lanjutan gagal: ${syncError.message}`);
   }
 
   const groups = new Map();
@@ -704,12 +733,23 @@ function recapMarkup(report) {
           ? 'Nama barang yang sama digabung. Klik barisnya untuk melihat total per hari.'
           : 'Nama barang yang sama digabung.'
       }</p>`
-    : '<p class="recap__note">Tidak ada barang yang cocok pada rentang dan cabang ini.</p>';
+    : syncing && pendingTotal > 0
+      ? '<p class="recap__note">Belum ada barang yang cocok di cache; rincian faktur lain masih ditarik.</p>'
+      : '<p class="recap__note">Tidak ada barang yang cocok pada rentang dan cabang ini.</p>';
+
+  const syncAction =
+    pendingTotal > 0 && !syncing
+      ? `<div class="panel__actions"><button type="button" class="btn btn--quiet" data-action="sync-recap" data-report="${esc(
+          report.id
+        )}">Lanjutkan tarik rincian</button></div>`
+      : '';
 
   return `<section class="recap">
     <div class="recap__head">
       <div>
-        <h2 class="recap__title">Rekap barang</h2>
+        <h2 class="recap__title">Rekap barang${
+          syncing || pendingTotal > 0 ? ' <span class="recap__tag">sementara</span>' : ''
+        }</h2>
         <p class="recap__meta">${chips}<span class="recap__dot">·</span>${grouped.length} barang<span class="recap__dot">·</span>${formatRupiah(
           data.totals?.total ?? 0
         )}</p>
@@ -721,6 +761,7 @@ function recapMarkup(report) {
         ? `<ul class="recap__warnings">${warnings.map((warning) => `<li>${esc(warning)}</li>`).join('')}</ul>`
         : ''
     }
+    ${syncAction}
   </section>`;
 }
 
@@ -1041,8 +1082,13 @@ async function openInvoiceDetail(branchId, branchNameValue, number) {
   }
 }
 
-// Rekap barang dihitung di server dari cache. Dipanggil sekali per penerapan
-// filter; hasilnya disimpan supaya filter tampilan tidak memicu query ulang.
+// Tarikan lanjutan dijalankan di latar belakang setelah cache tampil. Set
+// mencegah dua permintaan untuk filter yang sama berjalan bersamaan.
+const recapSyncing = new Set();
+
+// Rekap barang dihitung di server dari cache. Tahap pertama menampilkan isi
+// cache apa adanya, lalu tahap kedua menarik rincian yang belum ada dan
+// memperbarui panel tanpa perlu klik Terapkan lagi.
 async function loadRecap(report) {
   const filters = reportFilters(report.id);
   const keywords = parseItemKeywords(filters.item);
@@ -1053,21 +1099,66 @@ async function loadRecap(report) {
   }
 
   const key = recapKey(report.id);
+  const active = () => recapKey(report.id) === key;
   state.recap = { status: 'loading', key };
+  if (detailVisible(report)) paintPanel(report);
+
+  let data;
+  try {
+    data = await fetchItemRecap({
+      branches: filters.branches,
+      from: filters.from,
+      to: filters.to,
+      q: keywords.join(';'),
+      sync: false
+    });
+  } catch (error) {
+    if (!active()) return;
+    state.recap = { status: 'error', key, error };
+    return;
+  }
+
+  if (!active()) return;
+
+  const running = recapSyncing.has(key);
+  const needsSync = recapNeedsSync(data);
+  state.recap = { status: 'ready', key, data, syncing: running || needsSync };
+
+  if (needsSync && !running) {
+    await continueRecapSync(report, key);
+  } else if (detailVisible(report)) {
+    paintPanel(report);
+  }
+}
+
+async function continueRecapSync(report, key = recapKey(report.id)) {
+  if (recapSyncing.has(key)) return;
+  if (state.recap.status !== 'ready' || state.recap.key !== key) return;
+
+  const filters = reportFilters(report.id);
+  const keywords = parseItemKeywords(filters.item);
+  recapSyncing.add(key);
+  state.recap = { ...state.recap, syncing: true, syncError: null };
+  if (detailVisible(report)) paintPanel(report);
 
   try {
     const data = await fetchItemRecap({
       branches: filters.branches,
       from: filters.from,
       to: filters.to,
-      q: keywords.join(';')
+      q: keywords.join(';'),
+      sync: true
     });
     if (recapKey(report.id) !== key) return;
-    state.recap = { status: 'ready', key, data };
+    state.recap = { status: 'ready', key, data, syncing: false };
   } catch (error) {
     if (recapKey(report.id) !== key) return;
-    state.recap = { status: 'error', key, error };
+    state.recap = { ...state.recap, syncing: false, syncError: error };
+  } finally {
+    recapSyncing.delete(key);
   }
+
+  if (detailVisible(report)) paintPanel(report);
 }
 
 async function retryReport(id) {
@@ -1332,6 +1423,16 @@ async function exportReport(reportId, buttonEl) {
     return;
   }
 
+  const recapPendingCount = keywords.length ? recapPending(activeRecap(report)) : 0;
+  if (
+    recapPendingCount > 0 &&
+    !confirm(
+      `Masih ada ${recapPendingCount} faktur yang rinciannya belum ditarik. XLSX akan berisi angka sementara. Tetap unduh?`
+    )
+  ) {
+    return;
+  }
+
   if (report.daily) {
     exportDailyXlsx(report, data, buttonEl);
     return;
@@ -1539,6 +1640,10 @@ document.addEventListener('click', (event) => {
   }
   if (action === 'close-invoice') invoiceDialog?.close();
   if (action === 'retry') retryReport(trigger.dataset.report);
+  if (action === 'sync-recap') {
+    const report = reportById(trigger.dataset.report);
+    if (report) continueRecapSync(report);
+  }
   if (action === 'export-detailed' || action === 'export-plain') exportReport(trigger.dataset.report, trigger);
   if (action === 'daily-select-all' || action === 'daily-clear') {
     const form = trigger.closest('form.filters');

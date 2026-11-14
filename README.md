@@ -491,10 +491,16 @@ dan hasilnya digabung.
 
 Saat diisi lalu **Terapkan**:
 
-1. Klien memanggil `GET /api/item-recap?from&to&branches&q`. Server membaca cache
-   Postgres (`invoices` + `invoice_items`), bukan Accurate, jadi satu permintaan
-   cukup untuk semua cabang.
-2. Panel menampilkan **Rekap barang** di atas daftar faktur: nama, qty, dan
+1. Klien memanggil `GET /api/item-recap?from&to&branches&q&sync=0` supaya isi
+   cache Postgres (`invoices` + `invoice_items`) langsung tampil, lalu memanggil
+   ulang tanpa `sync=0` di latar belakang untuk menarik rincian yang belum
+   tersimpan dan memperbarui panel. Satu permintaan tetap mencakup semua cabang.
+2. Selama masih ada faktur yang rinciannya belum ditarik, judul rekap diberi
+   tanda **sementara** dan panel menyebut jumlah faktur yang tersisa. Kalau
+   tarikan berhenti karena batas waktu, tombol **Lanjutkan tarik rincian**
+   melanjutkan sisanya. Unduhan XLSX meminta konfirmasi karena angkanya belum
+   final.
+3. Panel menampilkan **Rekap barang** di atas daftar faktur: nama, qty, dan
    **Total harga**. Nama barang yang identik digabung jadi satu baris, qty
    dijumlah dari semua kode dan satuan. Kalau rentangnya lebih dari satu hari,
    baris bisa diklik untuk melihat **total per hari** di kolom yang sama. Daftar
@@ -503,9 +509,9 @@ Saat diisi lalu **Terapkan**:
    faktur menampilkan kolom **Barang**, **Qty**, **Harga satuan**, dan
    **Total harga** — nilai barang yang cocok di faktur itu, bukan total faktur
    penuh. Kolom sisa tagihan dan status tidak ditampilkan dalam mode ini.
-3. Dropdown cabang dan kolom cari tetap bekerja seperti biasa, tetapi hanya
+4. Dropdown cabang dan kolom cari tetap bekerja seperti biasa, tetapi hanya
    menyaring hasil rekap yang sudah ada.
-4. Unduhan XLSX menambahkan dua sheet di depan. Keduanya matriks qty dengan
+5. Unduhan XLSX menambahkan dua sheet di depan. Keduanya matriks qty dengan
    kolom barang berjudul `Qty <nama barang>`, diurutkan dari nilai terbesar, dan
    baris **Total** di paling bawah memakai rumus `=SUM(...)` per kolom:
    **Rekap Barang ALL** (satu baris per cabang: `Nama Cabang | Qty barang x |
@@ -530,7 +536,7 @@ Batasan:
   ditarik langsung oleh endpoint saat rekap dibuka: maksimal 50 faktur per
   cabang, 200 faktur per permintaan, dan berhenti 45 detik setelah permintaan
   dimulai (`maxDuration` `/api/item-recap` 60 detik). Kalau masih ada sisa,
-  panel menyebut jumlahnya dan meminta klik **Terapkan** lagi untuk melanjutkan.
+  panel menyebut jumlahnya dan menampilkan tombol **Lanjutkan tarik rincian**.
 - Rekap membaca cache; tidak ada tarikan ulang seluruh laporan, supaya 19 cabang
   tetap muat dalam batas waktu fungsi serverless. Parameter `sync=0` mematikan
   kedua tarikan bantuan di atas (dipakai untuk memeriksa isi cache apa adanya).

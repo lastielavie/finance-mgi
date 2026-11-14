@@ -142,12 +142,13 @@ function isTransient(error) {
   return error instanceof TypeError || error?.name === 'TimeoutError' || error?.name === 'AbortError';
 }
 
-export async function fetchItemRecap({ branches, from, to, q }) {
+export async function fetchItemRecap({ branches, from, to, q, sync = true }) {
   if (!connection.configured || !connection.baseUrl) {
     throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
   }
 
   const params = new URLSearchParams({ from, to, q });
+  if (!sync) params.set('sync', '0');
   if (Array.isArray(branches) && branches.length) params.set('branches', branches.join(','));
 
   const response = await fetch(`${connection.baseUrl}/item-recap?${params}`, {
