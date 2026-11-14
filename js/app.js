@@ -964,6 +964,14 @@ const formatQuantity = (value) => {
   return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 3 }).format(number);
 };
 
+async function logout() {
+  try {
+    await fetch('/api/logout', { method: 'POST' });
+  } finally {
+    location.replace('/login.html');
+  }
+}
+
 async function openInvoiceDetail(branchId, branchNameValue, number) {
   if (!invoiceDialog || !invoiceBody) return;
 
@@ -1536,6 +1544,7 @@ document.addEventListener('click', (event) => {
 
   if (action === 'open-connect') dialog.showModal();
   if (action === 'close-dialog') dialog.close();
+  if (action === 'logout') logout();
   if (action === 'toggle-recap') toggleRecapGroup(trigger);
   if (action === 'open-invoice') {
     openInvoiceDetail(trigger.dataset.branch, trigger.dataset.branchName, trigger.dataset.number);

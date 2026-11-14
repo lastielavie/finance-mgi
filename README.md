@@ -35,6 +35,8 @@ npx vercel dev
 | Berkas | Fungsi |
 | --- | --- |
 | `index.html` | Kerangka halaman, masthead, baris cabang, footer, modal bantuan, dialog rincian faktur |
+| `login.html` | Halaman masuk satu password, tampil sebelum aplikasi terbuka |
+| `middleware.js` | Gerbang login di Vercel: halaman dialihkan ke `/login.html`, API tanpa sesi dijawab 401 |
 | `css/app.css` | Seluruh tampilan, termasuk breakpoint 860px dan 620px |
 | `js/data.js` | 4 laporan dalam 2 kelompok: judul, modul, ringkasan, kolom, frekuensi |
 | `js/api.js` | Panggilan `/branches`, `/report`, `/invoice`, `/invoices`, dan `/daily`, termasuk pesan error |
@@ -100,11 +102,13 @@ dipasang memang milik database cabang tersebut.
    ACCURATE_SIGNATURE_SECRET=...
    ACCURATE_BRANCH_CABANG_A_API_TOKEN=...
    ACCURATE_BRANCH_CABANG_B_API_TOKEN=...
+   AUTH_PASSWORD=...
    ```
 
    Untuk `vercel dev`, salin ke `.env.local`. Berkas `.env` asli jangan
    di-commit. Kalau cache sync dipakai, tambahkan juga `DATABASE_URL` dan
    `SYNC_SECRET` seperti di bagian **Backfill dan sync data ke Postgres**.
+   `AUTH_PASSWORD` mengaktifkan login; lihat **Login aplikasi** di bawah.
 
 4. Buka `js/api.js`, isi `baseUrl: '/api'` dan `configured: true`, lalu deploy
    ulang.
@@ -114,6 +118,48 @@ dipasang memang milik database cabang tersebut.
 
 Tidak perlu satu deployment per cabang. Satu proyek Vercel menangani semua
 cabang karena kredensialnya dibaca dari environment.
+
+## Login aplikasi
+
+Seluruh aplikasi dijaga satu password bersama, bukan akun per orang. Password
+hanya ada di environment (`AUTH_PASSWORD`); tidak ada tabel pengguna dan tidak
+ada sesi yang disimpan di server.
+
+Cara kerjanya:
+
+1. `middleware.js` berjalan sebelum berkas statis dan fungsi `/api` disentuh.
+   Tanpa cookie sesi, halaman dialihkan ke `/login.html` dan permintaan API
+   dijawab `401` JSON.
+2. `/api/login` membandingkan password, lalu memasang cookie `mgi_session`
+   berisi masa berlaku dan tanda tangan HMAC. Tanda tangan dihitung dari
+   `AUTH_PASSWORD`, jadi mengganti password otomatis membatalkan semua sesi
+   yang beredar.
+3. Cookie sengaja **tanpa `Max-Age`**: begitu browser ditutup, sesi hilang dan
+   pengguna harus masuk lagi. Selain itu ada batas keras 12 jam
+   (`AUTH_SESSION_HOURS`, maksimal 72) untuk jaga-jaga kalau Chrome memulihkan
+   tab yang masih terbuka.
+4. Tombol **Keluar** di masthead memanggil `/api/logout` yang menghapus cookie.
+
+Setelan:
+
+```text
+AUTH_PASSWORD=<password kantor>
+# AUTH_SESSION_HOURS=12
+```
+
+Catatan:
+
+- Kalau `AUTH_PASSWORD` kosong, gerbang login mati dan aplikasi berjalan seperti
+  sebelumnya. Ini mencegah terkunci saat pertama deploy; isi variabelnya lalu
+  deploy ulang untuk mengaktifkan.
+- `/api/login`, `/api/logout`, dan `/api/sync` sengaja tidak melewati gerbang.
+  `/api/sync` tetap dilindungi `SYNC_SECRET`/`CRON_SECRET` miliknya sendiri,
+  jadi cron Vercel tidak ikut terblokir.
+- `/api/login` membatasi 10 percobaan per IP dalam 10 menit (penghitung di
+  memori tiap instance).
+- Aset `css/` dan `js/` tidak dijaga supaya halaman login bisa tampil; data
+  tetap hanya keluar lewat `/api` yang dijaga.
+- Perubahan environment di Vercel baru berlaku setelah deploy ulang.
 
 ## Uji satu cabang dulu
 

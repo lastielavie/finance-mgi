@@ -112,6 +112,13 @@ button[disabled], .btn[disabled] { cursor: not-allowed; }
 
 .masthead__side { text-align: right; }
 
+.masthead__logout {
+  min-height: 32px;
+  margin-top: 8px;
+  padding: 4px 12px;
+  font-size: 12.5px;
+}
+
 .masthead__date {
   margin: 0 0 4px;
   font-size: 12.5px;

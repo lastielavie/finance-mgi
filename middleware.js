@@ -1,0 +1,49 @@
+// Gerbang login untuk seluruh aplikasi. Berjalan sebelum file statis dan /api
+// disentuh, jadi tanpa cookie sesi yang sah halaman dialihkan ke /login.html
+// dan permintaan API dijawab 401.
+//
+// Aset (css/js) sengaja tidak ikut dijaga supaya halaman login bisa tampil dan
+// tidak menambah beban pada setiap permintaan gambar/gaya.
+
+import { next } from '@vercel/functions';
+import { isAuthenticated, isAuthEnabled } from './lib/auth.js';
+
+export const config = {
+  matcher: ['/', '/index.html', '/login.html', '/api/:path*']
+};
+
+const json = (body, status) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
+  });
+
+export default async function middleware(request) {
+  const url = new URL(request.url);
+  const path = url.pathname;
+
+  // Tanpa AUTH_PASSWORD aplikasi tetap seperti sebelumnya; login baru aktif
+  // setelah environment diisi dan di-deploy ulang.
+  if (!isAuthEnabled()) return next();
+
+  // Endpoint yang memang harus bisa dipanggil tanpa sesi:
+  // login/logout, dan /api/sync yang punya rahasia sendiri (SYNC_SECRET/CRON_SECRET).
+  if (path === '/api/login' || path === '/api/logout' || path === '/api/sync') return next();
+
+  const authenticated = await isAuthenticated(request.headers.get('cookie') ?? '');
+
+  if (path === '/login.html') {
+    return authenticated ? Response.redirect(new URL('/', url), 302) : next();
+  }
+
+  if (authenticated) return next();
+
+  if (path.startsWith('/api/')) {
+    return json({ error: 'UNAUTHORIZED', detail: 'Sesi tidak aktif. Masuk lewat halaman login.' }, 401);
+  }
+
+  const login = new URL('/login.html', url);
+  const target = `${path}${url.search}${url.hash}`;
+  if (target && target !== '/') login.searchParams.set('next', target);
+  return Response.redirect(login.toString(), 302);
+}

@@ -35,6 +35,8 @@ async function getApiHandlers() {
       const itemRecap = (await import('./api/item-recap.js')).default;
       const daily = (await import('./api/daily.js')).default;
       const sync = (await import('./api/sync.js')).default;
+      const login = (await import('./api/login.js')).default;
+      const logout = (await import('./api/logout.js')).default;
       apiHandlers = {
         '/api/branches': branches,
         '/api/report': report,
@@ -42,7 +44,9 @@ async function getApiHandlers() {
         '/api/invoices': invoices,
         '/api/item-recap': itemRecap,
         '/api/daily': daily,
-        '/api/sync': sync
+        '/api/sync': sync,
+        '/api/login': login,
+        '/api/logout': logout
       };
     } catch (err) {
       console.warn('Handler API belum aktif:', err.message);
@@ -50,6 +54,15 @@ async function getApiHandlers() {
     }
   }
   return apiHandlers;
+}
+
+// Sama seperti middleware.js di Vercel: kalau AUTH_PASSWORD diisi, halaman dan
+// API harus punya cookie sesi. Tanpa AUTH_PASSWORD, server lokal terbuka.
+const PUBLIC_PATHS = new Set(['/login.html', '/api/login', '/api/logout', '/api/sync']);
+const PUBLIC_PREFIXES = ['/css/', '/js/'];
+
+function isPublicPath(pathname) {
+  return PUBLIC_PATHS.has(pathname) || PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 }
 
 const types = {
@@ -64,6 +77,28 @@ const types = {
 
 createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
+
+  const { isAuthEnabled, isAuthenticated } = await import('./lib/auth.js');
+
+  if (isAuthEnabled() && !isPublicPath(url.pathname) && !(await isAuthenticated(req.headers.cookie ?? ''))) {
+    if (url.pathname.startsWith('/api/')) {
+      res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: 'UNAUTHORIZED', detail: 'Sesi tidak aktif. Masuk lewat halaman login.' }));
+      return;
+    }
+
+    const next = `${url.pathname}${url.search}${url.hash}`;
+    const target = next && next !== '/' ? `/login.html?next=${encodeURIComponent(next)}` : '/login.html';
+    res.writeHead(302, { Location: target });
+    res.end();
+    return;
+  }
+
+  if (isAuthEnabled() && url.pathname === '/login.html' && (await isAuthenticated(req.headers.cookie ?? ''))) {
+    res.writeHead(302, { Location: '/' });
+    res.end();
+    return;
+  }
 
   const handlers = await getApiHandlers();
   const handler = handlers[url.pathname];

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Masuk · Finance MGI</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="css/app.css">
+<style>
+  body.login {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 32px 20px;
+  }
+
+  .login__card {
+    width: 100%;
+    max-width: 420px;
+    padding: 32px;
+    border: 1px solid var(--rule);
+    background: var(--paper-2);
+  }
+
+  .login__title {
+    margin: 26px 0 6px;
+    font-size: 30px;
+  }
+
+  .login__text {
+    margin: 0 0 22px;
+    font-size: 13.5px;
+    color: var(--ink-soft);
+  }
+
+  .login__form .field__input { margin-bottom: 4px; }
+
+  .login__error {
+    margin: 14px 0 0;
+    padding: 10px 12px;
+    border-left: 3px solid var(--clay);
+    background: #f7eae5;
+    color: #6d2b17;
+    font-size: 13px;
+  }
+
+  .login__form .btn {
+    width: 100%;
+    margin-top: 20px;
+  }
+
+  .login__foot {
+    margin: 18px 0 0;
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+</style>
+</head>
+<body class="login">
+<main class="login__card">
+  <a class="brand" href="/"><span class="brand__mark" aria-hidden="true">FM</span><span>Finance MGI</span></a>
+  <p class="brand__role">Daftar laporan keuangan dan penjualan</p>
+
+  <h1 class="login__title">Masuk</h1>
+  <p class="login__text">Halaman ini memuat data penjualan dan piutang. Masukkan password kantor untuk membukanya.</p>
+
+  <form id="login-form" class="login__form" method="post" action="/api/login">
+    <label class="field__label" for="password">Password</label>
+    <input class="field__input" id="password" name="password" type="password" required autofocus autocomplete="current-password">
+    <p class="login__error" id="login-error" role="alert" hidden></p>
+    <button class="btn" type="submit" id="login-submit">Masuk</button>
+  </form>
+
+  <p class="login__foot">Sesi berakhir saat browser ditutup. Kalau lupa password, hubungi admin.</p>
+</main>
+
+<script type="module">
+  const form = document.getElementById('login-form');
+  const input = document.getElementById('password');
+  const error = document.getElementById('login-error');
+  const submit = document.getElementById('login-submit');
+
+  const nextTarget = () => {
+    const next = new URLSearchParams(location.search).get('next') ?? '';
+    return next.startsWith('/') && !next.startsWith('//') ? next : '/';
+  };
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    error.hidden = true;
+    submit.disabled = true;
+    submit.textContent = 'Memeriksa...';
+
+    try {
+      const response = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: input.value })
+      });
+
+      if (response.ok) {
+        location.replace(nextTarget());
+        return;
+      }
+
+      const body = await response.json().catch(() => ({}));
+      error.textContent = body.detail ?? 'Password tidak cocok.';
+      error.hidden = false;
+      input.select();
+    } catch {
+      error.textContent = 'Tidak bisa menghubungi server. Periksa koneksi lalu coba lagi.';
+      error.hidden = false;
+    } finally {
+      submit.disabled = false;
+      submit.textContent = 'Masuk';
+    }
+  });
+</script>
+</body>
+</html>

@@ -9,6 +9,7 @@
     "sync:schema": "node --env-file=.env.local scripts/sync-backfill.mjs --schema-only"
   },
   "dependencies": {
-    "@neondatabase/serverless": "^1.2.0"
+    "@neondatabase/serverless": "^1.2.0",
+    "@vercel/functions": "^3.11.3"
   }
 }

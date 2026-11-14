@@ -36,7 +36,19 @@ async function readError(response) {
   if (response.status === 503) message = 'Cabang ini belum siap di server.';
   if (response.status === 501) message = 'Laporan ini belum punya pemetaan data.';
   if (code === 'CACHE_REQUIRED') message = 'Rekap barang belum bisa dihitung di server ini.';
+
+  // Sesi habis di tengah pemakaian: kembali ke halaman masuk, lalu balik ke
+  // halaman yang sedang dibuka.
+  if (response.status === 401) toLogin();
+
   return new ApiError(code, message, detail, response.status);
+}
+
+function toLogin() {
+  if (typeof location === 'undefined') return;
+  const next = `${location.pathname}${location.search}${location.hash}`;
+  const target = next && next !== '/' && !next.startsWith('/login.html') ? `/login.html?next=${encodeURIComponent(next)}` : '/login.html';
+  location.replace(target);
 }
 
 export async function fetchBranches() {
