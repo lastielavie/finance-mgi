@@ -7,6 +7,7 @@
 import { getSession, listBranches, accurateGet, ApiError } from '../lib/accurate.js';
 import { mapWithConcurrency } from '../lib/fanout.js';
 import { resolveCoa } from '../lib/coa-map.js';
+import { requireSession } from '../lib/auth.js';
 
 const BRANCH_CONCURRENCY = 6;
 const ACCOUNT_CONCURRENCY = 6;
@@ -125,6 +126,8 @@ function enumerateDates(from, to) {
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
+
+  if (!(await requireSession(req, res))) return;
 
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'METHOD_NOT_ALLOWED', detail: 'Gunakan GET.' });

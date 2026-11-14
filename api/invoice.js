@@ -1,8 +1,11 @@
 import { getSession, ApiError } from '../lib/accurate.js';
 import { fetchInvoiceDetail } from '../lib/invoice.js';
+import { requireSession } from '../lib/auth.js';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
+
+  if (!(await requireSession(req, res))) return;
 
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'METHOD_NOT_ALLOWED', detail: 'Gunakan GET.' });

@@ -8,6 +8,7 @@ import { listBranches } from '../lib/accurate.js';
 import { hasDatabase } from '../lib/db.js';
 import { CACHE_MIN_DATE } from '../lib/cache.js';
 import { parseKeywords, readItemRecap } from '../lib/recap.js';
+import { requireSession } from '../lib/auth.js';
 
 // Rentang dikirim browser sebagai YYYY-MM-DD.
 function parseIsoDate(value) {
@@ -53,6 +54,8 @@ function selectBranches(param) {
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
+
+  if (!(await requireSession(req, res))) return;
 
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'METHOD_NOT_ALLOWED', detail: 'Gunakan GET.' });

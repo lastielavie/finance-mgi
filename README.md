@@ -129,7 +129,9 @@ Cara kerjanya:
 
 1. `middleware.js` berjalan sebelum berkas statis dan fungsi `/api` disentuh.
    Tanpa cookie sesi, halaman dialihkan ke `/login.html` dan permintaan API
-   dijawab `401` JSON.
+   dijawab `401` JSON. Selain itu tiap fungsi `/api` memeriksa sesi sendiri
+   lewat `requireSession` (`lib/auth.js`), jadi data tetap tertutup walau
+   middleware meleset.
 2. `/api/login` membandingkan password, lalu memasang cookie `mgi_session`
    berisi masa berlaku dan tanda tangan HMAC. Tanda tangan dihitung dari
    `AUTH_PASSWORD`, jadi mengganti password otomatis membatalkan semua sesi

@@ -2,6 +2,7 @@ import { getSession, listBranches, ApiError } from '../lib/accurate.js';
 import { REPORT_SOURCES } from '../lib/mapping.js';
 import { mapWithConcurrency } from '../lib/fanout.js';
 import { readCachedReport } from '../lib/cache.js';
+import { requireSession } from '../lib/auth.js';
 
 const FANOUT_LIMIT = 4;
 
@@ -64,6 +65,8 @@ function parseIsoDate(value) {
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
+
+  if (!(await requireSession(req, res))) return;
 
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'METHOD_NOT_ALLOWED', detail: 'Gunakan GET.' });

@@ -7,6 +7,7 @@ import { getSession, ApiError } from '../lib/accurate.js';
 import { INVOICE_BATCH_SIZE, INVOICE_CONCURRENCY, fetchInvoiceDetail } from '../lib/invoice.js';
 import { mapWithConcurrency } from '../lib/fanout.js';
 import { readCachedItems } from '../lib/cache.js';
+import { requireSession } from '../lib/auth.js';
 
 function describeError(error) {
   return {
@@ -49,6 +50,8 @@ async function readBody(req) {
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
+
+  if (!(await requireSession(req, res))) return;
 
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'METHOD_NOT_ALLOWED', detail: 'Gunakan POST.' });
