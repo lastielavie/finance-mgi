@@ -849,11 +849,17 @@ function panelMarkup(report) {
   const panel = state.panel;
 
   if (panel.status === 'loading') {
+    // Rekap dari cache dimulai bersamaan dengan daftar faktur, jadi isinya
+    // bisa tampil lebih dulu tanpa menunggu semua cabang selesai.
+    const recap =
+      report.itemRecap && parseItemKeywords(reportFilters(report.id).item).length ? recapMarkup(report) : '';
+
     return `<div class="panel__label">Menarik data</div>
       <div class="loading" role="status">
         <span class="loading__track" aria-hidden="true"><span class="loading__bar"></span></span>
         <span>${panel.progress ? esc(panel.progress) : `Menghubungi Accurate.id untuk ${esc(report.title.toLowerCase())} di ${esc(reportScope(report))}`}</span>
-      </div>`;
+      </div>
+      ${recap}`;
   }
 
   if (panel.status === 'error') {
@@ -1182,6 +1188,12 @@ async function retryReport(id) {
   state.recap = { status: 'idle' };
   paintPanel(report);
 
+  // Tarik rekap dari cache berjalan paralel dengan daftar faktur supaya isi
+  // yang sudah tersimpan tidak menunggu semua cabang selesai.
+  if (report.itemRecap && parseItemKeywords(reportFilters(id).item).length) {
+    loadRecap(report);
+  }
+
   try {
     const filters = reportFilters(id);
     const data = report.daily
@@ -1203,11 +1215,6 @@ async function retryReport(id) {
   const visible = () => route.view === 'detail' && route.id === id;
 
   if (visible()) paintPanel(report);
-
-  if (state.panel.status === 'ready' && state.panel.data) {
-    await loadRecap(report);
-    if (visible()) paintPanel(report);
-  }
 }
 
 const DETAIL_CACHE_TTL_MS = 15 * 60 * 1000;

@@ -494,7 +494,9 @@ Saat diisi lalu **Terapkan**:
 1. Klien memanggil `GET /api/item-recap?from&to&branches&q&sync=0` supaya isi
    cache Postgres (`invoices` + `invoice_items`) langsung tampil, lalu memanggil
    ulang tanpa `sync=0` di latar belakang untuk menarik rincian yang belum
-   tersimpan dan memperbarui panel. Satu permintaan tetap mencakup semua cabang.
+   tersimpan dan memperbarui panel. Permintaan cache dijalankan bersamaan
+   dengan tarikan daftar faktur, jadi rekap tampil lebih dulu sementara daftar
+   faktur masih dimuat. Satu permintaan tetap mencakup semua cabang.
 2. Selama masih ada faktur yang rinciannya belum ditarik, judul rekap diberi
    tanda **sementara** dan panel menyebut jumlah faktur yang tersisa. Kalau
    tarikan berhenti karena batas waktu, tombol **Lanjutkan tarik rincian**
