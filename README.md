@@ -505,11 +505,15 @@ Saat diisi lalu **Terapkan**:
    penuh. Kolom sisa tagihan dan status tidak ditampilkan dalam mode ini.
 3. Dropdown cabang dan kolom cari tetap bekerja seperti biasa, tetapi hanya
    menyaring hasil rekap yang sudah ada.
-4. Unduhan XLSX menambahkan dua sheet di depan: **Rekap Barang Harian** (nama
-   barang, tanggal, qty — satu baris ringkasan per nama barang, lalu baris qty
-   per hari) dan **Rekap Barang ALL** (matriks qty per cabang × nama barang
-   untuk periode terpilih). Sheet per cabang hanya memuat baris barang yang
-   cocok. Nama berkas diberi akhiran kata kunci.
+4. Unduhan XLSX menambahkan dua sheet di depan. Keduanya matriks qty dengan
+   kolom barang berjudul `Qty <nama barang>`, diurutkan dari nilai terbesar, dan
+   baris **Total** di paling bawah memakai rumus `=SUM(...)` per kolom:
+   **Rekap Barang ALL** (satu baris per cabang: `Nama Cabang | Qty barang x |
+   Qty barang y | …`) lalu **Rekap Barang Harian** (satu baris per tanggal:
+   `Tanggal | Qty barang x | Qty barang y | …`). Cabang yang cache-nya belum
+   mencakup periode tidak diikutkan di sheet ALL dan disebut di baris
+   keterangan. Sheet per cabang hanya memuat baris barang yang cocok. Nama
+   berkas diberi akhiran kata kunci.
 
 Batasan:
 
