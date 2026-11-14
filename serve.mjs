@@ -37,6 +37,7 @@ async function getApiHandlers() {
       const sync = (await import('./api/sync.js')).default;
       const login = (await import('./api/login.js')).default;
       const logout = (await import('./api/logout.js')).default;
+      const session = (await import('./api/session.js')).default;
       apiHandlers = {
         '/api/branches': branches,
         '/api/report': report,
@@ -46,7 +47,8 @@ async function getApiHandlers() {
         '/api/daily': daily,
         '/api/sync': sync,
         '/api/login': login,
-        '/api/logout': logout
+        '/api/logout': logout,
+        '/api/session': session
       };
     } catch (err) {
       console.warn('Handler API belum aktif:', err.message);
@@ -58,7 +60,7 @@ async function getApiHandlers() {
 
 // Sama seperti middleware.js di Vercel: kalau AUTH_PASSWORD diisi, halaman dan
 // API harus punya cookie sesi. Tanpa AUTH_PASSWORD, server lokal terbuka.
-const PUBLIC_PATHS = new Set(['/login.html', '/api/login', '/api/logout', '/api/sync']);
+const PUBLIC_PATHS = new Set(['/login.html', '/api/login', '/api/logout', '/api/session', '/api/sync']);
 const PUBLIC_PREFIXES = ['/css/', '/js/'];
 
 function isPublicPath(pathname) {

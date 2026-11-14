@@ -156,7 +156,9 @@ Catatan:
   deploy ulang untuk mengaktifkan.
 - `/api/login`, `/api/logout`, dan `/api/sync` sengaja tidak melewati gerbang.
   `/api/sync` tetap dilindungi `SYNC_SECRET`/`CRON_SECRET` miliknya sendiri,
-  jadi cron Vercel tidak ikut terblokir.
+  jadi cron Vercel tidak ikut terblokir. `/api/session` hanya menjawab apakah
+  login aktif dan sesi ini sah, tanpa data laporan; tombol **Keluar** dan
+  halaman masuk memakainya supaya tidak ada jalan buntu saat login dimatikan.
 - `/api/login` membatasi 10 percobaan per IP dalam 10 menit (penghitung di
   memori tiap instance).
 - Aset `css/` dan `js/` tidak dijaga supaya halaman login bisa tampil; data

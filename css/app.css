@@ -119,6 +119,9 @@ button[disabled], .btn[disabled] { cursor: not-allowed; }
   font-size: 12.5px;
 }
 
+/* .btn memakai display: inline-flex, jadi atribut hidden perlu aturan sendiri. */
+.masthead__logout[hidden] { display: none; }
+
 .masthead__date {
   margin: 0 0 4px;
   font-size: 12.5px;

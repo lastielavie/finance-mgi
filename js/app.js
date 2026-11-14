@@ -1705,6 +1705,22 @@ invoiceDialog?.addEventListener('close', () => {
 
 window.addEventListener('hashchange', render);
 
+// Tombol Keluar hanya berguna kalau login aktif; tanpa AUTH_PASSWORD
+// menyembunyikannya supaya tidak ada jalan buntu ke halaman masuk.
+async function initSessionUi() {
+  const button = document.querySelector('[data-action="logout"]');
+  if (!button) return;
+
+  try {
+    const response = await fetch('/api/session', { headers: { Accept: 'application/json' } });
+    if (!response.ok) return;
+    const payload = await response.json();
+    button.hidden = !payload.enabled;
+  } catch {
+    // biarkan tombol tersembunyi
+  }
+}
+
 function init() {
   const formatted = new Intl.DateTimeFormat('id-ID', {
     weekday: 'long',
@@ -1717,6 +1733,7 @@ function init() {
   updateStatus();
   render();
   initBranches();
+  initSessionUi();
 }
 
 init();
