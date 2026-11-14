@@ -905,7 +905,7 @@ function renderDetail(id) {
 
   main.innerHTML = `<div class="detail">
     <div class="detail__head">
-      <a class="back" href="${listHash()}">Kembali ke daftar laporan</a>
+      <a class="btn btn--quiet detail__back" href="${listHash()}"><span aria-hidden="true">&larr;</span> Kembali ke daftar laporan</a>
       <p class="detail__group">Kelompok ${esc(groupTitle(report.group))}</p>
       <h1 class="detail__title" tabindex="-1">${esc(report.title)}</h1>
       <p class="detail__lede">${esc(report.summary)}</p>

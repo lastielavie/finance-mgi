@@ -161,8 +161,6 @@ button[disabled], .btn[disabled] { cursor: not-allowed; }
   max-width: 780px;
 }
 
-.layout--single .back { margin-bottom: 4px; }
-
 .view__head {
   display: flex;
   align-items: baseline;
@@ -456,20 +454,11 @@ button[disabled], .btn[disabled] { cursor: not-allowed; }
 
 .detail__body { grid-column: 1; }
 
-.back {
-  display: inline-flex;
-  align-items: center;
+.detail__back {
+  align-self: flex-start;
   gap: 8px;
-  min-height: 44px;
-  padding: 0;
-  background: none;
-  border: 0;
-  color: var(--green);
-  font-size: 14px;
-  text-decoration: none;
-  cursor: pointer;
+  margin-bottom: 14px;
 }
-.back:hover { text-decoration: underline; }
 
 .detail__group {
   margin: 6px 0 4px;
