@@ -494,22 +494,21 @@ Saat diisi lalu **Terapkan**:
 1. Klien memanggil `GET /api/item-recap?from&to&branches&q`. Server membaca cache
    Postgres (`invoices` + `invoice_items`), bukan Accurate, jadi satu permintaan
    cukup untuk semua cabang.
-2. Panel menampilkan **Rekap barang** di atas daftar faktur: nama, kode, qty,
-   satuan, dan total. Nama barang yang identik digabung jadi satu baris; kalau
-   ada beberapa kode, kolom kode berisi "N kode" dan barisnya bisa diklik untuk
-   membuka rincian. Qty dijumlah dari semua kode; kalau satuannya lebih dari
-   satu, kolom satuan menampilkan daftarnya ("PCS + UNIT") supaya angka qty
-   tetap terbaca. Kalau rentangnya lebih dari satu hari, rincian yang dibuka
-   berisi **total per hari saja** (tanpa pecahan kode). Daftar faktur di bawahnya
-   menyempit ke faktur yang benar-benar
-   memuat barang itu (nomornya ikut dikembalikan endpoint), dan selama filter
-   barang aktif daftar faktur menampilkan kolom **Barang** serta **Total barang**:
-   nilai barang yang cocok di faktur itu, bukan total faktur penuh.
+2. Panel menampilkan **Rekap barang** di atas daftar faktur: nama, qty, dan
+   **Total harga**. Nama barang yang identik digabung jadi satu baris, qty
+   dijumlah dari semua kode dan satuan. Kalau rentangnya lebih dari satu hari,
+   baris bisa diklik untuk melihat **total per hari** di kolom yang sama. Daftar
+   faktur di bawahnya menyempit ke faktur yang benar-benar memuat barang itu
+   (nomornya ikut dikembalikan endpoint), dan selama filter barang aktif daftar
+   faktur menampilkan kolom **Barang**, **Qty**, **Harga satuan**, dan
+   **Total harga** — nilai barang yang cocok di faktur itu, bukan total faktur
+   penuh. Kolom sisa tagihan dan status tidak ditampilkan dalam mode ini.
 3. Dropdown cabang dan kolom cari tetap bekerja seperti biasa, tetapi hanya
    menyaring hasil rekap yang sudah ada.
-4. Unduhan XLSX menambahkan sheet **Rekap Barang** di depan dengan kolom
-   **Tanggal**: satu baris ringkasan per nama barang, lalu baris total per hari
-   (tanpa rincian kode). Sheet per cabang hanya memuat baris barang yang
+4. Unduhan XLSX menambahkan dua sheet di depan: **Rekap Barang Harian** (nama
+   barang, tanggal, qty — satu baris ringkasan per nama barang, lalu baris qty
+   per hari) dan **Rekap Barang ALL** (matriks qty per cabang × nama barang
+   untuk periode terpilih). Sheet per cabang hanya memuat baris barang yang
    cocok. Nama berkas diberi akhiran kata kunci.
 
 Batasan:
@@ -530,8 +529,8 @@ Batasan:
   tetap muat dalam batas waktu fungsi serverless. Parameter `sync=0` mematikan
   kedua tarikan bantuan di atas (dipakai untuk memeriksa isi cache apa adanya).
 - Rincian harian dibatasi 4.000 baris (cabang × tanggal × kode). Kalau kata kunci
-  terlalu luas sampai melewati batas itu, panel kembali menampilkan rincian per
-  kode saja supaya respons tetap ringan.
+  terlalu luas sampai melewati batas itu, panel hanya menampilkan total per
+  barang tanpa rincian harian supaya respons tetap ringan.
 
 Laporan **Faktur penjualan** dan **Faktur penjualan belum lunas** memakai
 checkbox cabang yang sama (Daily juga). Hasil unduhannya XLSX:

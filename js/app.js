@@ -126,13 +126,14 @@ function activeRecap(report) {
   return state.recap.data;
 }
 
-// Nilai barang yang cocok per nomor faktur, dipakai kolom Barang dan Total barang.
+// Nilai dan qty barang yang cocok per nomor faktur, dipakai kolom Barang, Qty,
+// Harga satuan, dan Total harga.
 function recapMatches(report, branchId) {
   const bucket = activeRecap(report)?.matches?.[branchId];
   return bucket ? new Map(Object.entries(bucket)) : null;
 }
 
-// Baris rekap dengan nama sama bisa dibuka untuk melihat rincian per kode.
+// Baris rekap dengan nama sama bisa dibuka untuk melihat total per hari.
 function toggleRecapGroup(row) {
   const key = row.dataset.recapKey;
   const section = row.closest('.recap');
@@ -147,27 +148,12 @@ function toggleRecapGroup(row) {
   }
 }
 
-// Rentang beberapa hari: satu baris per hari berisi totalnya saja; rincian kode
-// tetap dipakai untuk rentang satu tanggal.
+// Rentang beberapa hari: satu baris per hari berisi totalnya saja.
 function recapDayDetailMarkup(key, day) {
-  const codeText = day.codes.length > 1 ? `${day.codes.length} kode` : day.codes[0]?.code ?? '';
-
   return `<tr class="recap__detail recap__day" data-recap-key="${esc(key)}" hidden>
     <td class="recap__indent">${esc(formatShortDate(day.date))}</td>
-    <td>${esc(codeText)}</td>
     <td class="recap__num">${esc(formatQuantity(day.quantity))}</td>
-    <td>${esc(day.units.join(' + '))}</td>
     <td class="recap__num">${esc(formatAmount(day.total))}</td>
-  </tr>`;
-}
-
-function recapItemDetailMarkup(key, item) {
-  return `<tr class="recap__detail" data-recap-key="${esc(key)}" hidden>
-    <td class="recap__indent"></td>
-    <td>${esc(item.code)}</td>
-    <td class="recap__num">${esc(formatQuantity(item.quantity))}</td>
-    <td>${esc(item.unit)}</td>
-    <td class="recap__num">${esc(formatAmount(item.total))}</td>
   </tr>`;
 }
 
@@ -554,10 +540,16 @@ function tableMarkup(report, rows, options = {}) {
   const matches = options.matches ?? null;
   const withItems = Boolean(matches) && totalIndex >= 0;
 
-  const headers = report.columns.map((column, index) =>
-    withItems && index === totalIndex ? 'Total barang' : column
-  );
-  if (withItems) headers.splice(totalIndex, 0, 'Barang');
+  // Saat filter barang aktif, kolom setelah Total (sisa tagihan, status) tidak
+  // dipakai. Gantinya: barang yang cocok, qty, harga satuan, dan total harga.
+  const headers = [];
+  for (const [index, column] of report.columns.entries()) {
+    if (withItems && index === totalIndex) {
+      headers.push('Barang', 'Qty', 'Harga satuan', 'Total harga');
+      break;
+    }
+    headers.push(column);
+  }
 
   const head = headers.map((column) => `<th scope="col">${esc(column)}</th>`).join('');
   const body = rows
@@ -566,8 +558,17 @@ function tableMarkup(report, rows, options = {}) {
       const match = withItems ? matches.get(number) : null;
       const cells = [];
 
-      report.columns.forEach((column, index) => {
+      for (const [index, column] of report.columns.entries()) {
         const value = Array.isArray(row) ? row[index] ?? '' : row[report.columns[index]] ?? '';
+
+        if (withItems && index === totalIndex) {
+          const unitPrice = match?.quantity ? match.total / match.quantity : '';
+          cells.push(`<td class="recap__items">${esc(match?.names ?? '')}</td>`);
+          cells.push(`<td class="recap__num">${match ? esc(formatQuantity(match.quantity)) : ''}</td>`);
+          cells.push(`<td class="recap__num">${unitPrice === '' ? '' : esc(formatAmount(unitPrice))}</td>`);
+          cells.push(`<td class="recap__num">${match ? esc(formatAmount(match.total)) : ''}</td>`);
+          break;
+        }
 
         if (index === numberIndex && options.branchId && value) {
           cells.push(
@@ -575,13 +576,10 @@ function tableMarkup(report, rows, options = {}) {
               options.branchId
             )}" data-branch-name="${esc(options.branchName ?? '')}" data-number="${esc(value)}">${esc(value)}</button></td>`
           );
-        } else if (withItems && index === totalIndex) {
-          cells.push(`<td class="recap__items">${esc(match?.names ?? '')}</td>`);
-          cells.push(`<td>${match ? esc(formatAmount(match.total)) : ''}</td>`);
         } else {
           cells.push(`<td>${esc(value)}</td>`);
         }
-      });
+      }
 
       return `<tr>${cells.join('')}</tr>`;
     })
@@ -653,14 +651,10 @@ function recapMarkup(report) {
   for (const item of items) {
     const name = String(item.name ?? '');
     const key = name.trim().toLowerCase();
-    const entry = groups.get(key) ?? { name, total: 0, units: new Map(), rows: [], codes: new Set() };
-    const quantity = Number(item.quantity ?? 0);
-    const unit = String(item.unit ?? '');
+    const entry = groups.get(key) ?? { name, total: 0, quantity: 0 };
 
     entry.total += Number(item.total ?? 0);
-    entry.units.set(unit, (entry.units.get(unit) ?? 0) + quantity);
-    entry.rows.push(item);
-    if (item.code) entry.codes.add(String(item.code));
+    entry.quantity += Number(item.quantity ?? 0);
     if (name.length > entry.name.length) entry.name = name;
     groups.set(key, entry);
   }
@@ -673,28 +667,18 @@ function recapMarkup(report) {
   const rows = grouped
     .map((group) => {
       const key = group.name.trim().toLowerCase();
-      const totalQty = [...group.units.values()].reduce((sum, value) => sum + value, 0);
-      const unitLabel = [...group.units.keys()].filter(Boolean).sort().join(' + ');
-      const codeList = [...group.codes];
-      const codeText = codeList.length > 1 ? `${codeList.length} kode` : codeList[0] ?? '';
       const dayList = days[key] ?? [];
-      const expandable = group.rows.length > 1 || dayList.length > 1;
+      const expandable = dayList.length > 1;
       const caret = expandable ? '<span class="recap__caret" aria-hidden="true">&#9656;</span>' : '';
       const attrs = expandable
         ? ` class="recap__group" data-action="toggle-recap" data-recap-key="${esc(key)}" tabindex="0" role="button" aria-expanded="false"`
         : ' class="recap__group"';
 
-      const detail = !expandable
-        ? ''
-        : dayList.length > 1
-          ? dayList.map((day) => recapDayDetailMarkup(key, day)).join('')
-          : group.rows.map((item) => recapItemDetailMarkup(key, item)).join('');
+      const detail = expandable ? dayList.map((day) => recapDayDetailMarkup(key, day)).join('') : '';
 
       return `<tr${attrs}>
           <td>${caret}${esc(group.name)}</td>
-          <td>${esc(codeText)}</td>
-          <td class="recap__num">${esc(formatQuantity(totalQty))}</td>
-          <td>${esc(unitLabel)}</td>
+          <td class="recap__num">${esc(formatQuantity(group.quantity))}</td>
           <td class="recap__num">${esc(formatAmount(group.total))}</td>
         </tr>${detail}`;
     })
@@ -704,17 +688,15 @@ function recapMarkup(report) {
     ? `<div class="table-wrap"><table class="data-table">
         <thead><tr>
           <th scope="col">Nama barang</th>
-          <th scope="col">Kode</th>
           <th scope="col" class="recap__num">Qty</th>
-          <th scope="col">Satuan</th>
-          <th scope="col" class="recap__num">Total</th>
+          <th scope="col" class="recap__num">Total harga</th>
         </tr></thead>
         <tbody>${rows}</tbody>
       </table></div>
       <p class="recap__note">${
         multiDay
           ? 'Nama barang yang sama digabung. Klik barisnya untuk melihat total per hari.'
-          : 'Nama barang yang sama digabung. Klik barisnya untuk melihat rincian per kode.'
+          : 'Nama barang yang sama digabung.'
       }</p>`
     : '<p class="recap__note">Tidak ada barang yang cocok pada rentang dan cabang ini.</p>';
 
