@@ -617,7 +617,7 @@ function recapMarkup(report) {
         <h2 class="recap__title">Rekap barang</h2>
         <p class="recap__meta">${chips}</p>
       </div>
-      <p class="recap__note">Menghitung penjualan barang yang cocok… Bila rincian barang belum tersinkron, server menariknya dulu beberapa detik.</p>
+      <p class="recap__note">Menghitung penjualan barang yang cocok… Bila rincian barang belum tersinkron, server menariknya dulu, bisa sampai ±45 detik.</p>
     </section>`;
   }
 
@@ -641,10 +641,16 @@ function recapMarkup(report) {
     }
   }
 
+  let pendingTotal = 0;
   for (const branch of data.branches ?? []) {
     if (branch.covered && branch.pendingItems > 0) {
+      pendingTotal += branch.pendingItems;
       warnings.push(`${branch.name}: ${branch.pendingItems} faktur rincian barangnya belum tersinkron.`);
     }
+  }
+
+  if (pendingTotal > 0) {
+    warnings.push(`Masih ada ${pendingTotal} faktur. Klik Terapkan lagi untuk melanjutkan penarikan rincian.`);
   }
 
   const groups = new Map();

@@ -527,8 +527,10 @@ Batasan:
   8 detik, baru menghitung. Tanpa ini rekap hari ini tampil kosong padahal
   penjualannya ada.
 - Faktur yang rincian barangnya belum tersinkron (`items_synced_at` kosong)
-  ditarik langsung oleh endpoint saat rekap dibuka, maksimal 15 faktur per
-  cabang dan berhenti 20 detik setelah permintaan dimulai.
+  ditarik langsung oleh endpoint saat rekap dibuka: maksimal 50 faktur per
+  cabang, 200 faktur per permintaan, dan berhenti 45 detik setelah permintaan
+  dimulai (`maxDuration` `/api/item-recap` 60 detik). Kalau masih ada sisa,
+  panel menyebut jumlahnya dan meminta klik **Terapkan** lagi untuk melanjutkan.
 - Rekap membaca cache; tidak ada tarikan ulang seluruh laporan, supaya 19 cabang
   tetap muat dalam batas waktu fungsi serverless. Parameter `sync=0` mematikan
   kedua tarikan bantuan di atas (dipakai untuk memeriksa isi cache apa adanya).

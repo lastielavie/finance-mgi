@@ -152,7 +152,7 @@ export async function fetchItemRecap({ branches, from, to, q }) {
 
   const response = await fetch(`${connection.baseUrl}/item-recap?${params}`, {
     headers: { Accept: 'application/json' },
-    signal: AbortSignal.timeout(30_000)
+    signal: AbortSignal.timeout(70_000)
   });
 
   if (!response.ok) throw await readError(response);
