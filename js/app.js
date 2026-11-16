@@ -1154,7 +1154,7 @@ const recapSyncing = new Set();
 // Rekap barang dihitung di server dari cache. Tahap pertama menampilkan isi
 // cache apa adanya, lalu tahap kedua menarik rincian yang belum ada dan
 // memperbarui panel tanpa perlu klik Terapkan lagi.
-async function loadRecap(report) {
+async function loadRecap(report, { silent = false } = {}) {
   const filters = reportFilters(report.id);
   const keywords = parseItemKeywords(filters.item);
 
@@ -1165,8 +1165,10 @@ async function loadRecap(report) {
 
   const key = recapKey(report.id);
   const active = () => recapKey(report.id) === key;
-  state.recap = { status: 'loading', key };
-  if (detailVisible(report)) paintPanel(report);
+  if (!silent) {
+    state.recap = { status: 'loading', key };
+    if (detailVisible(report)) paintPanel(report);
+  }
 
   let data;
   try {
@@ -1179,7 +1181,8 @@ async function loadRecap(report) {
     });
   } catch (error) {
     if (!active()) return;
-    state.recap = { status: 'error', key, error };
+    // Penyegaran diam-diam tidak boleh menghapus rekap yang sudah tampil.
+    if (!silent) state.recap = { status: 'error', key, error };
     return;
   }
 
@@ -1274,6 +1277,19 @@ async function retryReport(id) {
   const visible = () => route.view === 'detail' && route.id === id;
 
   if (visible()) paintPanel(report);
+
+  // Saat laporan dibaca, cache menyegarkan ekor tanggalnya dan bisa menandai
+  // rincian barang perlu ditarik ulang. Setelah itu rekap dimuat lagi dari
+  // cache supaya faktur yang baru diedit ikut masuk tanpa klik kedua.
+  if (
+    report.itemRecap &&
+    parseItemKeywords(reportFilters(id).item).length &&
+    state.recap.status === 'ready' &&
+    !state.recap.syncing &&
+    state.recap.key === recapKey(id)
+  ) {
+    loadRecap(report, { silent: true });
+  }
 }
 
 const DETAIL_CACHE_TTL_MS = 15 * 60 * 1000;
