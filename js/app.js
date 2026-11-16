@@ -732,7 +732,7 @@ function recapMarkup(report) {
   if (pendingTotal > 0) {
     warnings.push(
       syncing
-        ? `Sedang menarik ${pendingTotal} faktur yang belum tersimpan. Angka di bawah masih sementara.`
+        ? `Sedang menarik ${pendingTotal} faktur yang belum tersimpan secara otomatis. Angka di bawah masih sementara.`
         : `Masih ada ${pendingTotal} faktur. Klik Lanjutkan tarik rincian untuk melanjutkan.`
     );
   }
@@ -1151,6 +1151,13 @@ async function openInvoiceDetail(branchId, branchNameValue, number) {
 // mencegah dua permintaan untuk filter yang sama berjalan bersamaan.
 const recapSyncing = new Set();
 
+// Sisa antrean setelah tarikan pertama dilanjutkan sendiri tanpa perlu klik.
+// Dibatasi supaya tab yang ditinggal lama tidak menembak server terus-menerus;
+// kalau batasnya tercapai, tombol manual tetap tersedia.
+const recapAutoRounds = new Map();
+const RECAP_AUTO_MAX_ROUNDS = 20;
+const RECAP_AUTO_DELAY_MS = 600;
+
 // Rekap barang dihitung di server dari cache. Tahap pertama menampilkan isi
 // cache apa adanya, lalu tahap kedua menarik rincian yang belum ada dan
 // memperbarui panel tanpa perlu klik Terapkan lagi.
@@ -1165,6 +1172,7 @@ async function loadRecap(report, { silent = false } = {}) {
 
   const key = recapKey(report.id);
   const active = () => recapKey(report.id) === key;
+  if (state.recap.key && state.recap.key !== key) recapAutoRounds.delete(state.recap.key);
   if (!silent) {
     state.recap = { status: 'loading', key };
     if (detailVisible(report)) paintPanel(report);
@@ -1202,6 +1210,9 @@ async function loadRecap(report, { silent = false } = {}) {
 async function continueRecapSync(report, key = recapKey(report.id)) {
   if (recapSyncing.has(key)) return;
   if (state.recap.status !== 'ready' || state.recap.key !== key) return;
+  // Filter sudah diganti tapi belum diterapkan: berhenti, jangan tarik data
+  // yang tidak lagi cocok dengan kunci rekap.
+  if (recapKey(report.id) !== key) return;
 
   const filters = reportFilters(report.id);
   const keywords = parseItemKeywords(filters.item);
@@ -1227,6 +1238,33 @@ async function continueRecapSync(report, key = recapKey(report.id)) {
   }
 
   if (detailVisible(report)) paintPanel(report);
+  scheduleNextRecapRound(report, key);
+}
+
+// Satu permintaan server hanya sanggup menarik sebagian antrean (batas durasi
+// fungsi), jadi sisa yang masih tertunda langsung dilanjutkan tanpa menunggu
+// klik. Berhenti kalau antrean habis, kalau putaran ini tidak memproses apa pun
+// (supaya tidak menembak server tanpa hasil), atau kalau batas putaran tercapai.
+function scheduleNextRecapRound(report, key) {
+  const data = state.recap.status === 'ready' && state.recap.key === key ? state.recap.data : null;
+  if (!data) return;
+
+  const pending = recapPending(data);
+  if (pending === 0) {
+    recapAutoRounds.delete(key);
+    return;
+  }
+
+  const processed = Number(data?.sync?.processed ?? 0);
+  const rounds = recapAutoRounds.get(key) ?? 0;
+  if (state.recap.syncError || processed <= 0 || rounds >= RECAP_AUTO_MAX_ROUNDS) return;
+
+  recapAutoRounds.set(key, rounds + 1);
+  // Tetap tampil "sedang menarik" di antara putaran, supaya panel tidak
+  // berkedip menampilkan tombol manual.
+  state.recap = { ...state.recap, syncing: true };
+  if (detailVisible(report)) paintPanel(report);
+  setTimeout(() => continueRecapSync(report, key), RECAP_AUTO_DELAY_MS);
 }
 
 async function retryReport(id) {
@@ -1724,7 +1762,11 @@ document.addEventListener('click', (event) => {
   if (action === 'retry') retryReport(trigger.dataset.report);
   if (action === 'sync-recap') {
     const report = reportById(trigger.dataset.report);
-    if (report) continueRecapSync(report);
+    if (report) {
+      // Klik manual mengulang jatah putaran otomatis dari awal.
+      recapAutoRounds.delete(recapKey(report.id));
+      continueRecapSync(report);
+    }
   }
   if (action === 'export-detailed' || action === 'export-plain') exportReport(trigger.dataset.report, trigger);
   if (action === 'daily-select-all' || action === 'daily-clear') {

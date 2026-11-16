@@ -558,10 +558,13 @@ Saat diisi lalu **Terapkan**:
    dengan tarikan daftar faktur, jadi rekap tampil lebih dulu sementara daftar
    faktur masih dimuat. Satu permintaan tetap mencakup semua cabang.
 2. Selama masih ada faktur yang rinciannya belum ditarik, judul rekap diberi
-   tanda **sementara** dan panel menyebut jumlah faktur yang tersisa. Kalau
-   tarikan berhenti karena batas waktu, tombol **Lanjutkan tarik rincian**
-   melanjutkan sisanya. Unduhan XLSX meminta konfirmasi karena angkanya belum
-   final.
+   tanda **sementara** dan panel menyebut jumlah faktur yang tersisa. Sisa
+   antrean dilanjutkan **otomatis**: setelah satu tarikan selesai, klien
+   langsung meminta tarikan berikutnya (jeda 0,6 detik) sampai tidak ada sisa,
+   maksimal 20 putaran per sesi. Tombol **Lanjutkan tarik rincian** baru muncul
+   kalau rantai berhenti — putaran habis, atau satu putaran tidak memproses
+   apa pun sehingga diulang hanya akan membuang waktu. Unduhan XLSX meminta
+   konfirmasi karena angkanya belum final.
 3. Panel menampilkan **Rekap barang** di atas daftar faktur: nama, qty, dan
    **Total harga**. Nama barang yang identik digabung jadi satu baris, qty
    dijumlah dari semua kode dan satuan. Kalau rentangnya lebih dari satu hari,
@@ -595,10 +598,12 @@ Batasan:
   8 detik, baru menghitung. Tanpa ini rekap hari ini tampil kosong padahal
   penjualannya ada.
 - Faktur yang rincian barangnya belum tersinkron (`items_synced_at` kosong)
-  ditarik langsung oleh endpoint saat rekap dibuka: maksimal 50 faktur per
-  cabang, 200 faktur per permintaan, dan berhenti 45 detik setelah permintaan
-  dimulai (`maxDuration` `/api/item-recap` 60 detik). Kalau masih ada sisa,
-  panel menyebut jumlahnya dan menampilkan tombol **Lanjutkan tarik rincian**.
+  ditarik langsung oleh endpoint saat rekap dibuka: maksimal 120 faktur per
+  cabang, 700 faktur per permintaan, sampai 12 cabang berjalan bersamaan, dan
+  berhenti 45 detik setelah permintaan dimulai (`maxDuration`
+  `/api/item-recap` 60 detik). Kalau masih ada sisa, klien langsung melanjutkan
+  sendiri; tombol **Lanjutkan tarik rincian** hanya muncul kalau rantai
+  berhenti.
 - Rekap membaca cache; tidak ada tarikan ulang seluruh laporan, supaya 19 cabang
   tetap muat dalam batas waktu fungsi serverless. Parameter `sync=0` mematikan
   kedua tarikan bantuan di atas (dipakai untuk memeriksa isi cache apa adanya).

@@ -28,6 +28,9 @@ const DEFAULT_BACKFILL_FROM = process.env.SYNC_BACKFILL_FROM ?? '2026-10-01';
 // selesai, saat tidak ada kemajuan, atau saat batas hop tercapai.
 const TAIL_DAYS = 7;
 const NIGHTLY_HEADER_MINUTES = 30;
+// Penyegaran header dibatasi supaya fase item selalu kebagian waktu; sisanya
+// dikejar hop berikutnya atau autosync saat aplikasi dibuka.
+const HEADER_BUDGET_MS = 18_000;
 const CHAIN_MAX_HOPS = Math.max(1, Number(process.env.SYNC_CHAIN_MAX_HOPS) || 25);
 const CHAIN_TIMEOUT_MS = 3_000;
 
@@ -191,6 +194,7 @@ async function runItems(branches, limit) {
 async function runAuto(branches, from, to, budgetMs, { refreshHeaders = false } = {}) {
   const started = Date.now();
   const left = () => budgetMs - (Date.now() - started);
+  const headerStopAt = started + HEADER_BUDGET_MS;
   const state = new Map();
   const events = [];
   let chunks = 0;
@@ -221,7 +225,7 @@ async function runAuto(branches, from, to, budgetMs, { refreshHeaders = false } 
     // Faktur yang diedit perlu dideteksi dari lastUpdate sebelum rinciannya
     // ditarik, jadi header 7 hari terakhir disegarkan lebih dulu. Klaim waktu
     // mencegah hop berikutnya mengulang tarikan yang sama.
-    if (refreshHeaders) {
+    if (refreshHeaders && Date.now() < headerStopAt) {
       try {
         if (await claimSyncSlot(branch.id, 'nightly', NIGHTLY_HEADER_MINUTES)) {
           const tailFrom = addDays(to, -(TAIL_DAYS - 1));
@@ -275,7 +279,7 @@ async function runAuto(branches, from, to, budgetMs, { refreshHeaders = false } 
       try {
         // Faktur yang baru diubah didahulukan supaya hasil edit cepat masuk
         // rekap, bukan tertahan di belakang antrean lama.
-        const result = await syncInvoiceItems({ branch: branch.id, limit: 50, deadline, newestFirst: true });
+        const result = await syncInvoiceItems({ branch: branch.id, limit: 100, deadline, newestFirst: true });
         const entry = state.get(branch.id);
         entry.itemsRemaining = result.remaining;
         entry.itemsPulled += result.processed;
@@ -346,7 +350,8 @@ export default async function handler(req, res) {
       }
 
       // Cron malam menyegarkan header 7 hari terakhir dulu, lalu menarik item.
-      const result = await runAuto(branches, from, to, budgetMs, { refreshHeaders: isCron });
+      // Hanya di hop pertama: hop lanjutan fokus mengikis antrean rincian.
+      const result = await runAuto(branches, from, to, budgetMs, { refreshHeaders: isCron && hop === 0 });
 
       // Lanjut hanya kalau masih ada sisa dan putaran ini benar-benar bergerak.
       // Hop pertama selalu boleh menyambung supaya bagian item tetap kebagian
