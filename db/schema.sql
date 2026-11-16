@@ -14,10 +14,15 @@ create table if not exists invoices (
   payment numeric(18, 2) not null default 0,
   status text,
   age integer,
+  last_update timestamptz,
   synced_at timestamptz not null default now(),
   items_synced_at timestamptz,
   primary key (branch, accurate_id)
 );
+
+-- Kolom ini ditambahkan setelah cache pertama kali dipakai. Tanpa ALTER,
+-- database lama tidak akan punya penanda kapan faktur terakhir diubah.
+alter table invoices add column if not exists last_update timestamptz;
 
 create index if not exists invoices_branch_date_idx on invoices (branch, trans_date);
 create index if not exists invoices_outstanding_idx on invoices (branch) where owing > 0;

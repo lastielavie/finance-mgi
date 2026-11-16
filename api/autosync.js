@@ -13,12 +13,14 @@ import { syncInvoiceItems, syncInvoiceRange, todayIso } from '../lib/sync.js';
 import { requireSession } from '../lib/auth.js';
 
 const LOCK_MINUTES = 5;
-const TAIL_DAYS = 2;
+const TAIL_DAYS = 7;
 const HEADER_BUDGET_MS = 22_000;
 const TOTAL_BUDGET_MS = 42_000;
 const HEADER_CONCURRENCY = 4;
 const CLAIM_CONCURRENCY = 8;
-const ITEM_CONCURRENCY = 8;
+// Batas Accurate dihitung per token/cabang, jadi fase item boleh berjalan untuk
+// semua cabang sekaligus supaya setiap cabang sempat menarik faktur terbarunya.
+const ITEM_CONCURRENCY = 20;
 const ITEM_LIMIT = 15;
 
 const shiftDays = (iso, days) => {
@@ -140,8 +142,14 @@ export default async function handler(req, res) {
 
       try {
         // Tanpa batas tanggal: antrean rincian yang tertunda ikut dikikis,
-        // termasuk faktur Oktober yang belum sempat ditarik.
-        const result = await syncInvoiceItems({ branch, limit: ITEM_LIMIT, deadline: itemDeadline });
+        // termasuk faktur Oktober yang belum sempat ditarik. Faktur yang baru
+        // diubah Accurate didahulukan supaya hasil edit cepat tampil.
+        const result = await syncInvoiceItems({
+          branch,
+          limit: ITEM_LIMIT,
+          deadline: itemDeadline,
+          newestFirst: true
+        });
         items.push({ branch, processed: result.processed, remaining: result.remaining });
         await finish(
           branch,

@@ -423,9 +423,12 @@ dan `SYNC_BUDGET_MS` (maksimal sama dengan `maxDuration`, dalam milidetik).
 `syncRecent()` di `js/app.js`, dengan proteksi sesi yang sama seperti endpoint
 lain. Endpoint ini:
 
-- menyegarkan header faktur 3 hari terakhir untuk semua cabang yang
+- menyegarkan header faktur 7 hari terakhir untuk semua cabang yang
   dikonfigurasi, lalu menarik maksimal 15 rincian barang yang masih tertunda per
   cabang — termasuk antrean Oktober yang belum selesai;
+- mendeteksi perubahan isi faktur dari `lastUpdate` Accurate: faktur yang
+  diedit (misalnya barang diganti) ditandai perlu rincian ulang, lalu ditarik
+  lebih dulu karena antrean item diurutkan dari perubahan terbaru;
 - mengunci tiap cabang di `sync_state` (`job = 'autosync'`) selama 5 menit
   dengan klaim atomik, jadi tab atau instance lain yang dibuka bersamaan hanya
   membaca cache;
@@ -436,9 +439,10 @@ Browser juga menyimpan watermark 5 menit di `localStorage`
 (`mgi:autosync:last`), jadi memuat ulang halaman berkali-kali tidak memicu
 tarikan baru. Selama berjalan, status di kepala halaman berbunyi
 **Menyegarkan data terbaru…**. Kalau ada data baru, laporan yang sedang terbuka
-dimuat ulang otomatis; kalau tidak, tampilan tetap memakai cache. Ini bukan
-realtime detik-per-detik — data baru masuk paling cepat 5 menit setelah tarikan
-terakhir.
+dimuat ulang otomatis; kalau tidak, tampilan tetap memakai cache. Faktur yang
+barangnya baru diedit ikut ditarik ulang karena perubahan `lastUpdate`-nya
+terdeteksi. Ini bukan realtime detik-per-detik — data baru masuk paling cepat
+5 menit setelah tarikan terakhir.
 
 **Batasan dan keputusan cakupan:**
 
@@ -464,6 +468,14 @@ terakhir.
   query cache gagal.
 - Faktur yang `items_synced_at` masih kosong juga ditarik live, jadi dashboard
   tidak menampilkan rincian barang yang belum lengkap.
+- Setiap sync header menyimpan `lastUpdate` Accurate di kolom `last_update`.
+  Faktur yang header-nya berubah — termasuk perubahan yang hanya terlihat dari
+  `lastUpdate`, misalnya satu baris barang diganti tanpa mengubah total — ditandai
+  perlu rincian ulang dengan mengosongkan `items_synced_at`. Tanpa ini, rekap
+  bisa terus memakai susunan barang lama walaupun dialog rincian faktur (yang
+  selalu live) sudah benar.
+- Kolom `last_update` ditambahkan otomatis lewat `alter table ... if not
+  exists` saat sync pertama, jadi database lama tidak perlu diubah manual.
 - Untuk rentang yang menyentuh 2 hari terakhir, cache menyegarkan ekornya dulu
   (satu tarikan kecil per cabang, dibatasi sekali per 5 menit) supaya faktur
   yang dibuat mundur tetap muncul. Tanggal yang lebih lama tetap mengandalkan
