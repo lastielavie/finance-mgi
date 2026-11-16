@@ -726,6 +726,18 @@ function recapMarkup(report) {
     }
   }
 
+  // Faktur yang sudah dicoba berkali-kali tapi tetap gagal dikeluarkan dari
+  // antrean supaya tanda sementara tidak menyala selamanya; nomornya tetap
+  // disebut karena rekap dihitung tanpa barang dari faktur tersebut.
+  for (const branch of data.branches ?? []) {
+    if (!branch.covered || !branch.failedItems) continue;
+
+    const numbers = (branch.failedNumbers ?? []).join(', ');
+    warnings.push(
+      `${branch.name}: ${branch.failedItems} faktur gagal ditarik rinciannya${numbers ? ` (${numbers})` : ''}. Rekap di bawah belum menghitung barang dari faktur itu; dicoba ulang otomatis besok.`
+    );
+  }
+
   const syncing = state.recap.syncing === true;
   const syncError = state.recap.syncError ?? null;
 
@@ -1243,8 +1255,11 @@ async function continueRecapSync(report, key = recapKey(report.id)) {
 
 // Satu permintaan server hanya sanggup menarik sebagian antrean (batas durasi
 // fungsi), jadi sisa yang masih tertunda langsung dilanjutkan tanpa menunggu
-// klik. Berhenti kalau antrean habis, kalau putaran ini tidak memproses apa pun
-// (supaya tidak menembak server tanpa hasil), atau kalau batas putaran tercapai.
+// klik. Berhenti kalau antrean habis, kalau putaran ini tidak menghasilkan
+// apa pun (supaya tidak menembak server tanpa hasil), atau kalau batas putaran
+// tercapai. Putaran yang hanya berisi kegagalan tetap dilanjutkan: server
+// mencatat percobaan per faktur dan mengeluarkannya dari antrean setelah
+// beberapa kali gagal, jadi rantainya tetap berhenti sendiri.
 function scheduleNextRecapRound(report, key) {
   const data = state.recap.status === 'ready' && state.recap.key === key ? state.recap.data : null;
   if (!data) return;
@@ -1256,8 +1271,9 @@ function scheduleNextRecapRound(report, key) {
   }
 
   const processed = Number(data?.sync?.processed ?? 0);
+  const failed = Number(data?.sync?.failed ?? 0);
   const rounds = recapAutoRounds.get(key) ?? 0;
-  if (state.recap.syncError || processed <= 0 || rounds >= RECAP_AUTO_MAX_ROUNDS) return;
+  if (state.recap.syncError || (processed <= 0 && failed <= 0) || rounds >= RECAP_AUTO_MAX_ROUNDS) return;
 
   recapAutoRounds.set(key, rounds + 1);
   // Tetap tampil "sedang menarik" di antara putaran, supaya panel tidak

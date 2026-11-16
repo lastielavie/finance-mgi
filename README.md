@@ -498,8 +498,10 @@ terdeteksi. Ini bukan realtime detik-per-detik — data baru masuk paling cepat
   perlu rincian ulang dengan mengosongkan `items_synced_at`. Tanpa ini, rekap
   bisa terus memakai susunan barang lama walaupun dialog rincian faktur (yang
   selalu live) sudah benar.
-- Kolom `last_update` ditambahkan otomatis lewat `alter table ... if not
-  exists` saat sync pertama, jadi database lama tidak perlu diubah manual.
+- Kolom `last_update` dan kolom pencatat kegagalan rincian (`items_attempts`,
+  `items_error`, `items_error_at`) ditambahkan otomatis lewat `alter table ...
+  if not exists` saat sync pertama, jadi database lama tidak perlu diubah
+  manual.
 - Untuk rentang yang menyentuh 2 hari terakhir, cache menyegarkan ekornya dulu
   (satu tarikan kecil per cabang, dibatasi sekali per 5 menit) supaya faktur
   yang dibuat mundur tetap muncul. Tanggal yang lebih lama tetap mengandalkan
@@ -604,6 +606,12 @@ Batasan:
   `/api/item-recap` 60 detik). Kalau masih ada sisa, klien langsung melanjutkan
   sendiri; tombol **Lanjutkan tarik rincian** hanya muncul kalau rantai
   berhenti.
+- Faktur yang gagal ditarik dicatat di kolom `items_attempts` + `items_error`.
+  Setelah 3 percobaan (`SYNC_ITEM_MAX_ATTEMPTS`) faktur tidak lagi dihitung
+  sebagai "belum tersinkron", sehingga tanda **sementara** dan tombol lanjut
+  berhenti menyala; nomornya tetap disebut di panel sebagai **gagal ditarik**
+  dan dicoba lagi otomatis sehari kemudian. Percobaan di-reset ke nol kalau
+  header faktur berubah di Accurate.
 - Rekap membaca cache; tidak ada tarikan ulang seluruh laporan, supaya 19 cabang
   tetap muat dalam batas waktu fungsi serverless. Parameter `sync=0` mematikan
   kedua tarikan bantuan di atas (dipakai untuk memeriksa isi cache apa adanya).
