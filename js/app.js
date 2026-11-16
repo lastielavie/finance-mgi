@@ -720,10 +720,7 @@ function recapMarkup(report) {
 
   let pendingTotal = 0;
   for (const branch of data.branches ?? []) {
-    if (branch.covered && branch.pendingItems > 0) {
-      pendingTotal += branch.pendingItems;
-      warnings.push(`${branch.name}: ${branch.pendingItems} faktur rincian barangnya belum tersinkron.`);
-    }
+    if (branch.covered && branch.pendingItems > 0) pendingTotal += branch.pendingItems;
   }
 
   // Faktur yang sudah dicoba berkali-kali tapi tetap gagal dikeluarkan dari
@@ -739,17 +736,20 @@ function recapMarkup(report) {
   }
 
   const syncing = state.recap.syncing === true;
+  const stalled = state.recap.stalled === true;
   const syncError = state.recap.syncError ?? null;
 
-  if (pendingTotal > 0) {
-    warnings.push(
-      syncing
-        ? `Sedang menarik ${pendingTotal} faktur yang belum tersimpan secara otomatis. Angka di bawah masih sementara.`
-        : `Masih ada ${pendingTotal} faktur. Klik Lanjutkan tarik rincian untuk melanjutkan.`
-    );
-  }
+  // Sisa antrean ditarik sendiri di latar belakang; yang ditampilkan cukup
+  // penanda berjalan, tanpa tombol manual.
+  const pendingLabel = pendingTotal.toLocaleString('id-ID');
+  const progress =
+    pendingTotal === 0
+      ? ''
+      : stalled
+        ? `<p class="recap__note">Rincian ${pendingLabel} faktur belum bisa ditarik otomatis. Muat ulang halaman untuk mencoba lagi.</p>`
+        : `<p class="recap__progress"><span class="recap__spinner" aria-hidden="true"></span>Menarik rincian ${pendingLabel} faktur… angka di bawah masih sementara.</p>`;
 
-  if (syncError) {
+  if (syncError && !stalled) {
     warnings.push(`Penarikan lanjutan gagal: ${syncError.message}`);
   }
 
@@ -808,14 +808,7 @@ function recapMarkup(report) {
       ? '<p class="recap__note">Belum ada barang yang cocok di cache; rincian faktur lain masih ditarik.</p>'
       : '<p class="recap__note">Tidak ada barang yang cocok pada rentang dan cabang ini.</p>';
 
-  const syncAction =
-    pendingTotal > 0 && !syncing
-      ? `<div class="panel__actions"><button type="button" class="btn btn--quiet" data-action="sync-recap" data-report="${esc(
-          report.id
-        )}">Lanjutkan tarik rincian</button></div>`
-      : '';
-
-  return `<section class="recap">
+  return `<section class="recap"${syncing ? ' aria-busy="true"' : ''}>
     <div class="recap__head">
       <div>
         <h2 class="recap__title">Rekap barang${
@@ -826,13 +819,13 @@ function recapMarkup(report) {
         )}</p>
       </div>
     </div>
+    ${progress}
     ${table}
     ${
       warnings.length
         ? `<ul class="recap__warnings">${warnings.map((warning) => `<li>${esc(warning)}</li>`).join('')}</ul>`
         : ''
     }
-    ${syncAction}
   </section>`;
 }
 
@@ -1164,11 +1157,14 @@ async function openInvoiceDetail(branchId, branchNameValue, number) {
 const recapSyncing = new Set();
 
 // Sisa antrean setelah tarikan pertama dilanjutkan sendiri tanpa perlu klik.
-// Dibatasi supaya tab yang ditinggal lama tidak menembak server terus-menerus;
-// kalau batasnya tercapai, tombol manual tetap tersedia.
-const recapAutoRounds = new Map();
-const RECAP_AUTO_MAX_ROUNDS = 20;
+// Jumlah putaran tidak dibatasi: rantai berhenti sendiri saat antrean habis.
+// Kalau satu putaran tidak menghasilkan apa pun, jedanya diperpanjang dan
+// rantai dihentikan setelah beberapa kali supaya tab yang ditinggal tidak
+// menembak server terus-menerus.
+const recapStalls = new Map();
 const RECAP_AUTO_DELAY_MS = 600;
+const RECAP_RETRY_DELAY_MS = 4_000;
+const RECAP_MAX_STALLS = 3;
 
 // Rekap barang dihitung di server dari cache. Tahap pertama menampilkan isi
 // cache apa adanya, lalu tahap kedua menarik rincian yang belum ada dan
@@ -1184,7 +1180,7 @@ async function loadRecap(report, { silent = false } = {}) {
 
   const key = recapKey(report.id);
   const active = () => recapKey(report.id) === key;
-  if (state.recap.key && state.recap.key !== key) recapAutoRounds.delete(state.recap.key);
+  if (state.recap.key && state.recap.key !== key) recapStalls.delete(state.recap.key);
   if (!silent) {
     state.recap = { status: 'loading', key };
     if (detailVisible(report)) paintPanel(report);
@@ -1229,7 +1225,7 @@ async function continueRecapSync(report, key = recapKey(report.id)) {
   const filters = reportFilters(report.id);
   const keywords = parseItemKeywords(filters.item);
   recapSyncing.add(key);
-  state.recap = { ...state.recap, syncing: true, syncError: null };
+  state.recap = { ...state.recap, syncing: true, stalled: false, syncError: null };
   if (detailVisible(report)) paintPanel(report);
 
   try {
@@ -1255,32 +1251,46 @@ async function continueRecapSync(report, key = recapKey(report.id)) {
 
 // Satu permintaan server hanya sanggup menarik sebagian antrean (batas durasi
 // fungsi), jadi sisa yang masih tertunda langsung dilanjutkan tanpa menunggu
-// klik. Berhenti kalau antrean habis, kalau putaran ini tidak menghasilkan
-// apa pun (supaya tidak menembak server tanpa hasil), atau kalau batas putaran
-// tercapai. Putaran yang hanya berisi kegagalan tetap dilanjutkan: server
-// mencatat percobaan per faktur dan mengeluarkannya dari antrean setelah
-// beberapa kali gagal, jadi rantainya tetap berhenti sendiri.
+// klik dan tanpa batas putaran. Rantai berhenti saat antrean habis; kalau satu
+// putaran tidak menghasilkan apa pun, jedanya diperpanjang lalu dihentikan
+// setelah beberapa percobaan (misalnya sesi Accurate sedang ditolak).
 function scheduleNextRecapRound(report, key) {
   const data = state.recap.status === 'ready' && state.recap.key === key ? state.recap.data : null;
   if (!data) return;
 
   const pending = recapPending(data);
   if (pending === 0) {
-    recapAutoRounds.delete(key);
+    recapStalls.delete(key);
     return;
   }
 
   const processed = Number(data?.sync?.processed ?? 0);
   const failed = Number(data?.sync?.failed ?? 0);
-  const rounds = recapAutoRounds.get(key) ?? 0;
-  if (state.recap.syncError || (processed <= 0 && failed <= 0) || rounds >= RECAP_AUTO_MAX_ROUNDS) return;
+  // Kegagalan tetap dihitung sebagai kemajuan: server mencatat percobaan per
+  // faktur dan mengeluarkannya dari antrean setelah beberapa kali gagal.
+  const progressed = !state.recap.syncError && (processed > 0 || failed > 0);
 
-  recapAutoRounds.set(key, rounds + 1);
+  if (progressed) {
+    recapStalls.delete(key);
+  } else {
+    const stalls = (recapStalls.get(key) ?? 0) + 1;
+    if (stalls > RECAP_MAX_STALLS) {
+      recapStalls.delete(key);
+      state.recap = { ...state.recap, syncing: false, stalled: true };
+      if (detailVisible(report)) paintPanel(report);
+      return;
+    }
+    recapStalls.set(key, stalls);
+  }
+
   // Tetap tampil "sedang menarik" di antara putaran, supaya panel tidak
-  // berkedip menampilkan tombol manual.
+  // berkedip menunjukkan sisa antrean.
   state.recap = { ...state.recap, syncing: true };
   if (detailVisible(report)) paintPanel(report);
-  setTimeout(() => continueRecapSync(report, key), RECAP_AUTO_DELAY_MS);
+  setTimeout(
+    () => continueRecapSync(report, key),
+    progressed ? RECAP_AUTO_DELAY_MS : RECAP_RETRY_DELAY_MS
+  );
 }
 
 async function retryReport(id) {
@@ -1776,14 +1786,6 @@ document.addEventListener('click', (event) => {
   }
   if (action === 'close-invoice') invoiceDialog?.close();
   if (action === 'retry') retryReport(trigger.dataset.report);
-  if (action === 'sync-recap') {
-    const report = reportById(trigger.dataset.report);
-    if (report) {
-      // Klik manual mengulang jatah putaran otomatis dari awal.
-      recapAutoRounds.delete(recapKey(report.id));
-      continueRecapSync(report);
-    }
-  }
   if (action === 'export-detailed' || action === 'export-plain') exportReport(trigger.dataset.report, trigger);
   if (action === 'daily-select-all' || action === 'daily-clear') {
     const form = trigger.closest('form.filters');
