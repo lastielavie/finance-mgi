@@ -9,6 +9,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { listBranches } from '../lib/accurate.js';
 import { mapWithConcurrency } from '../lib/fanout.js';
 import {
+  claimSyncSlot,
   getBackfillCursor,
   syncInvoiceRange,
   syncInvoiceItems,
@@ -18,9 +19,17 @@ import {
 import { hasDatabase } from '../lib/db.js';
 
 const BRANCH_CONCURRENCY = 2;
-const ITEM_CONCURRENCY = 10;
+const ITEM_CONCURRENCY = 20;
 const MAX_CHUNK_DAYS = 14;
 const DEFAULT_BACKFILL_FROM = process.env.SYNC_BACKFILL_FROM ?? '2026-10-01';
+
+// Cron malam (00:00 WIB) menyambung dirinya sendiri selama antrean rincian
+// belum habis. Satu invocation tetap di bawah maxDuration; rantai berhenti saat
+// selesai, saat tidak ada kemajuan, atau saat batas hop tercapai.
+const TAIL_DAYS = 7;
+const NIGHTLY_HEADER_MINUTES = 30;
+const CHAIN_MAX_HOPS = Math.max(1, Number(process.env.SYNC_CHAIN_MAX_HOPS) || 25);
+const CHAIN_TIMEOUT_MS = 3_000;
 
 function describeError(error) {
   return {
@@ -28,6 +37,48 @@ function describeError(error) {
     message: error?.message ?? 'Sinkronisasi gagal.',
     detail: error?.detail ?? String(error)
   };
+}
+
+// Satu invocation hanya boleh hidup di bawah maxDuration, jadi sisa pekerjaan
+// diteruskan ke invocation berikutnya. Permintaan anak dikirim lebih dulu, lalu
+// kita berhenti menunggu setelah beberapa detik — invocation anak tetap berjalan
+// sendiri sampai selesai.
+async function scheduleNextHop(req, { hop, from, to, budgetMs }) {
+  const proto = String(req.headers['x-forwarded-proto'] ?? 'https').split(',')[0].trim() || 'https';
+  const host = req.headers['x-forwarded-host'] ?? req.headers.host;
+  if (!host) return false;
+
+  const headers = {};
+  if (req.headers.authorization) {
+    headers.authorization = req.headers.authorization;
+  } else {
+    const secret = process.env.SYNC_SECRET ?? process.env.CRON_SECRET;
+    if (!secret) return false;
+    headers['x-sync-secret'] = secret;
+  }
+
+  const params = new URLSearchParams({
+    mode: 'auto',
+    from,
+    to,
+    budgetMs: String(budgetMs),
+    hop: String(hop)
+  });
+
+  try {
+    await fetch(`${proto}://${host}/api/sync?${params}`, {
+      headers,
+      signal: AbortSignal.timeout(CHAIN_TIMEOUT_MS)
+    });
+    return true;
+  } catch (error) {
+    // Timeout justru keadaan normal: invocation anak bekerja ~45 detik, jadi
+    // koneksi ditutup lebih dulu sementara pekerjaannya tetap jalan.
+    if (error?.name === 'TimeoutError' || error?.name === 'AbortError') return true;
+
+    console.warn('chain-hop-failed', hop, error?.message ?? error);
+    return false;
+  }
 }
 
 function isAuthorized(req) {
@@ -133,14 +184,16 @@ async function runItems(branches, limit) {
   return { mode: 'items', results };
 }
 
-// Mode auto: lanjutkan backfill dari cursor tersimpan sampai `to`, berhenti
-// sebelum budget durasi fungsi habis, lalu lanjutkan antrean item. Satu
-// invocation tidak pernah mengulang potongan yang sudah selesai.
-async function runAuto(branches, from, to, budgetMs) {
+// Mode auto: segarkan header beberapa hari terakhir, lanjutkan backfill dari
+// cursor tersimpan sampai `to`, lalu kikis antrean item. Satu invocation tidak
+// pernah mengulang potongan yang sudah selesai; sisanya diteruskan ke invocation
+// berikutnya lewat rantai cron.
+async function runAuto(branches, from, to, budgetMs, { refreshHeaders = false } = {}) {
   const started = Date.now();
   const left = () => budgetMs - (Date.now() - started);
   const state = new Map();
   const events = [];
+  let chunks = 0;
 
   for (const branch of branches) {
     state.set(branch.id, {
@@ -148,7 +201,8 @@ async function runAuto(branches, from, to, budgetMs) {
       configured: branch.configured,
       cursor: from,
       invoicesDone: false,
-      itemsRemaining: null
+      itemsRemaining: null,
+      itemsPulled: 0
     });
   }
 
@@ -164,6 +218,26 @@ async function runAuto(branches, from, to, budgetMs) {
 
     if (left() <= 0) break;
 
+    // Faktur yang diedit perlu dideteksi dari lastUpdate sebelum rinciannya
+    // ditarik, jadi header 7 hari terakhir disegarkan lebih dulu. Klaim waktu
+    // mencegah hop berikutnya mengulang tarikan yang sama.
+    if (refreshHeaders) {
+      try {
+        if (await claimSyncSlot(branch.id, 'nightly', NIGHTLY_HEADER_MINUTES)) {
+          const tailFrom = addDays(to, -(TAIL_DAYS - 1));
+          const start = tailFrom > from ? tailFrom : from;
+          if (start <= to) {
+            events.push(await syncInvoiceRange({ branch: branch.id, from: start, to, job: 'nightly' }));
+            chunks += 1;
+          }
+        }
+      } catch (error) {
+        entry.error = describeError(error);
+      }
+    }
+
+    if (left() <= 0) break;
+
     const saved = await getBackfillCursor(branch.id);
     let cursor = saved ? addDays(saved, 1) : from;
     if (cursor < from) cursor = from;
@@ -173,6 +247,7 @@ async function runAuto(branches, from, to, budgetMs) {
 
       try {
         events.push(await syncInvoiceRange({ branch: branch.id, from: cursor, to: chunkEnd, job: 'backfill' }));
+        chunks += 1;
         cursor = addDays(chunkEnd, 1);
         entry.cursor = cursor > to ? to : cursor;
       } catch (error) {
@@ -198,8 +273,12 @@ async function runAuto(branches, from, to, budgetMs) {
       if (left() <= 0) return;
 
       try {
-        const result = await syncInvoiceItems({ branch: branch.id, limit: 30, deadline });
-        state.get(branch.id).itemsRemaining = result.remaining;
+        // Faktur yang baru diubah didahulukan supaya hasil edit cepat masuk
+        // rekap, bukan tertahan di belakang antrean lama.
+        const result = await syncInvoiceItems({ branch: branch.id, limit: 50, deadline, newestFirst: true });
+        const entry = state.get(branch.id);
+        entry.itemsRemaining = result.remaining;
+        entry.itemsPulled += result.processed;
         if (result.processed > 0) progressed = true;
       } catch (error) {
         state.get(branch.id).error = describeError(error);
@@ -211,8 +290,9 @@ async function runAuto(branches, from, to, budgetMs) {
 
   const configured = [...state.values()].filter((entry) => entry.configured);
   const done = configured.every((entry) => entry.invoicesDone && entry.itemsRemaining === 0);
+  const pulled = configured.reduce((sum, entry) => sum + entry.itemsPulled, 0);
 
-  return { mode: 'auto', from, to, budgetMs, done, branches: [...state.values()], events };
+  return { mode: 'auto', from, to, budgetMs, done, pulled, chunks, branches: [...state.values()], events };
 }
 
 export default async function handler(req, res) {
@@ -254,6 +334,7 @@ export default async function handler(req, res) {
       const to = parseIsoDate(body.to ?? req.query?.to ?? todayIso());
       const rawBudget = Number(body.budgetMs ?? req.query?.budgetMs ?? process.env.SYNC_BUDGET_MS);
       const budgetMs = Math.max(5_000, Math.min(Number.isFinite(rawBudget) && rawBudget > 0 ? rawBudget : 45_000, 54_000));
+      const hop = Math.max(0, Math.min(Number(req.query?.hop) || 0, 1_000));
 
       if (!from || !to) {
         res.status(400).json({ error: 'DATE_INVALID', detail: 'from dan to harus tanggal YYYY-MM-DD.' });
@@ -264,7 +345,24 @@ export default async function handler(req, res) {
         return;
       }
 
-      res.status(200).json(await runAuto(branches, from, to, budgetMs));
+      // Cron malam menyegarkan header 7 hari terakhir dulu, lalu menarik item.
+      const result = await runAuto(branches, from, to, budgetMs, { refreshHeaders: isCron });
+
+      // Lanjut hanya kalau masih ada sisa dan putaran ini benar-benar bergerak.
+      // Hop pertama selalu boleh menyambung supaya bagian item tetap kebagian
+      // jatah waktu walau header menghabiskan budget.
+      const progress = result.pulled + result.chunks;
+      const canChain = isCron && hop < CHAIN_MAX_HOPS && (hop === 0 || progress > 0);
+
+      if (!result.done && canChain) {
+        const nextHop = hop + 1;
+        const scheduled = await scheduleNextHop(req, { hop: nextHop, from, to, budgetMs });
+        result.nextHop = scheduled ? nextHop : null;
+      } else if (!result.done) {
+        result.stopped = hop >= CHAIN_MAX_HOPS ? 'hop-limit' : 'no-progress';
+      }
+
+      res.status(200).json(result);
       return;
     }
 

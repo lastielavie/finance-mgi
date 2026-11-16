@@ -401,13 +401,37 @@ do {
 ```
 
 Tiap panggilan bekerja maksimal `budgetMs` (default 45 detik) lalu berhenti
-dengan `done: false`; cursor per cabang ada di `branches[].cursor`. Tidak ada
-potongan yang diulang, jadi aman dijalankan berkali-kali.
+dengan `done: false`; cursor per cabang ada di `branches[].cursor`.
+`branches[].itemsPulled` dan `branches[].itemsRemaining` menunjukkan berapa
+rincian barang yang selesai dan berapa yang masih tertunda. Tidak ada potongan
+yang diulang, jadi aman dijalankan berkali-kali.
 
 `GET /api/sync` juga menjalankan mode `auto`, dipakai Vercel Cron. Jadwal di
 `vercel.json` adalah `0 17 * * *` UTC (00:00 WIB). Vercel Cron mengirim
 `Authorization: Bearer <CRON_SECRET>`, jadi isi `CRON_SECRET` dengan nilai yang
 sama seperti `SYNC_SECRET`.
+
+**Cron malam menyambung sendiri:** cron 00:00 WIB bukan lagi satu putaran yang
+berhenti di tengah. Setiap invocation:
+
+1. menyegarkan header faktur 7 hari terakhir per cabang, supaya faktur yang
+   diedit (barang diganti, misalnya) terdeteksi lewat `lastUpdate` dan
+   rinciannya ditandai perlu ditarik ulang. Penyegaran ini diklaim sekali per 30
+   menit lewat `sync_state` (`job = 'nightly'`), jadi hop berikutnya tidak
+   mengulang tarikan yang sama;
+2. melanjutkan backfill kalau cursor belum sampai hari ini;
+3. mengikis antrean `invoice_items` yang tertunda — 50 faktur per cabang per
+   putaran, diurutkan dari `last_update` terbaru;
+
+lalu memanggil dirinya sendiri (`?hop=<n>`) selama `done` masih `false`. Rantai
+berhenti saat antrean habis, saat satu putaran tidak menghasilkan kemajuan
+apa pun, atau saat `SYNC_CHAIN_MAX_HOPS` (default 25) tercapai. Responsnya
+memuat `done`, `pulled`, `chunks`, `nextHop`, dan kalau berhenti dini
+`stopped: 'hop-limit' | 'no-progress'`.
+
+Konsekuensinya: pagi hari rekap barang sudah lengkap tanpa perlu ada yang
+membuka aplikasi. Pada paket Hobby, Vercel hanya menjamin cron berjalan sekali
+sehari dan waktunya bisa meleset di dalam jam itu (00:00–00:59 WIB).
 
 Catatan paket Vercel: pada Hobby, cron hanya boleh sekali sehari. Backfill awal
 44 hari tetap perlu diulang manual dengan loop di atas atau lewat penjadwal
