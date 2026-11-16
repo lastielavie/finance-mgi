@@ -683,7 +683,7 @@ sheet `11` lalu `12`. Tiap sheet mengikuti layout Book1:
 - Header biru muda, tanggal kuning, **garis tabel penuh**, format angka
   accounting.
 - Data Accurate terisi otomatis; Data Actual dikosongkan; Selisih memakai
-  formula `=D-E` (Data Accurate − Data Actual) dengan font merah, termasuk
+  formula `=E-D` (Data Actual − Data Accurate) dengan font merah, termasuk
   baris TOTAL.
 - Tidak ada sheet Ringkasan atau Mapping COA di file hasil unduhan.
 
