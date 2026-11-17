@@ -220,6 +220,39 @@ export async function fetchInvoices(branchId, numbers) {
   throw new ApiError('ACCURATE_UNKNOWN', 'Gagal menarik rincian faktur.', 'Percobaan ulang habis.');
 }
 
+export async function fetchCoa(branchId, { refresh = false } = {}) {
+  if (!connection.configured || !connection.baseUrl) {
+    throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
+  }
+
+  const params = new URLSearchParams({ branch: branchId });
+  if (refresh) params.set('refresh', '1');
+
+  const response = await fetch(`${connection.baseUrl}/coa?${params}`, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(60_000)
+  });
+
+  if (!response.ok) throw await readError(response);
+  return response.json();
+}
+
+export async function saveCoaRoles(branchId, roles) {
+  if (!connection.configured || !connection.baseUrl) {
+    throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
+  }
+
+  const response = await fetch(`${connection.baseUrl}/coa`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ branch: branchId, roles }),
+    signal: AbortSignal.timeout(60_000)
+  });
+
+  if (!response.ok) throw await readError(response);
+  return response.json();
+}
+
 export async function fetchDaily(branches, from, to) {
   if (!connection.configured || !connection.baseUrl) {
     throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');

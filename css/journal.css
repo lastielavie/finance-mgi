@@ -1,0 +1,325 @@
+/* Halaman Jurnal BSI.
+   Memakai token warna dan tipografi css/app.css supaya tetap satu keluarga
+   dengan katalog laporan. Angka memakai mono tabular agar kolom nominal rata. */
+
+.journal { max-width: var(--max); margin: 0 auto; }
+
+.jgrid {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+}
+
+.jpanel { display: block; }
+.jpanel--wide { min-width: 0; }
+
+@media (min-width: 1020px) {
+  .jgrid { grid-template-columns: 360px minmax(0, 1fr); }
+  .jpanel--wide { grid-column: 2; grid-row: 1 / span 2; }
+}
+
+.jrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 10px;
+}
+.jrow--end { justify-content: flex-end; }
+
+.jfield {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 160px;
+}
+.jfield > span {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+.jfield--grow { flex: 1 1 100%; }
+
+.jtextarea {
+  min-height: 132px;
+  resize: vertical;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.5;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.jhint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+.jhint code {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  background: var(--paper);
+  padding: 2px 5px;
+  border: 1px solid var(--rule);
+}
+
+.jnote {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--rule-strong);
+  background: var(--paper);
+  font-size: 13px;
+}
+.jnote p { margin: 6px 0 0; }
+.jnote--error { border-left-color: var(--clay); background: #fcebe5; color: #6d2a15; }
+.jnote--warn { border-left-color: #b07a12; background: #fbf3de; color: #6a4a08; }
+
+.jcoa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+  font-size: 13px;
+}
+.jcoa p { margin: 0; }
+.jcoa .jnote { flex: 1 1 100%; margin-top: 4px; }
+
+/* ---------- peran akun ---------- */
+
+.jroles {
+  margin-top: 14px;
+  border-top: 1px solid var(--rule);
+  padding-top: 10px;
+}
+.jroles > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 4px 0;
+}
+.jroles__hint { margin: 6px 0 10px; font-size: 12.5px; color: var(--ink-soft); }
+.jroles__grid { display: grid; gap: 12px; }
+.jroles__actions { margin-top: 14px; display: flex; justify-content: flex-end; }
+
+.jrole__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.jrole__name {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+.jrole__help { margin: 4px 0 0; font-size: 11.5px; color: var(--ink-soft); }
+.jrole .field__input { min-height: 38px; font-size: 13px; padding: 4px 2px; }
+
+.jbadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.jbadge--ok { background: var(--green-wash); color: var(--green); border-color: #bcd0c0; }
+.jbadge--warn { background: #fbf3de; color: #6a4a08; border-color: #e6d3a2; }
+.jbadge--alert { background: #fcebe5; color: var(--clay); border-color: #e8c2b4; }
+.jbadge--muted { background: #ece8dc; color: var(--ink-soft); border-color: var(--rule); }
+.jbadge--auto { background: var(--green-wash); color: var(--green); border-color: #bcd0c0; }
+.jbadge--manual { background: #e9eef7; color: #23406b; border-color: #bccbe0; }
+.jbadge--pending { background: #fbf3de; color: #6a4a08; border-color: #e6d3a2; }
+
+/* ---------- unggah ---------- */
+
+.jdrop {
+  margin: 10px 0 14px;
+  padding: 18px 14px;
+  border: 1px dashed var(--rule-strong);
+  background: var(--paper);
+  text-align: center;
+  font-size: 13.5px;
+}
+.jdrop p { margin: 0; }
+.jdrop .jhint { margin-top: 4px; }
+.jlink {
+  color: var(--green);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ---------- review ---------- */
+
+.jtabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 12px;
+}
+.jtab {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 108px;
+  padding: 8px 12px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink-soft);
+  text-align: left;
+  cursor: pointer;
+}
+.jtab.is-active {
+  background: var(--paper-2);
+  border-color: var(--green);
+  color: var(--ink);
+  box-shadow: inset 0 -3px 0 var(--green);
+}
+.jtab__date { font-weight: 600; font-size: 13.5px; }
+.jtab__meta { font-size: 11.5px; }
+
+.jreview__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.jchips {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  margin: 12px 0;
+}
+.jchip {
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--rule-strong);
+  background: var(--paper);
+  font-size: 12.5px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.jchip--ok { border-left-color: var(--green); }
+.jchip--warn { border-left-color: #b07a12; background: #fbf3de; }
+.jchip__name { font-weight: 700; letter-spacing: 0.02em; }
+.jchip__line { color: var(--ink-soft); font-family: var(--mono); font-size: 11.5px; }
+.jchip__line--strong { color: var(--ink); font-weight: 600; }
+.jchip__line--hint { font-family: var(--sans); font-size: 11px; }
+.jchip__line--error { color: var(--clay); font-family: var(--sans); font-size: 11.5px; }
+.jchip__input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--ink-soft);
+}
+.jchip__input .field__input { min-height: 34px; font-size: 13px; font-family: var(--mono); }
+
+.jtable { font-size: 13px; }
+.jtable th { white-space: nowrap; }
+.jtable td { vertical-align: top; }
+.jcell--time { font-family: var(--mono); white-space: nowrap; color: var(--ink-soft); }
+.jcell--type { font-family: var(--mono); font-size: 11.5px; color: var(--ink-soft); }
+.jcell--money {
+  font-family: var(--mono);
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.jcell--actions {
+  white-space: nowrap;
+  text-align: right;
+}
+.jcell--actions .btn { margin-left: 4px; }
+
+.jsummary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  align-items: center;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  font-size: 12.5px;
+}
+.jsummary > div { display: flex; flex-direction: column; gap: 2px; }
+.jsummary span { color: var(--ink-soft); }
+.jsummary strong { font-family: var(--mono); font-size: 15px; font-variant-numeric: tabular-nums; }
+.jsummary__flags { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+
+.jexport {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+.jexport .jfield { flex: 1 1 240px; max-width: 340px; }
+
+/* ---------- dialog jurnal manual ---------- */
+
+.jdialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  padding: 0;
+  border: 1px solid var(--rule-strong);
+  background: var(--paper-2);
+  color: var(--ink);
+  box-shadow: 0 18px 50px rgba(27, 26, 22, 0.28);
+}
+.jdialog::backdrop { background: rgba(27, 26, 22, 0.35); }
+.jdialog__form { padding: 18px 20px; display: grid; gap: 10px; }
+.jdialog__form h2 { margin: 0; font-size: 20px; }
+.jdialog__desc {
+  margin: 0;
+  padding: 8px 10px;
+  background: var(--paper);
+  border-left: 3px solid var(--rule-strong);
+  font-size: 13px;
+}
+
+.jsplits { display: grid; gap: 8px; }
+.jsplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 130px auto;
+  gap: 8px;
+  align-items: center;
+}
+.jsplit .field__input { min-height: 38px; font-size: 13px; }
+
+.jcheck {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.jcheck input { width: 16px; height: 16px; accent-color: var(--green); }
+
+@media (max-width: 640px) {
+  .jsplit { grid-template-columns: minmax(0, 1fr); }
+  .jcell--actions .btn { margin: 2px 0 2px 4px; }
+  .jsummary { gap: 10px 16px; }
+}

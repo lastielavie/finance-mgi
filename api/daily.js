@@ -2,11 +2,16 @@
 //
 // Sumber: glaccount/history.do per akun untuk seluruh rentang, lalu hasilnya
 // dipecah per tanggal. Hanya SPY (Penerimaan Penjualan) yang dihitung, ditambah
-// PPY (Pembayaran Pembelian) khusus QRIS. COA per cabang dari lib/coa-map.js.
+// PPY (Pembayaran Pembelian) khusus QRIS.
+//
+// Akun per cabang dibaca dari tabel coa_roles (hasil konfirmasi di halaman
+// Jurnal). Selama sebuah cabang belum punya enam peran daily yang lengkap,
+// resolveCoa() dipakai sebagai jaring pengaman supaya angka lama tidak bergerak.
 
 import { getSession, listBranches, accurateGet, ApiError } from '../lib/accurate.js';
 import { mapWithConcurrency } from '../lib/fanout.js';
 import { resolveCoa } from '../lib/coa-map.js';
+import { DAILY_ROLES, readRolesForBranches } from '../lib/coa.js';
 import { requireSession } from '../lib/auth.js';
 
 const BRANCH_CONCURRENCY = 6;
@@ -178,8 +183,26 @@ export default async function handler(req, res) {
   const fromAccurate = accurateDate(from);
   const toAccurate = accurateDate(to);
 
+  // Satu query untuk semua cabang, bukan satu tarikan COA per cabang.
+  const savedRoles = await readRolesForBranches(branches.map((branch) => branch.id))
+    .catch(() => new Map());
+
+  const dailyCoa = (branch) => {
+    const saved = savedRoles.get(branch.id) ?? {};
+    const complete = DAILY_ROLES.every((role) => saved[role]?.code);
+    if (!complete) return resolveCoa(branch);
+    return {
+      kas: { code: saved.KAS.code },
+      edc: { code: saved.EDC.code },
+      bsi: { code: saved.BSI_OPS.code },
+      qris: { code: saved.QRIS.code },
+      ov: { code: saved.OV.code },
+      ar: { code: saved.AR.code }
+    };
+  };
+
   const groups = await mapWithConcurrency(branches, BRANCH_CONCURRENCY, async (branch) => {
-    const coa = resolveCoa(branch);
+    const coa = dailyCoa(branch);
 
     if (!coa) {
       return {
@@ -188,7 +211,7 @@ export default async function handler(req, res) {
         error: {
           code: 'COA_NOT_MAPPED',
           message: `COA cabang "${branch.name}" belum ada di mapping.`,
-          detail: `Slug "${branch.id}" tidak cocok dengan kunci lib/coa-map.js.`
+          detail: `Buka halaman Jurnal untuk cabang ini, konfirmasi peran akun, lalu simpan.`
         },
         days: dates.map((date) => ({ date, values: emptyValues(), total: 0 }))
       };

@@ -38,9 +38,10 @@ npx vercel dev
 | `login.html` | Halaman masuk satu password, tampil sebelum aplikasi terbuka |
 | `middleware.js` | Gerbang login di Vercel: halaman dialihkan ke `/login.html`, API tanpa sesi dijawab 401 |
 | `css/app.css` | Seluruh tampilan, termasuk breakpoint 860px dan 620px |
-| `js/data.js` | 4 laporan dalam 2 kelompok: judul, modul, ringkasan, kolom, frekuensi |
-| `js/api.js` | Panggilan `/branches`, `/report`, `/invoice`, `/invoices`, `/daily`, `/item-recap`, dan `/autosync`, termasuk pesan error |
+| `js/data.js` | 5 laporan dalam 3 kelompok: judul, modul, ringkasan, kolom, frekuensi |
+| `js/api.js` | Panggilan `/branches`, `/report`, `/invoice`, `/invoices`, `/daily`, `/item-recap`, `/autosync`, dan `/coa`, termasuk pesan error |
 | `js/app.js` | Routing hash, filter kelompok, pencarian, pemilih cabang, filter tanggal, unduh XLSX, modal rincian faktur |
+| `js/journal.js` | Halaman Jurnal BSI: pilih cabang, peran akun, input DOCX/CSV/paste, review, ekspor template Accurate |
 | `lib/accurate.js` | Tanda tangan request, penemuan host, dan helper baca data per cabang |
 | `lib/fanout.js` | Pembatas konkurensi untuk menarik beberapa cabang sekaligus |
 | `lib/mapping.js` | Pemetaan laporan ke endpoint Accurate, saat ini dua laporan faktur penjualan |
@@ -48,12 +49,17 @@ npx vercel dev
 | `lib/xlsx.js` | Generator XLSX minimal tanpa dependensi: multi-sheet, header berwarna, border, angka |
 | `lib/ar-export.js` | Penyusun workbook AR: sheet Dashboard AR + satu sheet per cabang |
 | `lib/invoice-export.js` | Workbook Faktur Penjualan + rincian item, satu sheet per cabang |
-| `lib/coa-map.js` | Mapping COA Kas & Bank per cabang, diekstrak dari JSON Accurate-Journal |
+| `lib/coa-map.js` | Mapping COA Kas & Bank lama; hanya jaring pengaman Daily sampai `coa_roles` terisi |
+| `lib/coa.js` | Tarik COA live per cabang, cache Postgres, deteksi dan simpan peran akun |
+| `lib/journal-core.js` | Klasifikasi mutasi, hitungan settlement, penyusunan baris jurnal, validasi akun |
+| `lib/journal-export.js` | Workbook template impor jurnal Accurate (sheet `Template Jurnal Umum`) |
+| `lib/statement.js` | Parser teks/CSV/tabel DOCX mutasi BSI dan format nominal |
+| `lib/docx.js` | Baca `word/document.xml` dari DOCX di browser tanpa library |
 | `lib/daily-export.js` | Workbook Daily Kas & Bank: satu sheet per tanggal, blok per cabang persis layout Book1, formula Selisih |
 | `lib/db.js` | Klien Neon/Vercel Postgres (`DATABASE_URL`) untuk cache hasil sync |
 | `lib/sync.js` | Backfill per rentang, rekonsiliasi outstanding, dan penarikan rincian item ke cache |
 | `lib/cache.js` | Baca cache Faktur penjualan, termasuk fallback ke live |
-| `db/schema.sql` | Skema tabel `invoices`, `invoice_items`, `daily_cash`, `sync_state`, `sync_runs` |
+| `db/schema.sql` | Skema tabel `invoices`, `invoice_items`, `daily_cash`, `coa_accounts`, `coa_roles`, `sync_state`, `sync_runs` |
 | `api/sync.js` | `POST /api/sync`, endpoint tulis cache dengan proteksi `SYNC_SECRET` |
 | `api/autosync.js` | `POST /api/autosync`, sinkron ringan saat web dibuka (sesi login, kunci 5 menit per cabang) |
 | `scripts/sync-backfill.mjs` | Backfill dan sync dari terminal tanpa batas durasi serverless |
@@ -62,6 +68,9 @@ npx vercel dev
 | `api/invoice.js` | `GET /api/invoice?branch=&number=`, rincian item satu faktur |
 | `api/invoices.js` | `POST /api/invoices` dengan `{ branch, numbers }`, rincian hingga 50 faktur sekali jalan |
 | `api/daily.js` | `GET /api/daily?from=&to=&branches=`, uang masuk Kas & Bank per cabang per tanggal |
+| `api/coa.js` | `GET /api/coa?branch=`, COA live + peran akun; `POST /api/coa` menyimpan peran |
+| `scripts/coa-seed.mjs` | Isi `coa_roles` dari `lib/coa-map.js` sekali, supaya angka Daily tidak bergerak |
+| `scripts/test-journal.mjs` | Tes logika jurnal, parser statement, dan export (`node --test scripts/test-journal.mjs`) |
 | `scripts/check-accurate.mjs` | Uji API token, host database, dan satu endpoint dari terminal |
 | `serve.mjs` | Server pengujian lokal tanpa dependensi yang menjalankan frontend dan fungsi `/api` |
 
@@ -670,6 +679,55 @@ menampilkan:
 Berlaku untuk satu cabang maupun **Semua cabang**; cabang mengikuti blok tempat
 nomor faktur berada.
 
+## Jurnal BSI
+
+Laporan `jurnal-bsi` (kelompok **Jurnal**) menyusun jurnal umum dari mutasi
+bank BSI. Semua pemrosesan statement terjadi di browser: file DOCX/CSV yang
+dipilih tidak diunggah, dan teks yang ditempel tidak dikirim ke server. Server
+hanya melayani daftar akun (`/api/coa`) dan pemetaan peran.
+
+Alurnya:
+
+1. Pilih cabang. COA ditarik dari `glaccount/list.do` cabang itu, disimpan di
+   `coa_accounts` dengan masa berlaku 15 menit (`COA_TTL_MINUTES`, `?refresh=1`
+   untuk memaksa tarik ulang). Kalau Accurate sedang gagal, cache lama dipakai
+   dan ditandai.
+2. Konfirmasi **peran akun** sekali per cabang: `BSI_OPS`, `KAS`, `EDC`,
+   `QRIS`, `BELANJA`, `ADMIN_BANK`, `OV`, `AR`. Akun induk ditolak; tebakan
+   ganda dikembalikan sebagai kandidat dan tidak dipilih diam-diam. Pilihan
+   disimpan di `coa_roles` dan dipakai juga oleh laporan Daily.
+3. Masukkan mutasi: tempel dari internet banking, atau pilih/seret file DOCX
+   BSI maupun CSV ekspor. Format yang dikenali: kolom `date`, `description`,
+   `amount`, `db`, `cr`.
+4. Review per tanggal. Baris EDC/QRIS/setoran/belanja/biaya admin dikenali
+   otomatis. Settlement EDC dan QRIS dihitung dari nominal masuk; rasio default
+   99% (EDC) dan 99,3% (QRIS) hanya dipakai untuk menebak gross, dan kalau
+   tebakannya tidak cocok dengan angka mutasi, gross diisi manual. Baris lain
+   dijurnal manual (satu akun lawan atau dipecah beberapa akun), atau dilewati.
+5. Unduh XLSX. Dua bentuk: **pisah header per kategori** (default) dan
+   **gabung satu header per tanggal**. File memakai sheet `Template Jurnal
+   Umum` dengan tanggal serial Excel dan format `dd/mm/yyyy`, siap diimpor ke
+   Accurate.
+
+Setiap tanggal menampilkan penanda `balance`, `cocok mutasi` (perubahan bersih
+akun BSI Ops sama dengan mutasi), atau selisihnya. Baris yang belum dijurnal
+tidak ikut ke file sampai dijurnal manual atau dilewati.
+
+Perintah yang menyertainya:
+
+```powershell
+# isi coa_roles dari pemetaan lama (sekali, sebelum halaman Jurnal dipakai)
+node --env-file=.env.local scripts/coa-seed.mjs --schema
+node --env-file=.env.local scripts/coa-seed.mjs --dry
+node --env-file=.env.local scripts/coa-seed.mjs --verify
+
+# tes logika jurnal dengan fixture nyata
+node --test scripts/test-journal.mjs
+```
+
+`--force` menimpa peran yang sudah dikonfirmasi manual. Jangan dipakai setelah
+halaman Jurnal dipakai, kecuali memang ingin kembali ke nilai lama.
+
 ## Daily kas & bank
 
 Laporan `daily-kas-bank` menarik mutasi akun Kas/Bank per tanggal dari
@@ -681,12 +739,18 @@ Laporan `daily-kas-bank` menarik mutasi akun Kas/Bank per tanggal dari
   rekening QRIS.
 - Baris **OV/AR** = SPY debit `Kas OV Diluar AR` + `Kas AR Diluar OV`.
 
-COA per cabang diambil dari `lib/coa-map.js` (hasil ekstraksi
-`Pandora-Stack/Tools/Accurate-Journal/data/accounts/*.json`). Slug yang berbeda
-dari nama file JSON (mis. `sawangan-depok`, `telukjambe`, `karawang`)
-dicocokkan lewat alias dan nama cabang oleh `resolveCoa`. Di form Daily pilih
-rentang tanggal (maksimal 31 hari) dan cabang lewat checkbox; `mgi-lima` tidak
-termasuk cabang daily.
+COA per cabang dibaca dari tabel `coa_roles` (peran yang dikonfirmasi di
+halaman Jurnal). Selama sebuah cabang belum punya enam peran daily yang lengkap
+(`KAS`, `EDC`, `BSI_OPS`, `QRIS`, `OV`, `AR`), `api/daily.js` memakai
+`resolveCoa` dari `lib/coa-map.js` sebagai jaring pengaman supaya angka lama
+tidak bergerak. Isi `coa_roles` untuk semua cabang dengan
+`scripts/coa-seed.mjs` (lihat bagian Jurnal BSI), lalu konfirmasi di halaman
+Jurnal; setelah itu `lib/coa-map.js` bisa dipensiunkan.
+
+Slug di `lib/coa-map.js` yang berbeda dari nama file JSON lama (mis.
+`sawangan-depok`, `telukjambe`, `karawang`) dicocokkan lewat alias dan nama
+cabang oleh `resolveCoa`. Di form Daily pilih rentang tanggal (maksimal 31
+hari) dan cabang lewat checkbox; `mgi-lima` tidak termasuk cabang daily.
 
 Nama file unduhan: `Audit Uang Masuk DD-MM-YYYY.xlsx`. Untuk rentang:
 `Audit Uang Masuk DD-MM-YYYY - DD-MM-YYYY.xlsx`.

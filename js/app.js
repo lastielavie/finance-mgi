@@ -12,6 +12,7 @@ import {
 import { arDateLabel, buildArWorkbook } from '../lib/ar-export.js';
 import { buildDailyWorkbook } from '../lib/daily-export.js';
 import { buildInvoiceDetailWorkbook } from '../lib/invoice-export.js';
+import { disposeJournalPage, renderJournalPage } from './journal.js';
 
 const main = document.getElementById('main');
 const dialog = document.getElementById('connect-dialog');
@@ -1027,6 +1028,13 @@ function renderDetail(id) {
     return;
   }
 
+  // Jurnal punya halaman sendiri: input statement, review, lalu ekspor.
+  // Modulnya dipisah supaya app.js tetap urusan katalog dan laporan baca-saja.
+  if (report.custom === 'journal') {
+    renderJournalPage(main);
+    return;
+  }
+
   main.innerHTML = `<div class="detail">
     <div class="detail__head">
       <a class="btn btn--quiet detail__back" href="${listHash()}"><span aria-hidden="true">&larr;</span> Kembali ke daftar laporan</a>
@@ -1050,6 +1058,10 @@ function render() {
   state.recap = { status: 'idle' };
   const route = currentRoute();
   state.group = route.view === 'list' ? route.group : state.group;
+
+  if (!(route.view === 'detail' && reportById(route.id)?.custom === 'journal')) {
+    disposeJournalPage();
+  }
 
   if (route.view === 'detail') {
     const report = reportById(route.id);

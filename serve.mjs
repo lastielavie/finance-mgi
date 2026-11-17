@@ -36,6 +36,7 @@ async function getApiHandlers() {
       const daily = (await import('./api/daily.js')).default;
       const sync = (await import('./api/sync.js')).default;
       const autosync = (await import('./api/autosync.js')).default;
+      const coa = (await import('./api/coa.js')).default;
       const login = (await import('./api/login.js')).default;
       const logout = (await import('./api/logout.js')).default;
       const session = (await import('./api/session.js')).default;
@@ -48,6 +49,7 @@ async function getApiHandlers() {
         '/api/daily': daily,
         '/api/sync': sync,
         '/api/autosync': autosync,
+        '/api/coa': coa,
         '/api/login': login,
         '/api/logout': logout,
         '/api/session': session

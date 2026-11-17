@@ -89,3 +89,29 @@ create table if not exists sync_runs (
   rows_written integer not null default 0,
   detail jsonb
 );
+
+-- COA per cabang, hasil tarikan glaccount/list.do. Dipakai halaman Jurnal dan
+-- laporan Daily kas & bank. fetched_at menentukan cache masih segar atau tidak.
+create table if not exists coa_accounts (
+  branch text not null,
+  code text not null,
+  name text not null,
+  account_type text,
+  is_parent boolean not null default false,
+  fetched_at timestamptz not null default now(),
+  primary key (branch, code)
+);
+
+create index if not exists coa_accounts_branch_parent_idx on coa_accounts (branch) where is_parent = false;
+
+-- Pemetaan peran akun per cabang. Satu baris per peran; diisi sekali saat
+-- cabang pertama kali dipakai, dipakai ulang oleh jurnal dan daily.
+create table if not exists coa_roles (
+  branch text not null,
+  role text not null,
+  code text not null,
+  account_name text,
+  source text not null default 'manual',
+  updated_at timestamptz not null default now(),
+  primary key (branch, role)
+);

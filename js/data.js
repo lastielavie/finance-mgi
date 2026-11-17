@@ -2,7 +2,8 @@
 // yang akan tampil, supaya integrasi Accurate.id punya target jelas.
 export const GROUPS = [
   { id: 'penjualan', title: 'Penjualan' },
-  { id: 'kas-bank', title: 'Kas & Bank' }
+  { id: 'kas-bank', title: 'Kas & Bank' },
+  { id: 'jurnal', title: 'Jurnal' }
 ];
 
 export const REPORTS = [
@@ -45,5 +46,17 @@ export const REPORTS = [
     dateType: 'range',
     itemDetail: false,
     daily: true
+  },
+  {
+    id: 'jurnal-bsi',
+    title: 'Jurnal BSI',
+    group: 'jurnal',
+    module: 'Jurnal',
+    summary: 'Susun jurnal umum dari mutasi bank BSI, lalu unduh template impor Accurate. Statement tetap di browser.',
+    columns: ['Tanggal', 'Kategori', 'Akun debit', 'Akun kredit', 'Nominal', 'Status'],
+    cadence: 'Harian',
+    dateType: 'none',
+    custom: 'journal',
+    branchPicker: true
   }
 ];
