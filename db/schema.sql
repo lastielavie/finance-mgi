@@ -29,7 +29,7 @@ alter table invoices add column if not exists last_update timestamptz;
 
 -- Faktur yang rinciannya gagal ditarik dicatat percobaannya supaya tidak
 -- menjadi antrean abadi; setelah beberapa kali gagal faktur dikeluarkan dari
--- hitungan "belum tersinkron" dan dicoba lagi sehari kemudian.
+-- hitungan "belum tersinkron" dan dicoba lagi sejam kemudian.
 alter table invoices add column if not exists items_attempts integer not null default 0;
 alter table invoices add column if not exists items_error text;
 alter table invoices add column if not exists items_error_at timestamptz;

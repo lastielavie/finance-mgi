@@ -608,9 +608,15 @@ Batasan:
 - Faktur yang gagal ditarik dicatat di kolom `items_attempts` + `items_error`.
   Setelah 3 percobaan (`SYNC_ITEM_MAX_ATTEMPTS`) faktur tidak lagi dihitung
   sebagai "belum tersinkron", sehingga tanda **sementara** berhenti menyala;
-  nomornya tetap disebut di panel sebagai **gagal ditarik**
-  dan dicoba lagi otomatis sehari kemudian. Percobaan di-reset ke nol kalau
-  header faktur berubah di Accurate.
+  nomornya tetap disebut di panel sebagai **gagal ditarik** dan dicoba lagi
+  otomatis 15 menit kemudian (`SYNC_ITEM_RETRY_MINUTES`, default 15). Percobaan
+  di-reset ke nol kalau header faktur berubah di Accurate.
+- Faktur yang sudah **dihapus di Accurate** dikenali dari jawaban "tidak
+  ditemukan" saat rinciannya ditarik, lalu barisnya (beserta itemnya) dihapus
+  dari cache. Jadi faktur yang sudah tidak ada tidak lagi muncul sebagai
+  peringatan **gagal ditarik** maupun ikut di daftar/rekap. Kalau ternyata
+  Accurate hanya salah sesaat, tarikan daftar faktur berikutnya memasukkannya
+  lagi.
 - Rekap membaca cache; tidak ada tarikan ulang seluruh laporan, supaya 19 cabang
   tetap muat dalam batas waktu fungsi serverless. Parameter `sync=0` mematikan
   kedua tarikan bantuan di atas (dipakai untuk memeriksa isi cache apa adanya).

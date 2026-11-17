@@ -731,7 +731,7 @@ function recapMarkup(report) {
 
     const numbers = (branch.failedNumbers ?? []).join(', ');
     warnings.push(
-      `${branch.name}: ${branch.failedItems} faktur gagal ditarik rinciannya${numbers ? ` (${numbers})` : ''}. Rekap di bawah belum menghitung barang dari faktur itu; dicoba ulang otomatis besok.`
+      `${branch.name}: ${branch.failedItems} faktur gagal ditarik rinciannya${numbers ? ` (${numbers})` : ''}. Rekap di bawah belum menghitung barang dari faktur itu; dicoba ulang otomatis nanti.`
     );
   }
 
