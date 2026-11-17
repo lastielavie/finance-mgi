@@ -59,6 +59,7 @@ const state = {
   filter: 'all',
   search: '',
   mode: 'multi',
+  expanded: false,
   busy: '',
   errors: [],
   notices: [],
@@ -73,6 +74,20 @@ let coaToken = 0;
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[char]));
+
+// Ikon garis 24px, satu gaya dengan tombol kecil di kartu.
+const ICON_PATHS = {
+  back: '<path d="M19 12H5m0 0 6-6m-6 6 6 6"/>',
+  upload: '<path d="M12 16V4m0 0-4 4m4-4 4 4M5 20h14"/>',
+  expand: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>',
+  download: '<path d="M12 4v12m0 0 4-4m-4 4-4-4M5 20h14"/>',
+  clipboard: '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/>',
+  trash: '<path d="M4 7h16M10 4h4M9 7v13h6V7"/>'
+};
+
+const icon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[name]}</svg>`;
+
+const iconButton = (action, name, label, extra = '') => `<button type="button" class="jicon" data-journal-action="${action}" title="${esc(label)}" aria-label="${esc(label)}"${extra}>${icon(name)}</button>`;
 
 const money = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
 const formatMoney = (value) => (Number.isFinite(value) ? money.format(value) : '—');
@@ -371,8 +386,10 @@ function documentTableMarkup(doc) {
 
 function reviewMarkup() {
   if (!state.documents.length) {
-    return `<div class="state">
-      <p class="state__text">Belum ada mutasi. Tempel teks, pilih file DOCX/CSV, atau seret file ke kotak di atas.</p>
+    return `<div class="jreview">
+      <div class="state">
+        <p class="state__text">Belum ada mutasi. Tempel teks di kotak atas, pakai ikon unggah, atau seret file DOCX/CSV.</p>
+      </div>
     </div>`;
   }
 
@@ -389,16 +406,12 @@ function reviewMarkup() {
   const doc = currentDocument();
 
   return `<div class="jreview">
-    <div class="jtabs">${tabs}</div>
-    <div class="jreview__toolbar">
-      <label class="jfield">
-        <span>Cari</span>
-        <input class="field__input" type="search" data-journal-input="search" value="${esc(state.search)}" placeholder="keterangan atau FT number">
-      </label>
-      <label class="jfield">
-        <span>Tampilkan</span>
-        <select class="field__input" data-journal-input="filter">
-          ${[['all', 'Semua'], ['pending', 'Belum dijurnal'], ['auto', 'Otomatis'], ['manual', 'Manual']]
+    <div class="jreview__head">
+      <div class="jtabs">${tabs}</div>
+      <label class="jctrl jctrl--filter">
+        <span class="visually-hidden">Tampilkan</span>
+        <select class="jinput" data-journal-input="filter">
+          ${[['all', 'Semua baris'], ['pending', 'Belum dijurnal'], ['auto', 'Otomatis'], ['manual', 'Manual']]
             .map(([value, label]) => `<option value="${value}"${state.filter === value ? ' selected' : ''}>${label}</option>`)
             .join('')}
         </select>
@@ -451,17 +464,10 @@ function reviewBodyMarkup(doc, computed) {
       <div class="jsummary__flags">${balance}${reconcile}</div>
     </div>
     <div class="jexport">
-      <label class="jfield">
-        <span>Bentuk file</span>
-        <select class="field__input" data-journal-input="mode">
-          <option value="multi"${state.mode === 'multi' ? ' selected' : ''}>Pisah header per kategori</option>
-          <option value="single"${state.mode === 'single' ? ' selected' : ''}>Gabung satu header per tanggal</option>
-        </select>
-      </label>
       <button type="button" class="btn" data-journal-action="export-date"${computed.error ? ' disabled' : ''}>Unduh tanggal ini</button>
       <button type="button" class="btn btn--quiet" data-journal-action="export-all">Unduh semua tanggal</button>
+      <p class="jhint">Nama file: <code>${esc(exportPreview())}</code></p>
     </div>
-    <p class="jhint">Nama file: <code>${esc(exportPreview())}</code></p>
   </div>`;
 }
 
@@ -474,6 +480,24 @@ function exportMessagesMarkup() {
 
 // Ganti hanya isi review, supaya kotak cari dan pilihan filter tidak kehilangan
 // fokus setiap kali satu baris dijurnal atau difilter.
+// Tombol unduh dan hitungan baris hidup di luar [data-review-body], jadi
+// keadaannya disamakan sendiri tiap kali review diganti.
+function refreshToolbarState() {
+  if (!root) return;
+  const active = currentDocument();
+  const download = root.querySelector('[data-journal-action="download"]');
+  if (download) download.disabled = !active || Boolean(computeDocument(active).error);
+  const clear = root.querySelector('[data-journal-action="clear-rows"]');
+  if (clear) clear.disabled = !state.rows.length && !state.pasteText.trim();
+  const parse = root.querySelector('[data-journal-action="parse-paste"]');
+  if (parse) parse.disabled = !state.pasteText.trim();
+  const status = root.querySelector('[data-mutasi-status]');
+  if (status && state.rows.length) {
+    const ready = state.documents.filter((doc) => !computeDocument(doc).error).length;
+    status.textContent = `${state.rows.length} baris · ${state.documents.length} tanggal · ${ready} siap diekspor`;
+  }
+}
+
 function refreshReview(focusSelector = null) {
   if (!root) return;
   const host = root.querySelector('[data-review-body]');
@@ -483,6 +507,7 @@ function refreshReview(focusSelector = null) {
     return;
   }
   host.innerHTML = reviewBodyMarkup(doc, computeDocument(doc));
+  refreshToolbarState();
   if (focusSelector) {
     const target = host.querySelector(focusSelector);
     if (target) {
@@ -508,51 +533,63 @@ function readyDocuments() {
   });
 }
 
+function mutasiStatusMarkup() {
+  if (!state.rows.length) {
+    return '<p class="jhint jhint--inline" data-mutasi-status>Tempel teks mutasi di kotak atas, atau seret file DOCX/CSV ke kotaknya. Berkas dibaca di browser ini dan tidak diunggah.</p>';
+  }
+  const ready = state.documents.filter((doc) => !computeDocument(doc).error).length;
+  return `<p class="jhint jhint--inline" data-mutasi-status>${state.rows.length} baris · ${state.documents.length} tanggal · ${ready} siap diekspor</p>`;
+}
+
 function inputPanelMarkup() {
   const configured = state.branches.filter((branch) => branch.configured);
-  const options = configured.map((branch) => (
+  const branchOptions = configured.map((branch) => (
     `<option value="${esc(branch.id)}"${branch.id === state.branch ? ' selected' : ''}>${esc(branch.name)}</option>`
   )).join('');
+  const active = currentDocument();
+  const canExport = Boolean(active) && !computeDocument(active).error;
 
-  return `<section class="panel jpanel">
-    <p class="panel__label">Langkah 1</p>
-    <h2 class="panel__title">Cabang & COA</h2>
-    <p class="panel__text">COA ditarik langsung dari Accurate cabang ini. Tidak ada daftar akun yang disimpan di file.</p>
-    <div class="jrow">
-      <label class="jfield jfield--grow">
-        <span>Cabang</span>
-        <select class="field__input" data-journal-input="branch">
+  return `<div class="jpane">
+    <div class="jpaste" data-drop>
+      <textarea class="jpaste__input" rows="${state.expanded ? 16 : 4}" data-journal-input="paste" spellcheck="false" aria-label="Teks mutasi BSI" placeholder="Paste bank statement data here…">${esc(state.pasteText)}</textarea>
+    </div>
+    <div class="jbar">
+      <div class="jbar__icons">
+        ${iconButton('upload', 'upload', 'Pilih file DOCX atau CSV')}
+        ${iconButton('expand', 'expand', state.expanded ? 'Kecilkan kotak' : 'Perbesar kotak', ` aria-pressed="${state.expanded}"`)}
+        ${iconButton('download', 'download', 'Unduh XLSX tanggal aktif', canExport ? '' : ' disabled')}
+        ${iconButton('clipboard', 'clipboard', 'Tempel dari clipboard')}
+        ${iconButton('clear-rows', 'trash', 'Kosongkan mutasi', state.rows.length ? '' : ' disabled')}
+      </div>
+      <input type="file" accept=".docx,.csv,text/csv" multiple data-journal-input="files" hidden>
+      <label class="jctrl">
+        <span class="visually-hidden">Cari transaksi</span>
+        <input class="jinput" type="search" data-journal-input="search" value="${esc(state.search)}" placeholder="Cari keterangan atau FT">
+      </label>
+      <label class="jctrl">
+        <span class="visually-hidden">Cabang</span>
+        <select class="jinput" data-journal-input="branch">
           <option value="">— pilih cabang —</option>
-          ${options}
+          ${branchOptions}
+        </select>
+      </label>
+      <label class="jctrl">
+        <span class="visually-hidden">Bentuk file</span>
+        <select class="jinput" data-journal-input="mode">
+          <option value="multi"${state.mode === 'multi' ? ' selected' : ''}>Pisah Header (Mode 2)</option>
+          <option value="single"${state.mode === 'single' ? ' selected' : ''}>Satu Header per tanggal</option>
         </select>
       </label>
     </div>
-    ${coaStatusMarkup()}
-    ${rolePanelMarkup()}
-  </section>
-
-  <section class="panel jpanel">
-    <p class="panel__label">Langkah 2</p>
-    <h2 class="panel__title">Mutasi bank BSI</h2>
-    <p class="panel__text">Tempel dari internet banking, atau pilih file DOCX/CSV. File diproses di browser ini dan tidak diunggah.</p>
-    <div class="jdrop" data-drop>
-      <p><strong>Seret file ke sini</strong> atau <label class="jlink">pilih file<input type="file" accept=".docx,.csv,text/csv" multiple data-journal-input="files" hidden></label></p>
-      <p class="jhint">DOCX mutasi BSI, CSV ekspor, atau keduanya sekaligus.</p>
-    </div>
-    <label class="jfield">
-      <span>Atau tempel teks mutasi</span>
-      <textarea class="field__input jtextarea" rows="6" data-journal-input="paste" placeholder="2026-11-15 02:38:00&#9;FT2631910FTB&#9;...&#9;IDR&#9;495,000.00&#9;&#9;CR&#9;71,168,443.71">${esc(state.pasteText)}</textarea>
-    </label>
-    <div class="jrow">
-      <button type="button" class="btn" data-journal-action="parse-paste"${state.busy === 'parse' ? ' disabled' : ''}>
-        ${state.busy === 'parse' ? 'Membaca…' : 'Baca mutasi'}
-      </button>
-      <button type="button" class="btn btn--quiet" data-journal-action="clear-rows"${state.rows.length ? '' : ' disabled'}>Kosongkan</button>
-      <span class="jhint">${state.rows.length ? `${state.rows.length} baris · ${state.documents.length} tanggal` : 'belum ada baris'}</span>
+    <div class="jmeta">
+      ${coaStatusMarkup()}
+      ${mutasiStatusMarkup()}
+      <button type="button" class="jlinkbtn" data-journal-action="parse-paste"${state.pasteText.trim() ? '' : ' disabled'}>Baca mutasi</button>
     </div>
     ${state.notices.map((notice) => `<p class="jnote">${esc(notice)}</p>`).join('')}
     ${state.errors.map((error) => `<p class="jnote jnote--error">${esc(error)}</p>`).join('')}
-  </section>`;
+    ${rolePanelMarkup()}
+  </div>`;
 }
 
 function dialogMarkup() {
@@ -598,23 +635,15 @@ function dialogMarkup() {
 }
 
 function pageMarkup() {
-  return `<div class="detail detail--journal">
-    <div class="detail__head">
-      <a class="btn btn--quiet detail__back" href="#/"><span aria-hidden="true">&larr;</span> Kembali ke daftar laporan</a>
-      <p class="detail__group">Kelompok Jurnal</p>
-      <h1 class="detail__title" tabindex="-1">Jurnal BSI</h1>
-      <p class="detail__lede">Susun jurnal umum dari mutasi BSI, lalu unduh template impor Accurate. Statement tidak dikirim ke server.</p>
+  return `<section class="jcard">
+    <div class="jcard__head">
+      <a class="jicon jicon--back" href="#/" title="Kembali ke daftar laporan" aria-label="Kembali ke daftar laporan">${icon('back')}</a>
+      <h1 class="jcard__title" tabindex="-1">Jurnal BSI</h1>
     </div>
-    <div class="jgrid">
-      ${inputPanelMarkup()}
-      <section class="panel jpanel jpanel--wide">
-        <p class="panel__label">Langkah 3</p>
-        <h2 class="panel__title">Review & ekspor</h2>
-        ${reviewMarkup()}
-      </section>
-    </div>
-    ${dialogMarkup()}
-  </div>`;
+    ${inputPanelMarkup()}
+    ${reviewMarkup()}
+  </section>
+  ${dialogMarkup()}`;
 }
 
 function render() {
@@ -736,6 +765,22 @@ function parsePasteInput() {
   state.notices = [`${rows.length} baris terbaca dari teks.`];
   state.pasteText = '';
   render();
+}
+
+async function pasteFromClipboard() {
+  try {
+    const text = await navigator.clipboard.readText();
+    if (!text.trim()) {
+      state.errors = ['Clipboard kosong.'];
+      render();
+      return;
+    }
+    state.pasteText = text;
+    parsePasteInput();
+  } catch {
+    state.errors = ['Browser tidak mengizinkan baca clipboard. Tempel dengan Ctrl+V di kotak atas.'];
+    render();
+  }
 }
 
 function openDialog(rowKey) {
@@ -889,10 +934,23 @@ function bindEvents() {
     if (action === 'reload-coa') loadCoa({ refresh: true });
     if (action === 'save-roles') saveRoles();
     if (action === 'parse-paste') parsePasteInput();
+    if (action === 'upload') {
+      const input = root.querySelector('[data-journal-input="files"]');
+      if (input) input.click();
+    }
+    if (action === 'expand') {
+      state.expanded = !state.expanded;
+      render();
+      const textarea = root.querySelector('[data-journal-input="paste"]');
+      if (textarea) textarea.focus();
+    }
+    if (action === 'download') exportDocument(state.activeDate);
+    if (action === 'clipboard') pasteFromClipboard();
     if (action === 'clear-rows') {
       state.rows = [];
       state.documents = [];
       state.activeDate = '';
+      state.pasteText = '';
       state.notices = [];
       state.errors = [];
       render();
@@ -936,7 +994,10 @@ function bindEvents() {
 
   root.addEventListener('input', (event) => {
     const target = event.target;
-    if (target.matches('[data-journal-input="paste"]')) state.pasteText = target.value;
+    if (target.matches('[data-journal-input="paste"]')) {
+      state.pasteText = target.value;
+      refreshToolbarState();
+    }
     if (target.matches('[data-journal-input="search"]')) {
       state.search = target.value;
       refreshReview();
@@ -971,7 +1032,7 @@ function bindEvents() {
 
     if (target.matches('[data-journal-input="mode"]')) {
       state.mode = target.value;
-      refreshReview('[data-journal-input="mode"]');
+      refreshReview();
       return;
     }
 
@@ -1016,6 +1077,17 @@ function bindEvents() {
     }
   });
 
+  root.addEventListener('paste', (event) => {
+    if (!event.target.matches('[data-journal-input="paste"]')) return;
+    // Isi textarea baru terbaca setelah event paste selesai.
+    setTimeout(() => {
+      const textarea = root?.querySelector('[data-journal-input="paste"]');
+      if (!textarea) return;
+      state.pasteText = textarea.value;
+      parsePasteInput();
+    }, 0);
+  });
+
   root.addEventListener('dragover', (event) => {
     if (!event.target.closest('[data-drop]')) return;
     event.preventDefault();
@@ -1032,6 +1104,12 @@ function bindEvents() {
     if (event.key === 'Escape' && state.dialog) {
       event.preventDefault();
       closeDialog();
+      return;
+    }
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+      if (!event.target.matches('[data-journal-input="paste"]')) return;
+      event.preventDefault();
+      parsePasteInput();
     }
   });
 }

@@ -1,22 +1,132 @@
 /* Halaman Jurnal BSI.
-   Memakai token warna dan tipografi css/app.css supaya tetap satu keluarga
-   dengan katalog laporan. Angka memakai mono tabular agar kolom nominal rata. */
+   Bentuknya mengikuti tool Accurate Journal: satu kartu putih dengan judul,
+   kotak tempel, baris ikon, lalu review di bawahnya. Angka memakai mono
+   tabular agar kolom nominal rata. */
 
 .journal { max-width: var(--max); margin: 0 auto; }
 
-.jgrid {
-  display: grid;
-  gap: 18px;
-  align-items: start;
+.jcard {
+  background: #fff;
+  border: 1px solid #e4e6ea;
+  border-radius: 16px;
+  padding: 22px 26px 26px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 14px 34px rgba(16, 24, 40, 0.06);
 }
 
-.jpanel { display: block; }
-.jpanel--wide { min-width: 0; }
-
-@media (min-width: 1020px) {
-  .jgrid { grid-template-columns: 360px minmax(0, 1fr); }
-  .jpanel--wide { grid-column: 2; grid-row: 1 / span 2; }
+.jcard__head { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+.jcard__title {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #1667d9;
 }
+.jcard__title:focus { outline: none; }
+
+/* ---------- tombol ikon dan bilah alat ---------- */
+
+.jicon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid #dadce0;
+  border-radius: 10px;
+  background: #fff;
+  color: #3c4043;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.jicon:hover { background: #f1f3f4; }
+.jicon svg { width: 19px; height: 19px; }
+.jicon[disabled] { opacity: 0.4; cursor: not-allowed; }
+.jicon[aria-pressed='true'] { background: #e8f0fe; border-color: #a8c7fa; color: #1667d9; }
+
+.jpane { display: block; }
+
+.jpaste {
+  padding: 4px;
+  border: 1px solid #dadce0;
+  border-radius: 10px;
+  background: #fff;
+}
+.jpaste:hover { border-color: #bdc1c6; }
+.jpaste:focus-within { border-color: #1667d9; box-shadow: 0 0 0 3px rgba(22, 103, 217, 0.12); }
+
+.jpaste__input {
+  display: block;
+  width: 100%;
+  min-height: 92px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+  resize: vertical;
+}
+.jpaste__input:focus { outline: none; }
+.jpaste__input::placeholder {
+  color: #5f6368;
+  font-family: var(--sans);
+  font-size: 13.5px;
+}
+
+.jbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+.jbar__icons { display: flex; gap: 6px; }
+
+.jctrl { display: block; min-width: 0; flex: 0 1 auto; }
+.jinput {
+  height: 40px;
+  min-width: 0;
+  padding: 0 12px;
+  border: 1px solid #dadce0;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 13.5px;
+}
+.jinput:focus { outline: none; border-color: #1667d9; box-shadow: 0 0 0 3px rgba(22, 103, 217, 0.12); }
+.jbar input.jinput { width: 198px; }
+.jbar select.jinput { width: 186px; cursor: pointer; }
+
+.jmeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #eceef1;
+}
+.jmeta > .jnote { flex: 1 1 100%; margin: 0; }
+.jhint--inline { margin: 0; }
+.jlinkbtn {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1667d9;
+  font: inherit;
+  font-size: 12.5px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.jlinkbtn[disabled] { color: #9aa0a6; text-decoration: none; cursor: default; }
 
 .jrow {
   display: flex;
@@ -39,16 +149,6 @@
   color: var(--ink-soft);
 }
 .jfield--grow { flex: 1 1 100%; }
-
-.jtextarea {
-  min-height: 132px;
-  resize: vertical;
-  font-family: var(--mono);
-  font-size: 12.5px;
-  line-height: 1.5;
-  white-space: pre;
-  overflow-x: auto;
-}
 
 .jhint {
   margin: 8px 0 0;
@@ -79,22 +179,23 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--rule);
-  font-size: 13px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 12px;
+  color: var(--ink-soft);
 }
 .jcoa p { margin: 0; }
 .jcoa .jnote { flex: 1 1 100%; margin-top: 4px; }
+.jcoa .btn--small { padding: 3px 8px; }
 
 /* ---------- peran akun ---------- */
 
 .jroles {
-  margin-top: 14px;
-  border-top: 1px solid var(--rule);
-  padding-top: 10px;
+  margin-top: 12px;
+  border-top: 1px solid #eceef1;
+  padding-top: 8px;
 }
 .jroles > summary {
   display: flex;
@@ -107,7 +208,7 @@
   padding: 4px 0;
 }
 .jroles__hint { margin: 6px 0 10px; font-size: 12.5px; color: var(--ink-soft); }
-.jroles__grid { display: grid; gap: 12px; }
+.jroles__grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
 .jroles__actions { margin-top: 14px; display: flex; justify-content: flex-end; }
 
 .jrole__head {
@@ -145,33 +246,27 @@
 .jbadge--manual { background: #e9eef7; color: #23406b; border-color: #bccbe0; }
 .jbadge--pending { background: #fbf3de; color: #6a4a08; border-color: #e6d3a2; }
 
-/* ---------- unggah ---------- */
-
-.jdrop {
-  margin: 10px 0 14px;
-  padding: 18px 14px;
-  border: 1px dashed var(--rule-strong);
-  background: var(--paper);
-  text-align: center;
-  font-size: 13.5px;
-}
-.jdrop p { margin: 0; }
-.jdrop .jhint { margin-top: 4px; }
-.jlink {
-  color: var(--green);
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 /* ---------- review ---------- */
 
+.jreview {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid #eceef1;
+}
+.jreview__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.jctrl--filter { flex: none; }
 .jtabs {
   display: flex;
   gap: 6px;
   overflow-x: auto;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--rule);
-  margin-bottom: 12px;
+  flex: 1 1 420px;
 }
 .jtab {
   display: flex;
@@ -179,27 +274,21 @@
   gap: 2px;
   min-width: 108px;
   padding: 8px 12px;
-  border: 1px solid var(--rule);
-  background: var(--paper);
+  border: 1px solid #dadce0;
+  border-radius: 10px;
+  background: #fff;
   color: var(--ink-soft);
   text-align: left;
   cursor: pointer;
 }
+.jtab:hover { background: #f8f9fa; }
 .jtab.is-active {
-  background: var(--paper-2);
-  border-color: var(--green);
-  color: var(--ink);
-  box-shadow: inset 0 -3px 0 var(--green);
+  background: #e8f0fe;
+  border-color: #a8c7fa;
+  color: #174ea6;
 }
 .jtab__date { font-weight: 600; font-size: 13.5px; }
 .jtab__meta { font-size: 11.5px; }
-
-.jreview__toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 10px;
-}
 
 .jchips {
   display: grid;
@@ -209,9 +298,10 @@
 }
 .jchip {
   padding: 10px 12px;
-  border: 1px solid var(--rule);
+  border: 1px solid #e4e6ea;
   border-left: 3px solid var(--rule-strong);
-  background: var(--paper);
+  border-radius: 0 10px 10px 0;
+  background: #fbfcfd;
   font-size: 12.5px;
   display: flex;
   flex-direction: column;
@@ -257,8 +347,9 @@
   align-items: center;
   margin-top: 14px;
   padding: 12px 14px;
-  border: 1px solid var(--rule);
-  background: var(--paper);
+  border: 1px solid #e4e6ea;
+  border-radius: 10px;
+  background: #f8f9fb;
   font-size: 12.5px;
 }
 .jsummary > div { display: flex; flex-direction: column; gap: 2px; }
@@ -269,13 +360,26 @@
 .jexport {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   gap: 10px;
   margin-top: 14px;
   padding-top: 12px;
-  border-top: 1px solid var(--rule);
+  border-top: 1px solid #eceef1;
 }
-.jexport .jfield { flex: 1 1 240px; max-width: 340px; }
+.jexport .jhint { flex: 1 1 240px; margin: 0; }
+
+/* Input bawaan app.css bergaya garis bawah; di kartu putih ini pakai kotak. */
+.journal .field__input {
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid #dadce0;
+  border-radius: 10px;
+  background: #fff;
+}
+.journal .field__input:focus {
+  border-color: #1667d9;
+  box-shadow: 0 0 0 3px rgba(22, 103, 217, 0.12);
+}
 
 /* ---------- dialog jurnal manual ---------- */
 
@@ -317,6 +421,17 @@
   color: var(--ink-soft);
 }
 .jcheck input { width: 16px; height: 16px; accent-color: var(--green); }
+
+@media (max-width: 760px) {
+  .jcard { padding: 16px 14px 18px; border-radius: 14px; }
+  .jcard__title { font-size: 21px; }
+  .jbar { gap: 6px; }
+  .jbar input.jinput,
+  .jbar select.jinput { width: 100%; }
+  .jctrl { flex: 1 1 180px; }
+  .jmeta { gap: 6px 10px; }
+  .jlinkbtn { margin-left: 0; }
+}
 
 @media (max-width: 640px) {
   .jsplit { grid-template-columns: minmax(0, 1fr); }
