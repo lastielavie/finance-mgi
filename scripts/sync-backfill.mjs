@@ -37,9 +37,12 @@ function log(event) {
 
 async function applySchema() {
   const text = await readFile(join(root, 'db', 'schema.sql'), 'utf8');
+  // Komentar dibuang dulu, baru dipecah per ';'. Kalau dipecah dulu, tanda ';'
+  // di dalam komentar memotong statement jadi dua dan sisanya bukan SQL valid.
   const statements = text
+    .replace(/--[^\n]*/g, '')
     .split(';')
-    .map((statement) => statement.replace(/^\s*--.*$/gm, '').trim())
+    .map((statement) => statement.trim())
     .filter(Boolean);
 
   for (const statement of statements) {

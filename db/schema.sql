@@ -104,8 +104,8 @@ create table if not exists coa_accounts (
 
 create index if not exists coa_accounts_branch_parent_idx on coa_accounts (branch) where is_parent = false;
 
--- Pemetaan peran akun per cabang. Satu baris per peran; diisi sekali saat
--- cabang pertama kali dipakai, dipakai ulang oleh jurnal dan daily.
+-- Pemetaan peran akun per cabang. Satu baris per peran, diisi sekali saat
+-- cabang pertama kali dipakai, lalu dipakai ulang oleh jurnal dan daily.
 create table if not exists coa_roles (
   branch text not null,
   role text not null,

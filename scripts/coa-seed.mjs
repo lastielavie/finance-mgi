@@ -47,9 +47,12 @@ const normalize = (value) => String(value ?? '').replace(/\s+/g, ' ').trim().toL
 
 async function applySchema() {
   const text = await readFile(join(root, 'db', 'schema.sql'), 'utf8');
+  // Komentar dibuang dulu, baru dipecah per ';'. Kalau dipecah dulu, tanda ';'
+  // di dalam komentar memotong statement jadi dua dan sisanya bukan SQL valid.
   const statements = text
+    .replace(/--[^\n]*/g, '')
     .split(';')
-    .map((statement) => statement.replace(/^\s*--.*$/gm, '').trim())
+    .map((statement) => statement.trim())
     .filter(Boolean);
 
   for (const statement of statements) await db().query(statement);
@@ -104,6 +107,18 @@ async function main() {
     const existing = await readRoles(slug);
     const payload = {};
     const kept = [];
+    const renamed = [];
+
+    // Nama diambil dari COA live, bukan dari coa-map.js yang bisa basi. Kalau
+    // nama lama disimpan apa adanya, halaman Jurnal menandainya "renamed" dan
+    // minta konfirmasi padahal akunnya sama.
+    let byCode = new Map();
+    try {
+      const accounts = await fetchCoaFromAccurate(slug);
+      byCode = new Map(accounts.map((account) => [account.code, account]));
+    } catch (error) {
+      log({ event: 'coa-gagal', branch: slug, detail: error.message });
+    }
 
     for (const [key, role] of Object.entries(ROLE_MAP)) {
       const entry = mapping[key];
@@ -112,8 +127,14 @@ async function main() {
         kept.push(role);
         continue;
       }
-      payload[role] = { code: entry.code, name: entry.name };
+      const live = byCode.get(entry.code);
+      payload[role] = { code: entry.code, name: live?.name ?? entry.name };
+      if (live && normalize(live.name) !== normalize(entry.name)) {
+        renamed.push({ role, code: entry.code, from: entry.name, to: live.name });
+      }
     }
+
+    if (renamed.length) log({ event: 'name-dari-coa', branch: slug, roles: renamed });
 
     if (kept.length) {
       skipped += kept.length;
