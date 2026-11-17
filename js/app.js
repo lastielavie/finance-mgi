@@ -34,6 +34,11 @@ const state = {
 const esc = (value) =>
   String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 
+const clip = (value, max) => {
+  const text = String(value ?? '').replace(/\s+/g, ' ').trim();
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+};
+
 const groupTitle = (id) => GROUPS.find((group) => group.id === id)?.title ?? id;
 const reportById = (id) => REPORTS.find((report) => report.id === id);
 const inGroup = (id) => REPORTS.filter((report) => report.group === id).length;
@@ -724,14 +729,16 @@ function recapMarkup(report) {
   }
 
   // Faktur yang sudah dicoba berkali-kali tapi tetap gagal dikeluarkan dari
-  // antrean supaya tanda sementara tidak menyala selamanya; nomornya tetap
-  // disebut karena rekap dihitung tanpa barang dari faktur tersebut.
+  // antrean supaya tanda sementara tidak menyala selamanya; nomor dan pesan
+  // dari Accurate tetap disebut karena rekap dihitung tanpa barang faktur itu.
   for (const branch of data.branches ?? []) {
     if (!branch.covered || !branch.failedItems) continue;
 
-    const numbers = (branch.failedNumbers ?? []).join(', ');
+    const details = (branch.failedDetails ?? [])
+      .map((entry) => (entry.error ? `${entry.number}: ${clip(entry.error, 120)}` : entry.number))
+      .join('; ');
     warnings.push(
-      `${branch.name}: ${branch.failedItems} faktur gagal ditarik rinciannya${numbers ? ` (${numbers})` : ''}. Rekap di bawah belum menghitung barang dari faktur itu; dicoba ulang otomatis nanti.`
+      `${branch.name}: ${branch.failedItems} faktur gagal ditarik rinciannya${details ? ` (${details})` : ''}. Rekap di bawah belum menghitung barang dari faktur itu; dicoba ulang otomatis nanti.`
     );
   }
 

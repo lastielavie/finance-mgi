@@ -608,9 +608,10 @@ Batasan:
 - Faktur yang gagal ditarik dicatat di kolom `items_attempts` + `items_error`.
   Setelah 3 percobaan (`SYNC_ITEM_MAX_ATTEMPTS`) faktur tidak lagi dihitung
   sebagai "belum tersinkron", sehingga tanda **sementara** berhenti menyala;
-  nomornya tetap disebut di panel sebagai **gagal ditarik** dan dicoba lagi
-  otomatis 15 menit kemudian (`SYNC_ITEM_RETRY_MINUTES`, default 15). Percobaan
-  di-reset ke nol kalau header faktur berubah di Accurate.
+  nomornya dan pesan terakhir dari Accurate tetap disebut di panel sebagai
+  **gagal ditarik**, lalu dicoba lagi otomatis 5 menit kemudian
+  (`SYNC_ITEM_RETRY_MINUTES`, default 5). Percobaan di-reset ke nol kalau header
+  faktur berubah di Accurate.
 - Faktur yang sudah **dihapus di Accurate** dikenali dari jawaban "tidak
   ditemukan" saat rinciannya ditarik, lalu barisnya (beserta itemnya) dihapus
   dari cache. Jadi faktur yang sudah tidak ada tidak lagi muncul sebagai
