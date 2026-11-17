@@ -651,7 +651,7 @@ function dialogMarkup() {
     <button type="button" class="btn btn--quiet btn--small" data-journal-action="remove-split" data-index="${index}">×</button>
   </div>`).join('');
 
-  return `<dialog class="jdialog" open>
+  return `<dialog class="jdialog">
     <form method="dialog" class="jdialog__form" data-dialog-form>
       <h2>Jurnal manual</h2>
       <p class="jhint">${esc(row.dateTime)} · ${esc(row.type)} · ${esc(formatMoney(row.amount))}</p>
@@ -681,7 +681,7 @@ function grossDialogMarkup() {
   const draft = state.grossDialog;
   if (!draft) return '';
   const label = PILL_LABELS[draft.kind] ?? draft.kind;
-  return `<dialog class="jdialog" open>
+  return `<dialog class="jdialog">
     <form method="dialog" class="jdialog__form" data-gross-form>
       <h2>Koreksi ${esc(label)}</h2>
       <p class="jdialog__desc">Nominal masuk <strong>${esc(formatMoney(draft.net))}</strong>. Perkiraan gross ${esc(formatMoney(draft.expectedGross))}.</p>
@@ -714,7 +714,22 @@ function pageMarkup() {
 
 function render() {
   if (!root) return;
+  // Dialog lama dilepas dari top layer dulu supaya dialog baru tidak menumpuk.
+  const previous = root.querySelector('dialog.jdialog[open]');
+  if (previous) previous.close();
   root.innerHTML = pageMarkup();
+  // Dialog dipasang sebagai modal supaya selalu di tengah layar dan ada
+  // lapisan gelap di belakangnya, bukan menempel di dasar halaman.
+  const dialog = root.querySelector('dialog.jdialog');
+  if (dialog && !dialog.open) {
+    try {
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else dialog.setAttribute('open', '');
+    } catch {
+      // Kalau top layer sedang dipakai dialog lain, tetap tampil sebagai kotak.
+      dialog.setAttribute('open', '');
+    }
+  }
   if (state.dialog) {
     const first = root.querySelector('.jdialog .jcombo [data-combo-input]');
     if (first) first.focus({ preventScroll: true });
@@ -1214,6 +1229,17 @@ function download(bytes, filename) {
 
 function bindEvents() {
   root.addEventListener('click', (event) => {
+    // Klik di luar kotak dialog (lapisan gelap) menutupnya.
+    if (event.target.matches('dialog.jdialog')) {
+      if (state.grossDialog) {
+        state.grossDialog = null;
+        render();
+      } else if (state.dialog) {
+        closeDialog();
+      }
+      return;
+    }
+
     const option = event.target.closest('[data-combo-code]');
     if (option) {
       const container = option.closest('.jcombo');
@@ -1355,6 +1381,19 @@ function bindEvents() {
   root.addEventListener('submit', (event) => {
     if (event.target.matches('[data-dialog-form], [data-gross-form]')) event.preventDefault();
   });
+
+  // Esc dari browser (cancel) tetap harus menyamakan state, bukan menutup
+  // dialog tanpa membersihkan state.
+  root.addEventListener('cancel', (event) => {
+    if (!event.target.matches('dialog.jdialog')) return;
+    event.preventDefault();
+    if (state.grossDialog) {
+      state.grossDialog = null;
+      render();
+    } else if (state.dialog) {
+      closeDialog();
+    }
+  }, true);
 
   root.addEventListener('change', (event) => {
     const target = event.target;
