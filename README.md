@@ -457,7 +457,7 @@ lain. Endpoint ini:
   dengan klaim atomik, jadi tab atau instance lain yang dibuka bersamaan hanya
   membaca cache;
 - berhenti sebelum batas 60 detik (`maxDuration` `api/autosync.js`); sisanya
-  dikerjakan pembukaan berikutnya atau tombol **Lanjutkan tarik rincian**.
+  dikerjakan pembukaan berikutnya atau tarikan rincian rekap di panel.
 
 Browser juga menyimpan watermark 5 menit di `localStorage`
 (`mgi:autosync:last`), jadi memuat ulang halaman berkali-kali tidak memicu
@@ -560,13 +560,13 @@ Saat diisi lalu **Terapkan**:
    dengan tarikan daftar faktur, jadi rekap tampil lebih dulu sementara daftar
    faktur masih dimuat. Satu permintaan tetap mencakup semua cabang.
 2. Selama masih ada faktur yang rinciannya belum ditarik, judul rekap diberi
-   tanda **sementara** dan panel menyebut jumlah faktur yang tersisa. Sisa
-   antrean dilanjutkan **otomatis**: setelah satu tarikan selesai, klien
-   langsung meminta tarikan berikutnya (jeda 0,6 detik) sampai tidak ada sisa,
-   maksimal 20 putaran per sesi. Tombol **Lanjutkan tarik rincian** baru muncul
-   kalau rantai berhenti — putaran habis, atau satu putaran tidak memproses
-   apa pun sehingga diulang hanya akan membuang waktu. Unduhan XLSX meminta
-   konfirmasi karena angkanya belum final.
+   tanda **sementara** dan panel menampilkan penanda berjalan ("Menarik rincian
+   N faktur…") tanpa tombol apa pun. Sisa antrean dilanjutkan **otomatis**:
+   setelah satu tarikan selesai, klien langsung meminta tarikan berikutnya
+   (jeda 0,6 detik) sampai tidak ada sisa, tanpa batas jumlah putaran. Kalau
+   satu putaran tidak menghasilkan apa pun, jedanya jadi 4 detik dan rantai
+   berhenti setelah 3 percobaan; panel lalu meminta halaman dimuat ulang.
+   Unduhan XLSX meminta konfirmasi karena angkanya belum final.
 3. Panel menampilkan **Rekap barang** di atas daftar faktur: nama, qty, dan
    **Total harga**. Nama barang yang identik digabung jadi satu baris, qty
    dijumlah dari semua kode dan satuan. Kalau rentangnya lebih dari satu hari,
@@ -604,12 +604,11 @@ Batasan:
   cabang, 700 faktur per permintaan, sampai 12 cabang berjalan bersamaan, dan
   berhenti 45 detik setelah permintaan dimulai (`maxDuration`
   `/api/item-recap` 60 detik). Kalau masih ada sisa, klien langsung melanjutkan
-  sendiri; tombol **Lanjutkan tarik rincian** hanya muncul kalau rantai
-  berhenti.
+  sendiri tanpa batas putaran; panel hanya menampilkan penanda berjalan.
 - Faktur yang gagal ditarik dicatat di kolom `items_attempts` + `items_error`.
   Setelah 3 percobaan (`SYNC_ITEM_MAX_ATTEMPTS`) faktur tidak lagi dihitung
-  sebagai "belum tersinkron", sehingga tanda **sementara** dan tombol lanjut
-  berhenti menyala; nomornya tetap disebut di panel sebagai **gagal ditarik**
+  sebagai "belum tersinkron", sehingga tanda **sementara** berhenti menyala;
+  nomornya tetap disebut di panel sebagai **gagal ditarik**
   dan dicoba lagi otomatis sehari kemudian. Percobaan di-reset ke nol kalau
   header faktur berubah di Accurate.
 - Rekap membaca cache; tidak ada tarikan ulang seluruh laporan, supaya 19 cabang
