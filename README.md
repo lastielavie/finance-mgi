@@ -612,12 +612,12 @@ Batasan:
   **gagal ditarik**, lalu dicoba lagi otomatis 5 menit kemudian
   (`SYNC_ITEM_RETRY_MINUTES`, default 5). Percobaan di-reset ke nol kalau header
   faktur berubah di Accurate.
-- Faktur yang sudah **dihapus di Accurate** dikenali dari jawaban "tidak
-  ditemukan" saat rinciannya ditarik, lalu barisnya (beserta itemnya) dihapus
-  dari cache. Jadi faktur yang sudah tidak ada tidak lagi muncul sebagai
-  peringatan **gagal ditarik** maupun ikut di daftar/rekap. Kalau ternyata
-  Accurate hanya salah sesaat, tarikan daftar faktur berikutnya memasukkannya
-  lagi.
+- Faktur yang jawabannya ambigu (mis. "Faktur Penjualan tidak tepat.") diperiksa
+  ulang ke daftar faktur pada tanggal faktur itu setelah 3 percobaan: kalau
+  nomornya tidak ada di daftar, fakturnya dianggap sudah dihapus dan barisnya
+  (beserta itemnya) dibuang dari cache; kalau masih ada, peringatan menyebut
+  "faktur masih terdaftar" supaya bisa diperiksa manual. Kalau ternyata Accurate
+  hanya salah sesaat, tarikan daftar faktur berikutnya memasukkannya lagi.
 - Rekap membaca cache; tidak ada tarikan ulang seluruh laporan, supaya 19 cabang
   tetap muat dalam batas waktu fungsi serverless. Parameter `sync=0` mematikan
   kedua tarikan bantuan di atas (dipakai untuk memeriksa isi cache apa adanya).
