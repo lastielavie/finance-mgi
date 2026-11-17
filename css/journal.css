@@ -1,16 +1,16 @@
 /* Halaman Jurnal BSI.
-   Bentuknya mengikuti tool Accurate Journal: satu kartu putih dengan judul,
-   kotak tempel, baris ikon, lalu review di bawahnya. Angka memakai mono
-   tabular agar kolom nominal rata. */
+   Tata letaknya mengikuti tool Accurate Journal (satu kartu: judul, kotak tempel,
+   satu baris alat, lalu review), tetapi warna dan tipografinya tetap tema
+   Finance: krem, hijau tua, dan tanah liat. Angka memakai mono tabular. */
 
 .journal { max-width: var(--max); margin: 0 auto; }
 
 .jcard {
-  background: #fff;
-  border: 1px solid #e4e6ea;
-  border-radius: 16px;
   padding: 22px 26px 26px;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 14px 34px rgba(16, 24, 40, 0.06);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: #fffdf7;
+  box-shadow: 0 1px 2px rgba(27, 26, 22, 0.05), 0 12px 30px rgba(27, 26, 22, 0.06);
 }
 
 .jcard__head { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
@@ -20,7 +20,7 @@
   font-size: 24px;
   font-weight: 700;
   letter-spacing: -0.01em;
-  color: #1667d9;
+  color: var(--green);
 }
 .jcard__title:focus { outline: none; }
 
@@ -28,35 +28,42 @@
 
 .jicon {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  flex: none;
   width: 40px;
   height: 40px;
   padding: 0;
-  border: 1px solid #dadce0;
-  border-radius: 10px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
   background: #fff;
-  color: #3c4043;
+  color: var(--ink-soft);
   font: inherit;
   text-decoration: none;
   cursor: pointer;
 }
-.jicon:hover { background: #f1f3f4; }
+.jicon:hover { background: var(--paper); color: var(--ink); }
 .jicon svg { width: 19px; height: 19px; }
 .jicon[disabled] { opacity: 0.4; cursor: not-allowed; }
-.jicon[aria-pressed='true'] { background: #e8f0fe; border-color: #a8c7fa; color: #1667d9; }
+.jicon[aria-pressed='true'] {
+  background: var(--green-wash);
+  border-color: #bcd0c0;
+  color: var(--green);
+}
 
 .jpane { display: block; }
 
 .jpaste {
   padding: 4px;
-  border: 1px solid #dadce0;
-  border-radius: 10px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
   background: #fff;
 }
-.jpaste:hover { border-color: #bdc1c6; }
-.jpaste:focus-within { border-color: #1667d9; box-shadow: 0 0 0 3px rgba(22, 103, 217, 0.12); }
+.jpaste:hover { border-color: var(--rule-strong); }
+.jpaste:focus-within {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px rgba(32, 73, 58, 0.14);
+}
 
 .jpaste__input {
   display: block;
@@ -64,7 +71,7 @@
   min-height: 92px;
   padding: 10px 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   background: transparent;
   color: var(--ink);
   font-family: var(--mono);
@@ -74,7 +81,7 @@
 }
 .jpaste__input:focus { outline: none; }
 .jpaste__input::placeholder {
-  color: #5f6368;
+  color: var(--ink-soft);
   font-family: var(--sans);
   font-size: 13.5px;
 }
@@ -88,19 +95,23 @@
 }
 .jbar__icons { display: flex; gap: 6px; }
 
-.jctrl { display: block; min-width: 0; flex: 0 1 auto; }
+.jctrl { display: block; flex: 0 1 auto; min-width: 0; }
 .jinput {
   height: 40px;
   min-width: 0;
   padding: 0 12px;
-  border: 1px solid #dadce0;
-  border-radius: 10px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
   background: #fff;
   color: var(--ink);
   font-family: var(--sans);
   font-size: 13.5px;
 }
-.jinput:focus { outline: none; border-color: #1667d9; box-shadow: 0 0 0 3px rgba(22, 103, 217, 0.12); }
+.jinput:focus {
+  outline: none;
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px rgba(32, 73, 58, 0.14);
+}
 .jbar input.jinput { width: 198px; }
 .jbar select.jinput { width: 186px; cursor: pointer; }
 
@@ -111,7 +122,7 @@
   gap: 6px 14px;
   margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px solid #eceef1;
+  border-top: 1px solid var(--rule);
 }
 .jmeta > .jnote { flex: 1 1 100%; margin: 0; }
 .jhint--inline { margin: 0; }
@@ -120,13 +131,13 @@
   padding: 0;
   border: 0;
   background: none;
-  color: #1667d9;
+  color: var(--green);
   font: inherit;
   font-size: 12.5px;
   text-decoration: underline;
   cursor: pointer;
 }
-.jlinkbtn[disabled] { color: #9aa0a6; text-decoration: none; cursor: default; }
+.jlinkbtn[disabled] { color: var(--rule-strong); text-decoration: none; cursor: default; }
 
 .jrow {
   display: flex;
@@ -139,10 +150,10 @@
 
 .jfield {
   display: flex;
+  flex: 1 1 160px;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
-  flex: 1 1 160px;
 }
 .jfield > span {
   font-size: 12.5px;
@@ -156,11 +167,11 @@
   color: var(--ink-soft);
 }
 .jhint code {
-  font-family: var(--mono);
-  font-size: 11.5px;
-  background: var(--paper);
   padding: 2px 5px;
   border: 1px solid var(--rule);
+  background: var(--paper);
+  font-family: var(--mono);
+  font-size: 11.5px;
 }
 
 .jnote {
@@ -183,8 +194,8 @@
   margin: 0;
   padding: 0;
   border: 0;
-  font-size: 12px;
   color: var(--ink-soft);
+  font-size: 12px;
 }
 .jcoa p { margin: 0; }
 .jcoa .jnote { flex: 1 1 100%; margin-top: 4px; }
@@ -194,22 +205,22 @@
 
 .jroles {
   margin-top: 12px;
-  border-top: 1px solid #eceef1;
   padding-top: 8px;
+  border-top: 1px solid var(--rule);
 }
 .jroles > summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  cursor: pointer;
-  font-weight: 600;
-  font-size: 14px;
   padding: 4px 0;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
 }
 .jroles__hint { margin: 6px 0 10px; font-size: 12.5px; color: var(--ink-soft); }
 .jroles__grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
-.jroles__actions { margin-top: 14px; display: flex; justify-content: flex-end; }
+.jroles__actions { display: flex; justify-content: flex-end; margin-top: 14px; }
 
 .jrole__head {
   display: flex;
@@ -218,21 +229,22 @@
   gap: 8px;
 }
 .jrole__name {
+  color: var(--ink);
   font-family: var(--mono);
   font-size: 12.5px;
   letter-spacing: 0.02em;
-  color: var(--ink);
 }
 .jrole__help { margin: 4px 0 0; font-size: 11.5px; color: var(--ink-soft); }
-.jrole .field__input { min-height: 38px; font-size: 13px; padding: 4px 2px; }
+.jrole .jcombo { margin-top: 2px; }
+.jrole .jcombo__input { height: 36px; font-size: 12.5px; }
 
 .jbadge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
-  border-radius: 999px;
   border: 1px solid transparent;
+  border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -243,7 +255,7 @@
 .jbadge--alert { background: #fcebe5; color: var(--clay); border-color: #e8c2b4; }
 .jbadge--muted { background: #ece8dc; color: var(--ink-soft); border-color: var(--rule); }
 .jbadge--auto { background: var(--green-wash); color: var(--green); border-color: #bcd0c0; }
-.jbadge--manual { background: #e9eef7; color: #23406b; border-color: #bccbe0; }
+.jbadge--manual { background: #eae4d4; color: #4a3f22; border-color: #d3c6a6; }
 .jbadge--pending { background: #fbf3de; color: #6a4a08; border-color: #e6d3a2; }
 
 /* ---------- review ---------- */
@@ -251,7 +263,7 @@
 .jreview {
   margin-top: 18px;
   padding-top: 16px;
-  border-top: 1px solid #eceef1;
+  border-top: 1px solid var(--rule);
 }
 .jreview__head {
   display: flex;
@@ -264,9 +276,9 @@
 .jctrl--filter { flex: none; }
 .jtabs {
   display: flex;
+  flex: 1 1 420px;
   gap: 6px;
   overflow-x: auto;
-  flex: 1 1 420px;
 }
 .jtab {
   display: flex;
@@ -274,59 +286,86 @@
   gap: 2px;
   min-width: 108px;
   padding: 8px 12px;
-  border: 1px solid #dadce0;
-  border-radius: 10px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
   background: #fff;
   color: var(--ink-soft);
   text-align: left;
   cursor: pointer;
 }
-.jtab:hover { background: #f8f9fa; }
+.jtab:hover { background: var(--paper); }
 .jtab.is-active {
-  background: #e8f0fe;
-  border-color: #a8c7fa;
-  color: #174ea6;
+  border-color: var(--green);
+  background: var(--green-wash);
+  color: var(--green);
 }
 .jtab__date { font-weight: 600; font-size: 13.5px; }
 .jtab__meta { font-size: 11.5px; }
 
-.jchips {
-  display: grid;
-  gap: 8px;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+/* ---------- pil settlement, satu baris ---------- */
+
+.jpills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
   margin: 12px 0;
 }
-.jchip {
-  padding: 10px 12px;
-  border: 1px solid #e4e6ea;
-  border-left: 3px solid var(--rule-strong);
-  border-radius: 0 10px 10px 0;
-  background: #fbfcfd;
-  font-size: 12.5px;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.jchip--ok { border-left-color: var(--green); }
-.jchip--warn { border-left-color: #b07a12; background: #fbf3de; }
-.jchip__name { font-weight: 700; letter-spacing: 0.02em; }
-.jchip__line { color: var(--ink-soft); font-family: var(--mono); font-size: 11.5px; }
-.jchip__line--strong { color: var(--ink); font-weight: 600; }
-.jchip__line--hint { font-family: var(--sans); font-size: 11px; }
-.jchip__line--error { color: var(--clay); font-family: var(--sans); font-size: 11.5px; }
-.jchip__input {
-  display: flex;
+.jpill {
+  display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
+  gap: 5px;
+  min-height: 30px;
+  padding: 4px 9px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--paper);
   color: var(--ink-soft);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
-.jchip__input .field__input { min-height: 34px; font-size: 13px; font-family: var(--mono); }
+.jpill--ok { border-color: #bcd0c0; background: var(--green-wash); color: var(--green); }
+.jpill--alert { border-color: #e8c2b4; background: #fcebe5; color: var(--clay); }
+.jpill--none { border-style: dashed; background: transparent; }
+.jpill--total {
+  margin-left: auto;
+  border-color: var(--rule-strong);
+  background: #fff;
+  color: var(--ink);
+  font-weight: 500;
+}
+.jpill--total strong {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.jpill__fix {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-left: 2px;
+  padding: 0;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.jpill__fix svg { width: 11px; height: 11px; }
+.jpill__fix:hover { background: rgba(138, 58, 34, 0.12); }
+
+/* ---------- tabel mutasi ---------- */
 
 .jtable { font-size: 13px; }
 .jtable th { white-space: nowrap; }
 .jtable td { vertical-align: top; }
 .jcell--time { font-family: var(--mono); white-space: nowrap; color: var(--ink-soft); }
+.jcell--desc { white-space: normal; min-width: 220px; }
 .jcell--type { font-family: var(--mono); font-size: 11.5px; color: var(--ink-soft); }
 .jcell--money {
   font-family: var(--mono);
@@ -334,22 +373,119 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+.jcell--account { min-width: 210px; white-space: normal; }
 .jcell--actions {
   white-space: nowrap;
   text-align: right;
 }
 .jcell--actions .btn { margin-left: 4px; }
 
+.jaccount {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.jaccount--missing { color: var(--ink-soft); font-style: italic; }
+.jaccount__role {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 6px;
+  border: 1px solid #bcd0c0;
+  border-radius: 999px;
+  background: var(--green-wash);
+  color: var(--green);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  vertical-align: 1px;
+}
+.jinput--memo {
+  width: 100%;
+  height: 30px;
+  margin-top: 4px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.jcell--account .jcombo__input { height: 30px; padding: 0 26px 0 8px; font-size: 12px; }
+
+/* ---------- pemilih akun (cari kode atau nama) ---------- */
+
+.jcombo { position: relative; display: block; min-width: 0; }
+.jcombo__input {
+  width: 100%;
+  padding-right: 30px;
+  text-overflow: ellipsis;
+}
+.jcombo__clear {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink-soft);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+.jcombo__clear:hover { background: #ece8dc; color: var(--ink); }
+.jcombo__clear[hidden] { display: none; }
+.jcombo__list {
+  position: fixed;
+  z-index: 60;
+  max-height: 260px;
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  list-style: none;
+  border: 1px solid var(--rule-strong);
+  border-radius: 8px;
+  background: #fffdf7;
+  box-shadow: 0 14px 34px rgba(27, 26, 22, 0.18);
+}
+.jcombo__option {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.jcombo__option:hover,
+.jcombo__option.is-active { background: var(--green-wash); }
+.jcombo__code {
+  flex: none;
+  color: var(--ink-soft);
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+.jcombo__name { min-width: 0; }
+.jcombo__empty { padding: 8px; color: var(--ink-soft); font-size: 12.5px; }
+
 .jsummary {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 22px;
   align-items: center;
+  gap: 8px 22px;
   margin-top: 14px;
   padding: 12px 14px;
-  border: 1px solid #e4e6ea;
-  border-radius: 10px;
-  background: #f8f9fb;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper);
   font-size: 12.5px;
 }
 .jsummary > div { display: flex; flex-direction: column; gap: 2px; }
@@ -364,21 +500,26 @@
   gap: 10px;
   margin-top: 14px;
   padding-top: 12px;
-  border-top: 1px solid #eceef1;
+  border-top: 1px solid var(--rule);
 }
 .jexport .jhint { flex: 1 1 240px; margin: 0; }
 
-/* Input bawaan app.css bergaya garis bawah; di kartu putih ini pakai kotak. */
+/* Input bawaan app.css bergaya garis bawah; di kartu ini pakai kotak. */
 .journal .field__input {
   min-height: 38px;
   padding: 6px 10px;
-  border: 1px solid #dadce0;
-  border-radius: 10px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
   background: #fff;
 }
 .journal .field__input:focus {
-  border-color: #1667d9;
-  box-shadow: 0 0 0 3px rgba(22, 103, 217, 0.12);
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px rgba(32, 73, 58, 0.14);
+}
+.jinput--gross {
+  font-family: var(--mono);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- dialog jurnal manual ---------- */
@@ -389,18 +530,19 @@
   overflow: auto;
   padding: 0;
   border: 1px solid var(--rule-strong);
-  background: var(--paper-2);
+  border-radius: 10px;
+  background: #fffdf7;
   color: var(--ink);
   box-shadow: 0 18px 50px rgba(27, 26, 22, 0.28);
 }
 .jdialog::backdrop { background: rgba(27, 26, 22, 0.35); }
-.jdialog__form { padding: 18px 20px; display: grid; gap: 10px; }
-.jdialog__form h2 { margin: 0; font-size: 20px; }
+.jdialog__form { display: grid; gap: 10px; padding: 18px 20px; }
+.jdialog__form h2 { margin: 0; color: var(--green); font-size: 20px; }
 .jdialog__desc {
   margin: 0;
   padding: 8px 10px;
-  background: var(--paper);
   border-left: 3px solid var(--rule-strong);
+  background: var(--paper);
   font-size: 13px;
 }
 
@@ -409,7 +551,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 130px auto;
   gap: 8px;
-  align-items: center;
+  align-items: start;
 }
 .jsplit .field__input { min-height: 38px; font-size: 13px; }
 
@@ -417,13 +559,13 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
   color: var(--ink-soft);
+  font-size: 13px;
 }
 .jcheck input { width: 16px; height: 16px; accent-color: var(--green); }
 
 @media (max-width: 760px) {
-  .jcard { padding: 16px 14px 18px; border-radius: 14px; }
+  .jcard { padding: 16px 14px 18px; }
   .jcard__title { font-size: 21px; }
   .jbar { gap: 6px; }
   .jbar input.jinput,

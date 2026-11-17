@@ -701,9 +701,13 @@ Alurnya:
    `amount`, `db`, `cr`.
 4. Review per tanggal. Baris EDC/QRIS/setoran/belanja/biaya admin dikenali
    otomatis. Settlement EDC dan QRIS dihitung dari nominal masuk; rasio default
-   99% (EDC) dan 99,3% (QRIS) hanya dipakai untuk menebak gross, dan kalau
-   tebakannya tidak cocok dengan angka mutasi, gross diisi manual. Baris lain
-   dijurnal manual (satu akun lawan atau dipecah beberapa akun), atau dilewati.
+   99% (EDC) dan 99,3% (QRIS) hanya dipakai untuk menebak gross. Ringkasannya
+   tampil sebagai satu baris pil: `QRIS`, `EDC`, `BELANJA`, `SETORAN TUNAI`,
+   `BIAYA ADMIN`, lalu `ENDING BALANCE`. Pil merah berarti nominal masuk tidak
+   pas dengan rasio; ikon pensil membuka koreksi gross (isi gross aktual atau
+   **Abaikan** = nominal masuk dipakai apa adanya, biaya admin 0). Baris lain
+   dijurnal manual; akunnya bisa dicari langsung di kolom **COA & memo** tanpa
+   membuka dialog, atau dipecah beberapa akun lewat tombol **Jurnal…**.
 5. Unduh XLSX. Dua bentuk: **pisah header per kategori** (default) dan
    **gabung satu header per tanggal**. File memakai sheet `Template Jurnal
    Umum` dengan tanggal serial Excel dan format `dd/mm/yyyy`, siap diimpor ke

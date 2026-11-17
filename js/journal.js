@@ -65,7 +65,8 @@ const state = {
   notices: [],
   exportError: null,
   exportNotice: null,
-  dialog: null
+  dialog: null,
+  grossDialog: null
 };
 
 let root = null;
@@ -82,6 +83,7 @@ const ICON_PATHS = {
   expand: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>',
   download: '<path d="M12 4v12m0 0 4-4m-4 4-4-4M5 20h14"/>',
   clipboard: '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/>',
+  pencil: '<path d="M4 20h4l10-10-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>',
   trash: '<path d="M4 7h16M10 4h4M9 7v13h6V7"/>'
 };
 
@@ -91,6 +93,8 @@ const iconButton = (action, name, label, extra = '') => `<button type="button" c
 
 const money = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
 const formatMoney = (value) => (Number.isFinite(value) ? money.format(value) : '—');
+const money2 = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const formatMoney2 = (value) => (Number.isFinite(value) ? money2.format(value) : '—');
 const displayDate = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 const dayLabel = (iso) => {
   if (!iso) return '';
@@ -123,7 +127,8 @@ function applyRows(rows) {
       manualEntries: (old?.manualEntries ?? []).filter((entry) => dateRows.some((row) => row.key === entry.key)),
       skipped: old?.skipped ?? new Set(),
       manualGross: old?.manualGross ?? {},
-      grossInput: old?.grossInput ?? {}
+      grossInput: old?.grossInput ?? {},
+      memoDrafts: old?.memoDrafts ?? {}
     };
   });
   if (!state.documents.some((doc) => doc.date === state.activeDate)) {
@@ -203,17 +208,6 @@ function roleStatusMarkup(role) {
   return `<span class="jbadge jbadge--alert">${esc(label)}</span>`;
 }
 
-function roleOptions(selected) {
-  const accounts = (state.coa?.accounts ?? []).filter((account) => !account.isParent);
-  const options = [`<option value="">— pilih akun —</option>`];
-  for (const account of accounts) {
-    options.push(
-      `<option value="${esc(account.code)}"${account.code === selected ? ' selected' : ''}>${esc(account.code)} · ${esc(account.name)}</option>`
-    );
-  }
-  return options.join('');
-}
-
 function rolePanelMarkup() {
   if (!state.coa) return '';
   const rows = ROLE_ORDER.map((role) => {
@@ -229,7 +223,7 @@ function rolePanelMarkup() {
         <span class="jrole__name">${esc(role)}</span>
         ${roleStatusMarkup(role)}
       </div>
-      <select class="field__input" data-role="${esc(role)}">${roleOptions(selected)}</select>
+      ${comboMarkup(`data-role="${esc(role)}"`, selected, 'Cari kode atau nama akun')}
       <p class="jrole__help">${esc(ROLE_HELP[role] ?? '')}${hint ? ` — ${esc(hint)}` : ''}</p>
     </div>`;
   }).join('');
@@ -287,36 +281,44 @@ function coaStatusMarkup() {
   </div>`;
 }
 
-function chipsMarkup(doc, computed) {
-  if (!computed.settlements.length) return '';
-  const chips = computed.settlements.map((settlement) => {
-    const name = SETTLEMENT_LABELS[settlement.kind];
-    if (settlement.needsManualGross) {
-      const value = doc.grossInput[settlement.kind] ?? settlement.invalidGross ?? '';
-      const problem = settlement.error
-        ? `<span class="jchip__line jchip__line--error">${esc(settlement.error)}</span>`
-        : '';
-      return `<div class="jchip jchip--warn">
-        <span class="jchip__name">${esc(name)}</span>
-        <span class="jchip__line">Masuk ${formatMoney(settlement.net)} · butuh gross</span>
-        <label class="jchip__input">
-          <span>Gross</span>
-          <input class="field__input" type="number" min="${settlement.net}" step="1"
-                 data-gross="${esc(settlement.kind)}" value="${esc(value)}"
-                 placeholder="${settlement.expectedGross}">
-        </label>
-        ${problem}
-        <span class="jchip__line jchip__line--hint">Perkiraan ${formatMoney(settlement.expectedGross)}</span>
-      </div>`;
-    }
-    return `<div class="jchip jchip--ok">
-      <span class="jchip__name">${esc(name)}</span>
-      <span class="jchip__line">Masuk ${formatMoney(settlement.net)} · admin ${formatMoney(settlement.admin)}</span>
-      <span class="jchip__line jchip__line--strong">Gross ${formatMoney(settlement.gross)}</span>
-    </div>`;
-  }).join('');
+const PILL_LABELS = {
+  qris: 'QRIS',
+  edc: 'EDC',
+  belanja: 'BELANJA',
+  setoranTunai: 'SETORAN TUNAI',
+  biayaAdmin: 'BIAYA ADMIN'
+};
 
-  return `<div class="jchips">${chips}</div>`;
+// Saldo akhir mutasi: baris dengan waktu terbaru yang punya saldo.
+function endingBalance(doc) {
+  let last = null;
+  for (const row of doc.rows) {
+    if (!Number.isFinite(row.balance)) continue;
+    if (!last || String(row.dateTime) >= String(last.dateTime)) last = row;
+  }
+  return last ? last.balance : null;
+}
+
+function chipsMarkup(doc, computed) {
+  const byKind = new Map(computed.settlements.map((item) => [item.kind, item]));
+  const pills = SETTLEMENT_ORDER.map((kind) => {
+    const settlement = byKind.get(kind);
+    const label = esc(PILL_LABELS[kind]);
+    if (!settlement) return `<span class="jpill jpill--none">${label} <span aria-hidden="true">–</span></span>`;
+    if (settlement.needsManualGross) {
+      return `<span class="jpill jpill--alert">${label} <span aria-hidden="true">×</span>
+        <button type="button" class="jpill__fix" data-journal-action="fix-gross" data-kind="${esc(kind)}"
+                title="Koreksi nominal ${label}" aria-label="Koreksi nominal ${label}">${icon('pencil')}</button>
+      </span>`;
+    }
+    return `<span class="jpill jpill--ok">${label} <span aria-hidden="true">✓</span></span>`;
+  });
+
+  const ending = endingBalance(doc);
+  if (Number.isFinite(ending)) {
+    pills.push(`<span class="jpill jpill--total">ENDING BALANCE <strong>Rp ${formatMoney2(ending)}</strong></span>`);
+  }
+  return `<div class="jpills">${pills.join('')}</div>`;
 }
 
 function statusFor(doc, row, computed) {
@@ -344,6 +346,51 @@ function rowActionMarkup(doc, row, status) {
   return `<button type="button" class="btn btn--small" data-journal-action="journal" data-key="${esc(row.key)}">Jurnal…</button>`;
 }
 
+// Akun lawan yang dipakai tiap kategori otomatis. Arahnya mengikuti
+// buildJournalRows: QRIS/EDC jadi kredit, belanja jadi debit, dst.
+const AUTO_ROLE = {
+  qris: 'QRIS',
+  edc: 'EDC',
+  belanja: 'BELANJA',
+  setoranTunai: 'KAS',
+  biayaAdmin: 'ADMIN_BANK'
+};
+
+function autoKindFor(computed, rowKey) {
+  for (const kind of SETTLEMENT_ORDER) {
+    if ((computed.classified[kind] ?? []).some((item) => item.key === rowKey)) return kind;
+  }
+  return null;
+}
+
+function accountLabel(code) {
+  const account = accountByCode(code);
+  return account ? `${account.code} · ${account.name}` : code ?? '';
+}
+
+// Kolom COA + memo menyatu: yang sudah otomatis hanya menampilkan teks akun,
+// yang belum atau manual bisa dicari langsung di barisnya.
+function rowAccountMarkup(doc, row, status, computed) {
+  if (status.kind === 'auto') {
+    const kind = autoKindFor(computed, row.key);
+    const role = kind ? AUTO_ROLE[kind] : null;
+    const code = role ? state.selectedRoles[role] : '';
+    if (!code) return `<p class="jaccount jaccount--missing">${esc(role ?? 'Akun')} belum diatur</p>`;
+    return `<p class="jaccount"><span class="jaccount__role">${esc(role)}</span>${esc(accountLabel(code))}</p>`;
+  }
+  if (status.kind === 'muted') return '<p class="jaccount jaccount--missing">Dilewati</p>';
+
+  const entry = doc.manualEntries.find((item) => item.key === row.key);
+  const splits = entry?.splits ?? [];
+  if (splits.length) {
+    return `<p class="jaccount">${splits.length} akun · ${esc(formatMoney(row.amount))} dibagi</p>`;
+  }
+
+  const memo = entry?.memo ?? doc.memoDrafts[row.key] ?? '';
+  return `${comboMarkup(`data-row-account="${esc(row.key)}"`, entry?.accountCode ?? '', 'Cari akun')}
+    <input class="jinput jinput--memo" type="text" data-row-memo="${esc(row.key)}" value="${esc(memo)}" placeholder="Memo" aria-label="Memo baris">`;
+}
+
 function documentTableMarkup(doc) {
   const computed = computeDocument(doc);
   const needle = state.search.trim().toLowerCase();
@@ -367,9 +414,10 @@ function documentTableMarkup(doc) {
     const status = statusFor(doc, row, computed);
     return `<tr>
       <td class="jcell--time">${esc(row.dateTime.slice(11, 16))}</td>
-      <td>${esc(row.description)}</td>
+      <td class="jcell--desc">${esc(row.description)}</td>
       <td class="jcell--type">${esc(row.type)}</td>
       <td class="jcell--money">${formatMoney(row.amount)}</td>
+      <td class="jcell--account">${rowAccountMarkup(doc, row, status, computed)}</td>
       <td><span class="jbadge jbadge--${esc(status.kind)}">${esc(status.label)}</span></td>
       <td class="jcell--actions">${rowActionMarkup(doc, row, status)}</td>
     </tr>`;
@@ -378,7 +426,7 @@ function documentTableMarkup(doc) {
   return `<div class="table-wrap"><table class="data-table jtable">
     <thead><tr>
       <th scope="col">Jam</th><th scope="col">Keterangan</th><th scope="col">Tipe</th>
-      <th scope="col">Nominal</th><th scope="col">Status</th><th scope="col">Aksi</th>
+      <th scope="col">Nominal</th><th scope="col">COA &amp; memo</th><th scope="col">Status</th><th scope="col">Aksi</th>
     </tr></thead>
     <tbody>${body}</tbody>
   </table></div>`;
@@ -594,17 +642,11 @@ function inputPanelMarkup() {
 
 function dialogMarkup() {
   if (!state.dialog) return '';
-  const { doc, row, entry } = state.dialog;
-  const accounts = (state.coa?.accounts ?? []).filter((account) => !account.isParent);
-  const options = (selected) => [`<option value="">— pilih akun —</option>`]
-    .concat(accounts.map((account) => (
-      `<option value="${esc(account.code)}"${account.code === selected ? ' selected' : ''}>${esc(account.code)} · ${esc(account.name)}</option>`
-    )))
-    .join('');
+  const { row, entry } = state.dialog;
 
   const split = entry?.splits?.length ? entry.splits : [];
   const splitRows = split.map((item, index) => `<div class="jsplit" data-split-index="${index}">
-    <select class="field__input" data-split-account="${index}">${options(item.accountCode)}</select>
+    ${comboMarkup(`data-split-account="${index}"`, item.accountCode, 'Cari akun')}
     <input class="field__input" type="number" min="0" step="1" data-split-amount="${index}" value="${esc(item.amount)}">
     <button type="button" class="btn btn--quiet btn--small" data-journal-action="remove-split" data-index="${index}">×</button>
   </div>`).join('');
@@ -619,7 +661,7 @@ function dialogMarkup() {
            <div class="jrow"><button type="button" class="btn btn--quiet btn--small" data-journal-action="add-split">Tambah baris</button>
            <span class="jhint">Total split harus sama dengan ${esc(formatMoney(row.amount))}.</span></div>`
         : `<label class="jfield"><span>Akun lawan</span>
-             <select class="field__input" data-dialog-account>${options(entry?.accountCode)}</select>
+             ${comboMarkup('data-dialog-account', entry?.accountCode, 'Cari kode atau nama akun')}
            </label>`}
       <label class="jfield"><span>Memo</span>
         <input class="field__input" type="text" data-dialog-memo value="${esc(entry?.memo ?? '')}" placeholder="mis. CADANGAN GARANSI">
@@ -634,6 +676,29 @@ function dialogMarkup() {
   </dialog>`;
 }
 
+// Koreksi nominal settlement: gross aktual atau pakai nominal masuk apa adanya.
+function grossDialogMarkup() {
+  const draft = state.grossDialog;
+  if (!draft) return '';
+  const label = PILL_LABELS[draft.kind] ?? draft.kind;
+  return `<dialog class="jdialog" open>
+    <form method="dialog" class="jdialog__form" data-gross-form>
+      <h2>Koreksi ${esc(label)}</h2>
+      <p class="jdialog__desc">Nominal masuk <strong>${esc(formatMoney(draft.net))}</strong>. Perkiraan gross ${esc(formatMoney(draft.expectedGross))}.</p>
+      <label class="jfield"><span>Gross aktual (Rp)</span>
+        <input class="field__input jinput--gross" type="text" inputmode="numeric" data-gross-input
+               value="${esc(draft.value)}" placeholder="${esc(draft.expectedGross)}">
+      </label>
+      <p class="jhint">Isi gross sebelum potongan. <strong>Abaikan</strong> berarti nominal masuk dipakai apa adanya, biaya admin 0.</p>
+      ${draft.error ? `<p class="jnote jnote--error">${esc(draft.error)}</p>` : ''}
+      <div class="jrow jrow--end">
+        <button type="button" class="btn btn--quiet" data-journal-action="ignore-gross">Abaikan</button>
+        <button type="button" class="btn" data-journal-action="save-gross">Simpan</button>
+      </div>
+    </form>
+  </dialog>`;
+}
+
 function pageMarkup() {
   return `<section class="jcard">
     <div class="jcard__head">
@@ -643,15 +708,23 @@ function pageMarkup() {
     ${inputPanelMarkup()}
     ${reviewMarkup()}
   </section>
-  ${dialogMarkup()}`;
+  ${dialogMarkup()}
+  ${grossDialogMarkup()}`;
 }
 
 function render() {
   if (!root) return;
   root.innerHTML = pageMarkup();
   if (state.dialog) {
-    const first = root.querySelector('.jdialog [data-dialog-account], .jdialog .jsplit select');
+    const first = root.querySelector('.jdialog .jcombo [data-combo-input]');
     if (first) first.focus({ preventScroll: true });
+  }
+  if (state.grossDialog) {
+    const input = root.querySelector('[data-gross-input]');
+    if (input) {
+      input.focus({ preventScroll: true });
+      input.select();
+    }
   }
 }
 
@@ -798,6 +871,213 @@ function closeDialog() {
   render();
 }
 
+// ---------- jurnal langsung dari baris tabel ----------
+
+function setRowAccount(doc, rowKey, code) {
+  const row = doc.rows.find((item) => item.key === rowKey);
+  if (!row) return;
+  const index = doc.manualEntries.findIndex((entry) => entry.key === rowKey);
+  if (!code) {
+    if (index >= 0) doc.manualEntries.splice(index, 1);
+    refreshReview();
+    return;
+  }
+  const previous = index >= 0 ? doc.manualEntries[index] : null;
+  const entry = {
+    key: rowKey,
+    type: row.type,
+    amount: row.amount,
+    accountCode: code,
+    memo: previous?.memo ?? doc.memoDrafts[rowKey] ?? row.description
+  };
+  if (previous?.splits?.length) entry.splits = previous.splits;
+  if (index >= 0) doc.manualEntries[index] = entry;
+  else doc.manualEntries.push(entry);
+  refreshReview();
+}
+
+// Memo yang diketik sebelum akunnya dipilih tetap disimpan di dokumen,
+// supaya tidak hilang saat tabel digambar ulang.
+function setRowMemo(doc, rowKey, value) {
+  const index = doc.manualEntries.findIndex((entry) => entry.key === rowKey);
+  if (index >= 0) doc.manualEntries[index] = { ...doc.manualEntries[index], memo: value };
+  else doc.memoDrafts[rowKey] = value;
+}
+
+// ---------- pemilih akun: cari kode atau nama ----------
+
+function accountByCode(code) {
+  if (!code) return null;
+  return (state.coa?.accounts ?? []).find((account) => account.code === code) ?? null;
+}
+
+function comboMarkup(attrs, code, placeholder = 'Cari akun') {
+  const account = accountByCode(code);
+  const text = account ? `${account.code} · ${account.name}` : '';
+  return `<div class="jcombo">
+    <input class="jinput jcombo__input" type="text" role="combobox" aria-expanded="false"
+           aria-autocomplete="list" autocomplete="off" spellcheck="false"
+           data-combo-input value="${esc(text)}" placeholder="${esc(placeholder)}">
+    <button type="button" class="jcombo__clear" data-journal-action="combo-clear"
+            aria-label="Kosongkan akun"${account ? '' : ' hidden'}>×</button>
+    <input type="hidden" ${attrs} value="${esc(code ?? '')}">
+    <ul class="jcombo__list" role="listbox" hidden></ul>
+  </div>`;
+}
+
+function comboMatches(query) {
+  const needle = String(query ?? '').trim().toLowerCase();
+  const leaves = (state.coa?.accounts ?? []).filter((account) => !account.isParent);
+  const found = needle
+    ? leaves.filter((account) => account.code.toLowerCase().includes(needle) || account.name.toLowerCase().includes(needle))
+    : leaves;
+  return found.slice(0, 60);
+}
+
+function openCombo(container, query) {
+  const list = container.querySelector('.jcombo__list');
+  const input = container.querySelector('[data-combo-input]');
+  if (!list || !input) return;
+  const matches = comboMatches(query);
+  list.innerHTML = matches.length
+    ? matches.map((account) => `<li>
+        <button type="button" role="option" class="jcombo__option" data-combo-code="${esc(account.code)}">
+          <span class="jcombo__code">${esc(account.code)}</span>
+          <span class="jcombo__name">${esc(account.name)}</span>
+        </button>
+      </li>`).join('')
+    : '<li class="jcombo__empty">Akun tidak ditemukan.</li>';
+
+  // Daftar dipasang fixed supaya tidak terpotong oleh kontainer tabel
+  // yang bisa digulir mendatar.
+  const rect = input.getBoundingClientRect();
+  const width = Math.min(Math.max(rect.width, 280), window.innerWidth - 24);
+  list.style.width = `${width}px`;
+  list.style.left = `${Math.max(12, Math.min(rect.left, window.innerWidth - width - 12))}px`;
+  const spaceBelow = window.innerHeight - rect.bottom - 8;
+  const spaceAbove = rect.top - 8;
+  const openUp = spaceBelow < 200 && spaceAbove > spaceBelow;
+  list.style.maxHeight = `${Math.min(260, Math.max(120, openUp ? spaceAbove : spaceBelow))}px`;
+  if (openUp) {
+    list.style.top = 'auto';
+    list.style.bottom = `${window.innerHeight - rect.top + 4}px`;
+  } else {
+    list.style.bottom = 'auto';
+    list.style.top = `${rect.bottom + 4}px`;
+  }
+
+  list.hidden = false;
+  input.setAttribute('aria-expanded', 'true');
+}
+
+function closeCombo(container) {
+  const list = container.querySelector('.jcombo__list');
+  if (list) list.hidden = true;
+  container.querySelector('[data-combo-input]')?.setAttribute('aria-expanded', 'false');
+}
+
+function moveCombo(container, step) {
+  const options = [...container.querySelectorAll('.jcombo__option')];
+  if (!options.length) return;
+  let index = options.findIndex((option) => option.classList.contains('is-active'));
+  index = index < 0 ? (step > 0 ? 0 : options.length - 1) : (index + step + options.length) % options.length;
+  options.forEach((option, position) => option.classList.toggle('is-active', position === index));
+  options[index].scrollIntoView({ block: 'nearest' });
+}
+
+function activeComboCode(container) {
+  const active = container.querySelector('.jcombo__option.is-active')
+    ?? container.querySelector('.jcombo__option');
+  return active?.dataset.comboCode ?? null;
+}
+
+function selectCombo(container, code) {
+  const hidden = container.querySelector('input[type="hidden"]');
+  const input = container.querySelector('[data-combo-input]');
+  const account = accountByCode(code);
+  if (hidden) hidden.value = code ?? '';
+  if (input) input.value = account ? `${account.code} · ${account.name}` : '';
+  const clear = container.querySelector('.jcombo__clear');
+  if (clear) clear.hidden = !account;
+  closeCombo(container);
+  hidden?.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+// Ketikan yang tidak dipilih tidak boleh tertinggal sebagai teks palsu.
+function restoreCombo(container) {
+  const hidden = container.querySelector('input[type="hidden"]');
+  const input = container.querySelector('[data-combo-input]');
+  const account = accountByCode(hidden?.value);
+  if (input) input.value = account ? `${account.code} · ${account.name}` : '';
+  closeCombo(container);
+}
+
+// ---------- koreksi gross ----------
+
+function parseGrossInput(text) {
+  const raw = String(text ?? '').trim().replace(/^rp\.?\s*/i, '').replace(/\s/g, '');
+  if (!raw) return NaN;
+  let normalized;
+  if (raw.includes(',')) {
+    normalized = raw.replace(/\./g, '').replace(',', '.');
+  } else {
+    const parts = raw.split('.');
+    // "5.820.000" = ribuan; "5820000.50" = desimal.
+    normalized = parts.length === 2 && parts[1].length <= 2 ? raw : raw.replace(/\./g, '');
+  }
+  const value = Number(normalized.replace(/[^\d.]/g, ''));
+  return Number.isFinite(value) ? value : NaN;
+}
+
+function openGrossDialog(kind) {
+  const doc = currentDocument();
+  if (!doc) return;
+  const settlement = settlementSummary(classifyTransactions(doc.rows.filter((row) => !doc.skipped.has(row.key))), doc.manualGross)
+    .find((item) => item.kind === kind);
+  if (!settlement) return;
+  state.dialog = null;
+  state.grossDialog = {
+    kind,
+    net: settlement.net,
+    expectedGross: settlement.expectedGross,
+    value: String(doc.grossInput[kind] ?? settlement.invalidGross ?? settlement.expectedGross ?? ''),
+    error: null
+  };
+  render();
+}
+
+function saveGrossDialog() {
+  const draft = state.grossDialog;
+  const doc = currentDocument();
+  if (!draft || !doc) return;
+  const value = parseGrossInput(draft.value);
+  if (!Number.isFinite(value) || value <= 0) {
+    draft.error = 'Nominal gross harus angka lebih dari nol.';
+    render();
+    return;
+  }
+  if (value < draft.net) {
+    draft.error = 'Gross tidak boleh lebih kecil dari nominal masuk.';
+    render();
+    return;
+  }
+  doc.grossInput[draft.kind] = draft.value;
+  doc.manualGross[draft.kind] = value;
+  state.grossDialog = null;
+  render();
+}
+
+function ignoreGrossDialog() {
+  const draft = state.grossDialog;
+  const doc = currentDocument();
+  if (!draft || !doc) return;
+  // Abaikan = nominal masuk dipakai apa adanya, admin 0.
+  doc.grossInput[draft.kind] = String(draft.net);
+  doc.manualGross[draft.kind] = draft.net;
+  state.grossDialog = null;
+  render();
+}
+
 function readDialogForm() {
   const dialog = root.querySelector('.jdialog');
   if (!dialog || !state.dialog) return;
@@ -847,13 +1127,21 @@ function saveManualEntry() {
   if (index >= 0) doc.manualEntries[index] = entry;
   else doc.manualEntries.push(entry);
 
-  const computed = computeDocument(doc);
-  if (computed.error) {
+  // Cukup periksa entri ini. Error settlement lain (mis. gross QRIS belum
+  // diisi) tidak boleh membatalkan jurnal manual yang sudah benar.
+  try {
+    const accounts = resolveAccounts({
+      branch: state.branch,
+      accounts: state.coa?.accounts ?? [],
+      roles: state.selectedRoles
+    });
+    buildJournalRows({ date: doc.date, accounts, settlements: [], manualEntries: [entry] });
+  } catch (error) {
     // Jangan simpan jurnal yang belum sah: kembalikan kondisi sebelumnya,
     // tampilkan pesannya, biarkan dialog terbuka untuk diperbaiki.
     if (previous) doc.manualEntries[index] = previous;
     else doc.manualEntries.pop();
-    state.dialog.error = computed.error;
+    state.dialog.error = error.message;
     render();
     return;
   }
@@ -926,11 +1214,31 @@ function download(bytes, filename) {
 
 function bindEvents() {
   root.addEventListener('click', (event) => {
+    const option = event.target.closest('[data-combo-code]');
+    if (option) {
+      const container = option.closest('.jcombo');
+      if (container) selectCombo(container, option.dataset.comboCode);
+      return;
+    }
+    // Klik di luar pemilih menutup daftar yang masih terbuka.
+    if (!event.target.closest('.jcombo')) {
+      root.querySelectorAll('.jcombo__list').forEach((list) => {
+        if (!list.hidden) closeCombo(list.closest('.jcombo'));
+      });
+    }
+
     const trigger = event.target.closest('[data-journal-action]');
     if (!trigger) return;
     const action = trigger.dataset.journalAction;
     const doc = currentDocument();
 
+    if (action === 'combo-clear') {
+      const container = trigger.closest('.jcombo');
+      if (container) selectCombo(container, '');
+    }
+    if (action === 'fix-gross') openGrossDialog(trigger.dataset.kind);
+    if (action === 'save-gross') saveGrossDialog();
+    if (action === 'ignore-gross') ignoreGrossDialog();
     if (action === 'reload-coa') loadCoa({ refresh: true });
     if (action === 'save-roles') saveRoles();
     if (action === 'parse-paste') parsePasteInput();
@@ -994,6 +1302,20 @@ function bindEvents() {
 
   root.addEventListener('input', (event) => {
     const target = event.target;
+    if (target.matches('[data-combo-input]')) {
+      const container = target.closest('.jcombo');
+      if (container) openCombo(container, target.value);
+      return;
+    }
+    if (target.matches('[data-row-memo]')) {
+      const doc = currentDocument();
+      if (doc) setRowMemo(doc, target.dataset.rowMemo, target.value);
+      return;
+    }
+    if (target.matches('[data-gross-input]') && state.grossDialog) {
+      state.grossDialog.value = target.value;
+      return;
+    }
     if (target.matches('[data-journal-input="paste"]')) {
       state.pasteText = target.value;
       refreshToolbarState();
@@ -1002,6 +1324,36 @@ function bindEvents() {
       state.search = target.value;
       refreshReview();
     }
+  });
+
+  // Daftar akun dibuka saat fokus; klik opsi tidak merebut fokus dari input.
+  root.addEventListener('focusin', (event) => {
+    if (!event.target.matches('[data-combo-input]')) return;
+    const container = event.target.closest('.jcombo');
+    if (!container) return;
+    // Teks lama diseleksi supaya ketikan berikutnya langsung jadi kata kunci.
+    event.target.select();
+    openCombo(container, '');
+  });
+
+  root.addEventListener('focusout', (event) => {
+    if (!event.target.matches('[data-combo-input]')) return;
+    const container = event.target.closest('.jcombo');
+    if (!container) return;
+    setTimeout(() => {
+      if (!container.isConnected) return;
+      if (container.contains(document.activeElement)) return;
+      restoreCombo(container);
+    }, 120);
+  });
+
+  root.addEventListener('mousedown', (event) => {
+    if (event.target.closest('[data-combo-code]')) event.preventDefault();
+  });
+
+  // Enter di dalam dialog tidak boleh mengirim form dan menutupnya diam-diam.
+  root.addEventListener('submit', (event) => {
+    if (event.target.matches('[data-dialog-form], [data-gross-form]')) event.preventDefault();
   });
 
   root.addEventListener('change', (event) => {
@@ -1021,6 +1373,8 @@ function bindEvents() {
 
     if (target.matches('[data-role]')) {
       state.selectedRoles[target.dataset.role] = target.value;
+      // Kolom COA di tabel ikut akun peran yang baru dipilih.
+      refreshReview();
       return;
     }
 
@@ -1063,23 +1417,23 @@ function bindEvents() {
       return;
     }
 
-    if (target.matches('[data-gross]')) {
+    if (target.matches('[data-row-account]')) {
       const doc = currentDocument();
-      if (!doc) return;
-      const kind = target.dataset.gross;
-      doc.grossInput[kind] = target.value;
-      const value = Number(target.value);
-      if (Number.isFinite(value) && value > 0) doc.manualGross[kind] = value;
-      else delete doc.manualGross[kind];
-      // Kartu koreksi tetap di tempatnya supaya angka bisa diperbaiki.
-      // Kalau gross sudah sah, inputnya memang hilang dan fokus tidak dipaksa.
-      refreshReview(`[data-gross="${kind}"]`);
+      if (doc) setRowAccount(doc, target.dataset.rowAccount, target.value);
+      return;
     }
   });
 
   root.addEventListener('paste', (event) => {
     if (!event.target.matches('[data-journal-input="paste"]')) return;
-    // Isi textarea baru terbaca setelah event paste selesai.
+    const pasted = event.clipboardData?.getData('text');
+    if (pasted) {
+      event.preventDefault();
+      state.pasteText = pasted;
+      parsePasteInput();
+      return;
+    }
+    // Event tanpa clipboardData: isi textarea baru terbaca setelah event selesai.
     setTimeout(() => {
       const textarea = root?.querySelector('[data-journal-input="paste"]');
       if (!textarea) return;
@@ -1101,6 +1455,52 @@ function bindEvents() {
   });
 
   root.addEventListener('keydown', (event) => {
+    if (event.target.matches?.('[data-combo-input]')) {
+      const container = event.target.closest('.jcombo');
+      const list = container?.querySelector('.jcombo__list');
+      const isOpen = Boolean(list && !list.hidden);
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        if (!isOpen) openCombo(container, '');
+        moveCombo(container, event.key === 'ArrowDown' ? 1 : -1);
+        return;
+      }
+      if (event.key === 'Enter') {
+        // Enter tidak boleh menutup dialog lewat submit form bawaan.
+        event.preventDefault();
+        if (isOpen) {
+          const code = activeComboCode(container);
+          if (code) selectCombo(container, code);
+        }
+        return;
+      }
+      if (event.key === 'Escape' && isOpen) {
+        event.preventDefault();
+        restoreCombo(container);
+        return;
+      }
+      if (event.key === 'Tab') restoreCombo(container);
+      // Mengetik saat teks akun terpilih: kosongkan dulu supaya ketikan
+      // pertama jadi kata kunci, bukan menempel di belakang nama akun.
+      if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        const committed = accountByCode(container.querySelector('input[type="hidden"]')?.value);
+        if (committed && event.target.value === `${committed.code} · ${committed.name}`) {
+          event.target.value = '';
+        }
+      }
+    }
+
+    if (event.key === 'Escape' && state.grossDialog) {
+      event.preventDefault();
+      state.grossDialog = null;
+      render();
+      return;
+    }
+    if (event.key === 'Enter' && state.grossDialog && event.target.matches('[data-gross-input]')) {
+      event.preventDefault();
+      saveGrossDialog();
+      return;
+    }
     if (event.key === 'Escape' && state.dialog) {
       event.preventDefault();
       closeDialog();
