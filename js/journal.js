@@ -220,15 +220,19 @@ function rolePanelMarkup() {
   }).join('');
 
   const pending = state.coa.needsConfirmation ?? [];
+  const guesses = ROLE_ORDER.filter((role) => state.coa.roles?.[role]?.status === 'detected');
+  const summaryBadge = pending.length
+    ? `<span class="jbadge jbadge--alert">${pending.length} perlu dikonfirmasi</span>`
+    : guesses.length
+      ? `<span class="jbadge jbadge--warn">${guesses.length} tebakan belum disimpan</span>`
+      : '<span class="jbadge jbadge--ok">semua tersimpan</span>';
   const notice = state.roleNotice
     ? `<p class="jnote${state.roleNotice.kind === 'error' ? ' jnote--error' : ''}">${esc(state.roleNotice.text)}</p>`
     : '';
-  return `<details class="jroles"${pending.length ? ' open' : ''}>
+  return `<details class="jroles"${pending.length || guesses.length ? ' open' : ''}>
     <summary>
       <span>Peran akun cabang</span>
-      ${pending.length
-        ? `<span class="jbadge jbadge--alert">${pending.length} perlu konfirmasi</span>`
-        : '<span class="jbadge jbadge--ok">semua tersimpan</span>'}
+      ${summaryBadge}
     </summary>
     <p class="jroles__hint">Dipilih sekali per cabang, lalu dipakai jurnal dan laporan daily. Pilihan tidak bisa salah-diam: akun induk ditolak.</p>
     ${notice}
