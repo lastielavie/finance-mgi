@@ -689,9 +689,11 @@ hanya melayani daftar akun (`/api/coa`) dan pemetaan peran.
 Alurnya:
 
 1. Pilih cabang. COA ditarik dari `glaccount/list.do` cabang itu, disimpan di
-   `coa_accounts` dengan masa berlaku 15 menit (`COA_TTL_MINUTES`, `?refresh=1`
-   untuk memaksa tarik ulang). Kalau Accurate sedang gagal, cache lama dipakai
-   dan ditandai.
+   `coa_accounts` dengan masa berlaku 12 jam (`COA_TTL_MINUTES`, `?refresh=1`
+   untuk memaksa tarik ulang). Halaman jurnal sudah memanaskan COA di latar
+   belakang sebelum cabang dipilih, dan browser menyimpan salinannya, jadi
+   pemilihan cabang berikutnya langsung tampil. Kalau Accurate sedang gagal,
+   cache lama dipakai dan ditandai.
 2. Konfirmasi **peran akun** sekali per cabang: `BSI_OPS`, `KAS`, `EDC`,
    `QRIS`, `BELANJA`, `ADMIN_BANK`, `OV`, `AR`. Akun induk ditolak; tebakan
    ganda dikembalikan sebagai kandidat dan tidak dipilih diam-diam. Pilihan

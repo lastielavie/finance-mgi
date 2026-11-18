@@ -70,6 +70,13 @@ const ROW_STATUS_LABEL = {
 };
 
 const JOURNAL_MODE_KEY = 'pandorastack_accurate_journal_mode';
+// COA disimpan di browser supaya pilih cabang terasa instan. Umurnya mengikuti
+// TTL server yang dikirim di respons (COA_TTL_MINUTES).
+const COA_STORE_KEY = 'mgi_journal_coa_v1';
+const COA_REVALIDATE_MS = 2 * 60 * 1000;
+const coaCache = new Map();
+const coaInflight = new Map();
+let coaStoreReady = false;
 
 const state = {
   branches: [],
@@ -342,6 +349,81 @@ function renderBranchDropdown(matches = matchingBranchChoices(els.branchSelect.v
   els.branchDropdown.querySelector('.branch-item--active')?.scrollIntoView({ block: 'nearest' });
 }
 
+// ---------- cache COA di browser ----------
+
+function loadCoaStore() {
+  if (coaStoreReady) return;
+  coaStoreReady = true;
+  try {
+    const parsed = JSON.parse(localStorage.getItem(COA_STORE_KEY) ?? 'null');
+    for (const [branchId, entry] of Object.entries(parsed ?? {})) {
+      if (entry?.data?.accounts?.length && Number(entry.ttlMs) > 0) coaCache.set(branchId, entry);
+    }
+  } catch {}
+}
+
+function saveCoaStore() {
+  try {
+    localStorage.setItem(COA_STORE_KEY, JSON.stringify(Object.fromEntries(coaCache)));
+  } catch {}
+}
+
+function cachedCoa(branchId) {
+  loadCoaStore();
+  const entry = coaCache.get(branchId);
+  if (!entry) return null;
+  if (Date.now() - entry.fetchedAt > entry.ttlMs) {
+    coaCache.delete(branchId);
+    saveCoaStore();
+    return null;
+  }
+  return entry;
+}
+
+function rememberCoa(branchId, data) {
+  loadCoaStore();
+  const ttlMinutes = Number(data?.ttlMinutes) > 0 ? Number(data.ttlMinutes) : 720;
+  coaCache.set(branchId, { data, fetchedAt: Date.now(), ttlMs: ttlMinutes * 60 * 1000 });
+  saveCoaStore();
+}
+
+function applyCoa(branchId, data) {
+  state.coa = data;
+  state.coaStatus = 'ready';
+  state.coaError = null;
+  state.selectedRoles = rolesFromCoa(data);
+  state.accounts = buildBranchAccounts(branchId, data);
+}
+
+// Satu tarikan per cabang pada satu waktu: prefetch dan klik cabang berbagi
+// promise yang sama, jadi Accurate tidak dipanggil dua kali.
+function requestCoa(branchId, { refresh = false } = {}) {
+  if (refresh) return fetchCoa(branchId, { refresh: true });
+  const pending = coaInflight.get(branchId);
+  if (pending) return pending;
+  const job = fetchCoa(branchId).finally(() => {
+    if (coaInflight.get(branchId) === job) coaInflight.delete(branchId);
+  });
+  coaInflight.set(branchId, job);
+  return job;
+}
+
+// Isi cache untuk semua cabang di latar belakang, supaya saat cabang dipilih
+// tidak ada status "memuat COA…". Berurutan agar Accurate tidak dibanjiri.
+async function warmCoaCache() {
+  const branches = state.branches.filter((branch) => branch.id);
+  for (const branch of branches) {
+    if (!uiController || uiController.signal.aborted) return;
+    if (cachedCoa(branch.id)) continue;
+    try {
+      const data = await requestCoa(branch.id);
+      rememberCoa(branch.id, data);
+    } catch {
+      // Biarkan pemilihan cabang yang menampilkan error bila memang gagal.
+    }
+  }
+}
+
 async function loadBranch(branchId, { refresh = false } = {}) {
   state.branch = branchId;
   if (!branchId) {
@@ -352,18 +434,25 @@ async function loadBranch(branchId, { refresh = false } = {}) {
   }
 
   const token = ++coaToken;
+  const cached = refresh ? null : cachedCoa(branchId);
+  if (cached) {
+    applyCoa(branchId, cached.data);
+    render();
+    // Validasi ulang diam-diam hanya bila cache browser sudah agak lama.
+    if (Date.now() - cached.fetchedAt > COA_REVALIDATE_MS) revalidateCoa(branchId, token);
+    return;
+  }
+
   state.coaStatus = 'loading';
   state.coaError = null;
   state.roleNotice = null;
   render();
   try {
-    const data = await fetchCoa(branchId, { refresh });
+    const data = await requestCoa(branchId, { refresh });
     // Cabang bisa diganti saat tarikan masih jalan; jawaban lama dibuang.
     if (token !== coaToken) return;
-    state.coa = data;
-    state.coaStatus = 'ready';
-    state.selectedRoles = rolesFromCoa(data);
-    state.accounts = buildBranchAccounts(branchId, data);
+    rememberCoa(branchId, data);
+    applyCoa(branchId, data);
   } catch (error) {
     if (token !== coaToken) return;
     state.coaStatus = 'error';
@@ -375,10 +464,22 @@ async function loadBranch(branchId, { refresh = false } = {}) {
   }
 }
 
+function revalidateCoa(branchId, token) {
+  // Jangan menimpa pilihan akun yang sedang diedit di panel peran.
+  if (els.rolePanel?.open) return;
+  requestCoa(branchId).then((data) => {
+    if (token !== coaToken || state.branch !== branchId) return;
+    if (els.rolePanel?.open) return;
+    rememberCoa(branchId, data);
+    applyCoa(branchId, data);
+    recompute();
+  }).catch(() => {});
+}
+
 async function selectBranchChoice(branch) {
   if (!branch) return;
-  // Kotak langsung menunjukkan cabang yang dipilih; COA menyusul, supaya
-  // daftar cabang tidak menggantung terbuka selama tarikan Accurate.
+  // Kotak langsung menunjukkan cabang yang dipilih. COA biasanya sudah siap
+  // dari prefetch; kalau belum, tarikannya menyusul di loadBranch.
   els.branchSelect.value = branch.label;
   hideBranchDropdown();
   await loadBranch(branch.id);
@@ -574,6 +675,7 @@ async function saveRoles() {
   render();
   try {
     const data = await saveCoaRoles(state.branch, state.selectedRoles);
+    rememberCoa(state.branch, data);
     state.coa = data;
     state.coaStatus = 'ready';
     state.selectedRoles = rolesFromCoa(data);
@@ -2801,7 +2903,11 @@ export async function renderJournalPage(container) {
   if (!state.branches.length) {
     setErrors(['Daftar cabang tidak tersedia. Isi ACCURATE_BRANCHES di server.']);
     render();
+    return;
   }
+  // Panaskan COA selagi user membaca halaman/menempel mutasi, bukan saat
+  // cabang dipilih.
+  warmCoaCache();
 }
 
 async function loadBranches() {
