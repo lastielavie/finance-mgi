@@ -152,7 +152,11 @@ createServer(async (req, res) => {
 
   try {
     const body = await readFile(file);
-    res.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream' });
+    res.writeHead(200, {
+      'Content-Type': types[extname(file)] ?? 'application/octet-stream',
+      // Server pengembangan: jangan biarkan browser memakai JS/CSS lama.
+      'Cache-Control': 'no-cache'
+    });
     res.end(body);
   } catch {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Tidak ditemukan');

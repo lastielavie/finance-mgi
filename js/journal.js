@@ -1,26 +1,39 @@
 // Halaman Jurnal BSI: statement bank -> review -> template impor Accurate.
 //
-// Semua pemrosesan statement terjadi di browser ini. Server hanya melayani
-// daftar akun (COA) dan pemetaan peran. Tidak ada file mutasi yang diunggah.
+// Tata letak dan alurnya mengikuti tool Accurate Journal (Pandora Stack):
+// kotak tempel, satu baris alat, pil settlement, tab tanggal, tabel transaksi
+// dengan kolom COA/memo, dialog koreksi aktual, dan ekspor per tanggal.
+// Bedanya: COA dan peran akun diambil dari /api/coa (Accurate live), bukan
+// file JSON, dan warna serta tipografinya memakai tema Finance MGI.
 
-import { fetchBranches, fetchCoa, saveCoaRoles, ApiError } from './api.js';
 import {
-  bankNetMovement,
+  amountsEqual,
   buildJournalRows,
-  classifyTransactions,
-  groupTransactionsByDate,
-  journalTotals,
-  prepareExportRows,
-  resolveAccounts,
-  settlementSummary,
-  statementNet,
-  SETTLEMENT_LABELS,
-  SETTLEMENT_ORDER
+  calculateSettlement,
+  classifyTransactions
 } from '../lib/journal-core.js';
-import { parseCsvStatement, parsePastedStatement } from '../lib/statement.js';
+import {
+  formatStatementAmount,
+  parseCsvStatement,
+  parsePastedStatement,
+  parseStatementAmount
+} from '../lib/statement.js';
 import { parseBsiDocx } from '../lib/docx.js';
-import { buildJournalWorkbook, journalFileName } from '../lib/journal-export.js';
+import { buildJournalWorkbook } from '../lib/journal-export.js';
+import { ApiError, fetchBranches, fetchCoa, saveCoaRoles } from './api.js';
 
+const labels = { edc: 'EDC', qris: 'QRIS', belanja: 'BELANJA', setoranTunai: 'SETORAN TUNAI', biayaAdmin: 'BIAYA ADMIN' };
+const roleGroups = [
+  ['qris', 'SETORAN QRIS', 'QRIS'],
+  ['edc', 'SETORAN EDC', 'EDC'],
+  ['belanja', 'CASH FLOW BELANJA', 'BELANJA'],
+  ['setoranTunai', 'SETORAN TUNAI', 'KAS'],
+  ['biayaAdmin', 'BIAYA ADMIN', 'ADMIN_BANK']
+];
+
+const settlementKinds = ['edc', 'qris', 'belanja', 'setoranTunai', 'biayaAdmin'];
+
+const ROLE_ORDER = ['BSI_OPS', 'KAS', 'EDC', 'QRIS', 'BELANJA', 'ADMIN_BANK', 'OV', 'AR'];
 const ROLE_HELP = {
   BSI_OPS: 'Akun bank BSI operasional. Wajib: lawan semua baris jurnal.',
   KAS: 'Kas di Kasir. Dipakai untuk setoran tunai dan kolom kas di laporan daily.',
@@ -31,9 +44,6 @@ const ROLE_HELP = {
   OV: 'Kas OV di luar AR. Dipakai laporan daily.',
   AR: 'Kas AR di luar OV. Dipakai laporan daily.'
 };
-
-const ROLE_ORDER = ['BSI_OPS', 'KAS', 'EDC', 'QRIS', 'BELANJA', 'ADMIN_BANK', 'OV', 'AR'];
-
 const STATUS_LABEL = {
   ok: 'tersimpan',
   detected: 'tebakan',
@@ -44,746 +54,505 @@ const STATUS_LABEL = {
   parent: 'akun induk'
 };
 
+// Label tampilan baris; nilai status internal tetap bahasa Inggris supaya
+// perbandingan di logika (Saved/Unsaved) tidak ikut berubah.
+const ROW_STATUS_LABEL = {
+  Saved: 'Tersimpan',
+  Unsaved: 'Belum',
+  Unused: 'Tak terpakai',
+  Manual: 'Manual',
+  Ignored: 'Diabaikan'
+};
+
+const JOURNAL_MODE_KEY = 'pandorastack_accurate_journal_mode';
+
 const state = {
   branches: [],
-  branch: '',
-  pasteText: '',
   coa: null,
   coaStatus: 'idle',
   coaError: null,
-  roleNotice: null,
   selectedRoles: {},
-  rows: [],
-  documents: [],
-  activeDate: '',
-  filter: 'all',
-  search: '',
-  mode: 'multi',
-  expanded: false,
+  roleNotice: null,
   busy: '',
-  errors: [],
-  notices: [],
-  exportError: null,
-  exportNotice: null,
-  dialog: null,
-  grossDialog: null
+  expanded: false,
+  branch: '',
+  accounts: null,
+  documents: [],
+  activeDocumentIndex: -1,
+  manualTarget: '',
+  inlineAccountActive: {},
+  branchActiveIndex: 0,
+  journalMode: 'multi',
+  errors: []
 };
 
-let root = null;
-let coaToken = 0;
-
-const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-}[char]));
-
-// Ikon garis 24px, satu gaya dengan tombol kecil di kartu.
-const ICON_PATHS = {
-  back: '<path d="M19 12H5m0 0 6-6m-6 6 6 6"/>',
-  upload: '<path d="M12 16V4m0 0-4 4m4-4 4 4M5 20h14"/>',
-  expand: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>',
-  download: '<path d="M12 4v12m0 0 4-4m-4 4-4-4M5 20h14"/>',
-  clipboard: '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/>',
-  pencil: '<path d="M4 20h4l10-10-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>',
-  trash: '<path d="M4 7h16M10 4h4M9 7v13h6V7"/>'
-};
-
-const icon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[name]}</svg>`;
-
-const iconButton = (action, name, label, extra = '') => `<button type="button" class="jicon" data-journal-action="${action}" title="${esc(label)}" aria-label="${esc(label)}"${extra}>${icon(name)}</button>`;
-
-const money = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
-const formatMoney = (value) => (Number.isFinite(value) ? money.format(value) : '—');
-const money2 = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const formatMoney2 = (value) => (Number.isFinite(value) ? money2.format(value) : '—');
-const displayDate = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
-const dayLabel = (iso) => {
-  if (!iso) return '';
-  const date = new Date(`${iso}T00:00:00`);
-  return date.toLocaleDateString('id-ID', { weekday: 'short', day: '2-digit', month: 'short' });
-};
-
-// Satu transaksi bisa datang dari paste dan dari DOCX dengan keterangan yang
-// sedikit berbeda. Nomor FT + nominal + waktu lebih stabil daripada teksnya.
-const keyOf = (row) => (row.ftNumber
-  ? ['ft', row.ftNumber, row.type, row.amount, row.dateTime].join('|')
-  : [row.dateTime, row.type, row.amount, row.description].join('|'));
-
-// ---------- dokumen per tanggal ----------
-
-function applyRows(rows) {
-  const seen = new Map();
-  for (const row of rows) {
-    const key = keyOf(row);
-    if (!seen.has(key)) seen.set(key, { ...row, key });
-  }
-  const previous = new Map(state.documents.map((doc) => [doc.date, doc]));
-  state.rows = [...seen.values()];
-  state.documents = groupTransactionsByDate(state.rows).map(({ date, rows: dateRows }) => {
-    const old = previous.get(date);
-    return {
-      date,
-      rows: dateRows,
-      // Baris yang dibuat manual tetap menempel selama transaksinya masih ada.
-      manualEntries: (old?.manualEntries ?? []).filter((entry) => dateRows.some((row) => row.key === entry.key)),
-      skipped: old?.skipped ?? new Set(),
-      manualGross: old?.manualGross ?? {},
-      grossInput: old?.grossInput ?? {},
-      memoDrafts: old?.memoDrafts ?? {}
-    };
-  });
-  if (!state.documents.some((doc) => doc.date === state.activeDate)) {
-    state.activeDate = state.documents[0]?.date ?? '';
-  }
-  // Dialog menunjuk objek dokumen lama; dokumennya sudah diganti di atas.
-  state.dialog = null;
+function emptyClassified() {
+  return { edc: [], qris: [], belanja: [], setoranTunai: [], biayaAdmin: [], ignored: [] };
 }
 
-function findDocument(date) {
-  return state.documents.find((doc) => doc.date === date) ?? null;
+function emptySettlements() {
+  return { edc: null, qris: null, belanja: null, setoranTunai: null, biayaAdmin: null };
+}
+
+function createDocumentState({ fileName = '', fileNames = [], date = '', classified = emptyClassified(), rawRows = [] } = {}) {
+  return {
+    fileName,
+    fileNames: fileNames.length ? fileNames : fileName ? [fileName] : [],
+    date,
+    rawRows,
+    classified,
+    manualGross: { edc: '', qris: '' },
+    ignoredSettlements: [],
+    settlements: emptySettlements(),
+    manualEntries: [],
+    unsavedRows: [],
+    manuallyJournaledRows: [],
+    splitDrafts: {},
+    inputDrafts: {},
+    showAllTransactions: false,
+    showSavedTransactions: false,
+    showUnsavedTransactions: false,
+    journalRows: []
+  };
 }
 
 function currentDocument() {
-  return findDocument(state.activeDate);
+  return state.documents[state.activeDocumentIndex] || null;
 }
 
-function computeDocument(doc) {
-  const classified = classifyTransactions(doc.rows.filter((row) => !doc.skipped.has(row.key)));
-  const result = {
-    classified,
-    settlements: [],
-    rows: [],
-    totals: { debit: 0, credit: 0, balanced: true },
-    bankNet: 0,
-    statusNet: statementNet(doc.rows.filter((row) => !doc.skipped.has(row.key))),
-    error: null
-  };
+function ensureCurrentDocument() {
+  let documentState = currentDocument();
+  if (!documentState) {
+    documentState = createDocumentState();
+    state.documents.push(documentState);
+    state.activeDocumentIndex = state.documents.length - 1;
+  }
+  return documentState;
+}
 
+Object.defineProperties(state, {
+  classified: {
+    get: () => currentDocument()?.classified || emptyClassified()
+  },
+  manualGross: {
+    get: () => currentDocument()?.manualGross || { edc: '', qris: '' }
+  },
+  settlements: {
+    get: () => currentDocument()?.settlements || emptySettlements()
+  },
+  ignoredSettlements: {
+    get: () => currentDocument()?.ignoredSettlements || [],
+    set: value => { ensureCurrentDocument().ignoredSettlements = value; }
+  },
+  manualEntries: {
+    get: () => currentDocument()?.manualEntries || []
+  },
+  unsavedRows: {
+    get: () => currentDocument()?.unsavedRows || []
+  },
+  manuallyJournaledRows: {
+    get: () => currentDocument()?.manuallyJournaledRows || []
+  },
+  splitDrafts: {
+    get: () => currentDocument()?.splitDrafts || {}
+  },
+  inputDrafts: {
+    get: () => currentDocument()?.inputDrafts || {}
+  },
+  showAllTransactions: {
+    get: () => currentDocument()?.showAllTransactions || false,
+    set: value => { ensureCurrentDocument().showAllTransactions = value; }
+  },
+  showSavedTransactions: {
+    get: () => currentDocument()?.showSavedTransactions || false,
+    set: value => { ensureCurrentDocument().showSavedTransactions = value; }
+  },
+  showUnsavedTransactions: {
+    get: () => currentDocument()?.showUnsavedTransactions || false,
+    set: value => { ensureCurrentDocument().showUnsavedTransactions = value; }
+  }
+});
+
+// Elemen diambil saat halaman dipasang, bukan saat modul diimpor, supaya
+// router Finance bisa melepas dan memasang ulang halaman tanpa sisa listener.
+let els = {};
+let root = null;
+let coaToken = 0;
+let uiController = null;
+
+const inlineAccountDropdown = document.createElement('div');
+inlineAccountDropdown.className = 'inline-account-dropdown hidden-state';
+inlineAccountDropdown.dataset.accountDropdown = 'inline-global';
+const exportDropdown = document.createElement('div');
+exportDropdown.className = 'export-dropdown hidden-state';
+
+function mountEls(container) {
+  root = container;
+  els = {};
+  for (const node of container.querySelectorAll('[id]')) els[node.id] = node;
+  document.body.append(els.branchDropdown, inlineAccountDropdown, exportDropdown);
+}
+
+function unmountEls() {
+  els.branchDropdown?.remove();
+  inlineAccountDropdown.remove();
+  exportDropdown.remove();
+  els = {};
+  root = null;
+}
+
+function formatRupiah(value) {
+  if (value === null || value === undefined) return '-';
+  return `Rp ${formatStatementAmount(value)}`;
+}
+
+function formatCopyAmount(value) {
+  if (value === null || value === undefined) return '';
+  return formatStatementAmount(value);
+}
+
+function displayRowAmount(row, withCurrency = false) {
+  const amount = formatStatementAmount(row?.amountText || row?.amount);
+  return withCurrency ? `Rp ${amount}` : amount;
+}
+
+function displayDate(date) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || '');
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : '-';
+}
+
+function displayDayTab(date) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || '');
+  if (!match) return '-';
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  return `${Number(match[3])} ${months[Number(match[2]) - 1]}`;
+}
+
+function parseManual(value) {
+  if (!String(value ?? '').trim()) return undefined;
   try {
-    result.settlements = settlementSummary(classified, doc.manualGross);
-    if (!state.coa?.accounts?.length) throw new Error('COA cabang belum termuat.');
-    const accounts = resolveAccounts({
-      branch: state.branch,
-      accounts: state.coa.accounts,
-      roles: state.selectedRoles
-    });
-    result.rows = buildJournalRows({
-      date: doc.date,
-      accounts,
-      settlements: result.settlements,
-      manualEntries: doc.manualEntries
-    });
-    result.totals = journalTotals(result.rows);
-    result.bankNet = bankNetMovement(result.rows, accounts.BSI_OPS.code);
+    return parseStatementAmount(value);
+  } catch {
+    return undefined;
+  }
+}
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+}
+
+function setErrors(errors) {
+  state.errors = errors.filter(Boolean);
+  if (!els.errorPanel) return;
+  els.errorPanel.innerHTML = state.errors.map(error => `<span class="status-chip status-chip--warn">${escapeHtml(error)}</span>`).join('');
+  els.errorPanel.hidden = state.errors.length === 0;
+}
+
+function compactDocumentErrors(date, errors) {
+  const pending = [];
+  const compacted = [];
+  for (const error of errors) {
+    const match = /^(EDC|QRIS?|BELANJA|SETORAN TUNAI|BIAYA ADMIN) (?:settlement is not valid yet\.|belum punya nominal gross\.)$/.exec(error);
+    if (match) {
+      pending.push(match[1] === 'QR' ? 'QRIS' : match[1]);
+    } else {
+      compacted.push(`${displayDayTab(date)}: ${error}`);
+    }
+  }
+  if (pending.length) compacted.unshift(`${displayDayTab(date)}: ${pending.join(', ')}!`);
+  return compacted;
+}
+
+function matchingBranchChoices(value) {
+  const normalized = String(value || '').trim().toLowerCase();
+  const branches = state.branches;
+  if (!normalized) return branches.slice(0, 40);
+  return branches.filter(branch =>
+    branch.id.toLowerCase().includes(normalized) || branch.label.toLowerCase().includes(normalized)
+  );
+}
+
+function positionBranchDropdown() {
+  const rect = els.branchSelect.getBoundingClientRect();
+  els.branchDropdown.style.setProperty('--branch-dropdown-left', `${rect.left}px`);
+  els.branchDropdown.style.setProperty('--branch-dropdown-top', `${rect.bottom + 5}px`);
+  els.branchDropdown.style.setProperty('--branch-dropdown-width', `${rect.width}px`);
+}
+
+function hideBranchDropdown() {
+  els.branchDropdown.classList.add('hidden-state');
+  state.branchActiveIndex = 0;
+}
+
+function nudgeBranchSelect() {
+  els.branchNotice.hidden = false;
+  els.branchSelect.classList.remove('branch-select--notice');
+  els.branchSelect.classList.add('branch-select--notice');
+  els.branchSelect.placeholder = 'Pilih cabang dulu';
+  els.branchSelect.focus();
+  renderBranchDropdown();
+  window.clearTimeout(nudgeBranchSelect.timer);
+  nudgeBranchSelect.timer = window.setTimeout(() => {
+    els.branchSelect.classList.remove('branch-select--notice');
+    els.branchSelect.placeholder = 'Cari cabang';
+  }, 1200);
+}
+
+function accountLabel(account) {
+  return `${account.code} - ${account.name}`;
+}
+
+function isKepalaAkun(account) {
+  return /^\d{4}$/.test(String(account?.code || ''));
+}
+
+function matchingAccounts(value) {
+  const normalized = String(value || '').trim().toLowerCase();
+  if (!normalized || !state.accounts?.accounts) return [];
+  return state.accounts.accounts
+    .filter(account => !isKepalaAkun(account) && !account.isParent)
+    .filter(account => `${account.code} ${account.name}`.toLowerCase().includes(normalized))
+    .slice(0, 12);
+}
+
+function memoForRoleAccount(account) {
+  return roleGroups.find(([, , role]) => account.code === state.accounts?.[role]?.code)?.[1] || '';
+}
+
+function renderBranchDropdown(matches = matchingBranchChoices(els.branchSelect.value)) {
+  if (!matches.length) {
+    els.branchDropdown.innerHTML = '';
+    hideBranchDropdown();
+    return;
+  }
+
+  state.branchActiveIndex = Math.max(0, Math.min(state.branchActiveIndex, matches.length - 1));
+  els.branchDropdown.innerHTML = matches.map((branch, index) => `
+    <button class="branch-item ${index === state.branchActiveIndex ? 'branch-item--active' : ''}" type="button" data-branch="${escapeHtml(branch.id)}" aria-selected="${index === state.branchActiveIndex}">${escapeHtml(branch.label)}</button>
+  `).join('');
+  positionBranchDropdown();
+  els.branchDropdown.classList.remove('hidden-state');
+  els.branchDropdown.querySelector('.branch-item--active')?.scrollIntoView({ block: 'nearest' });
+}
+
+async function loadBranch(branchId) {
+  state.branch = branchId;
+  if (!branchId) {
+    state.accounts = null;
+    state.coa = null;
+    state.coaStatus = 'idle';
+    return;
+  }
+
+  const token = ++coaToken;
+  state.coaStatus = 'loading';
+  state.coaError = null;
+  state.roleNotice = null;
+  render();
+  try {
+    const data = await fetchCoa(branchId);
+    // Cabang bisa diganti saat tarikan masih jalan; jawaban lama dibuang.
+    if (token !== coaToken) return;
+    state.coa = data;
+    state.coaStatus = 'ready';
+    state.selectedRoles = rolesFromCoa(data);
+    state.accounts = buildBranchAccounts(branchId, data);
   } catch (error) {
-    result.error = error.message;
+    if (token !== coaToken) return;
+    state.coaStatus = 'error';
+    state.coaError = error;
+    state.accounts = null;
+    throw error;
+  } finally {
+    if (token === coaToken) render();
   }
-
-  return result;
 }
 
-function docOutstanding(doc) {
-  const classified = classifyTransactions(doc.rows.filter((row) => !doc.skipped.has(row.key)));
-  const journaled = new Set(doc.manualEntries.map((entry) => entry.key));
-  const autoKinds = SETTLEMENT_ORDER.filter((kind) => kind !== 'biayaAdmin');
-  const autoKeys = new Set();
-  for (const kind of autoKinds) {
-    for (const row of classified[kind] ?? []) autoKeys.add(row.key);
-  }
-  for (const row of classified.biayaAdmin ?? []) autoKeys.add(row.key);
-
-  const pending = doc.rows.filter((row) => !doc.skipped.has(row.key) && !journaled.has(row.key) && !autoKeys.has(row.key));
-  const masuk = pending.filter((row) => row.type === 'CR').reduce((sum, row) => sum + row.amount, 0);
-  const keluar = pending.filter((row) => row.type === 'DB').reduce((sum, row) => sum + row.amount, 0);
-  return { pending, masuk, keluar };
+async function selectBranchChoice(branch) {
+  if (!branch) return;
+  // Kotak langsung menunjukkan cabang yang dipilih; COA menyusul, supaya
+  // daftar cabang tidak menggantung terbuka selama tarikan Accurate.
+  els.branchSelect.value = branch.label;
+  hideBranchDropdown();
+  await loadBranch(branch.id);
+  recompute();
 }
 
-// ---------- render ----------
+function chooseBranchSafely(branch) {
+  selectBranchChoice(branch).catch(error => {
+    state.accounts = null;
+    state.branch = '';
+    setErrors([error.message]);
+    render();
+  });
+}
+
+function clearBranchSelection({ focus = true } = {}) {
+  coaToken += 1;
+  state.branch = '';
+  state.accounts = null;
+  state.coa = null;
+  state.coaStatus = 'idle';
+  state.coaError = null;
+  state.selectedRoles = {};
+  state.roleNotice = null;
+  state.branchActiveIndex = 0;
+  els.branchSelect.value = '';
+  hideBranchDropdown();
+  hideAllInlineAccountDropdowns();
+  if (focus) els.branchSelect.focus();
+  recompute();
+}
+
+function handleBranchSearch() {
+  state.branchActiveIndex = 0;
+  const matches = matchingBranchChoices(els.branchSelect.value);
+  renderBranchDropdown(matches);
+
+  // Mengetik nama cabang berarti pilihan lama dilepas: akun jangan tertinggal
+  // dari cabang yang sudah tidak tampil di kotak.
+  if (state.branch) {
+    state.branch = '';
+    state.accounts = null;
+  }
+  recompute();
+}
+
+function handleBranchKeydown(event) {
+  const matches = matchingBranchChoices(els.branchSelect.value);
+  if (!matches.length) return;
+
+  if (event.key === 'ArrowDown' || event.key === 'PageDown') {
+    event.preventDefault();
+    state.branchActiveIndex = Math.min(matches.length - 1, state.branchActiveIndex + 1);
+    renderBranchDropdown(matches);
+    return;
+  }
+
+  if (event.key === 'ArrowUp' || event.key === 'PageUp') {
+    event.preventDefault();
+    state.branchActiveIndex = Math.max(0, state.branchActiveIndex - 1);
+    renderBranchDropdown(matches);
+    return;
+  }
+
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    chooseBranchSafely(matches[state.branchActiveIndex] || matches[0]);
+    return;
+  }
+}
+
+// ---------- peran akun cabang ----------
+
+function rolesFromCoa(coa) {
+  const next = {};
+  for (const [role, meta] of Object.entries(coa?.roles ?? {})) {
+    if (meta?.code) next[role] = meta.code;
+  }
+  return next;
+}
+
+// Bentuk akun yang dipakai sisa halaman ini: daftar akun detail plus satu
+// properti per peran. Nama peran lama (QR, SETORAN_TUNAI) tetap diisi supaya
+// logika jurnal dari tool asli tidak perlu diubah.
+function buildBranchAccounts(branchId, coa) {
+  const accounts = (coa?.accounts ?? []).map((account) => ({
+    code: String(account.code ?? ''),
+    name: String(account.name ?? ''),
+    isParent: Boolean(account.isParent)
+  })).filter((account) => account.code && account.name);
+  const byCode = new Map(accounts.map((account) => [account.code, account]));
+  const resolved = { branch: branchId, accounts };
+  for (const role of ROLE_ORDER) {
+    const code = state.selectedRoles[role] || coa?.roles?.[role]?.code || '';
+    resolved[role] = byCode.get(code) ?? null;
+  }
+  resolved.SETORAN_TUNAI = resolved.KAS;
+  resolved.QR = resolved.QRIS;
+  return resolved;
+}
+
+function roleMeta(role) {
+  return state.coa?.roles?.[role] ?? null;
+}
 
 function roleStatusMarkup(role) {
-  const meta = state.coa?.roles?.[role];
+  const meta = roleMeta(role);
   if (!meta) return '';
   const label = STATUS_LABEL[meta.status] ?? meta.status;
-  if (meta.status === 'ok') return `<span class="jbadge jbadge--ok">${esc(label)}</span>`;
-  if (meta.status === 'detected') return `<span class="jbadge jbadge--warn">${esc(label)}</span>`;
-  return `<span class="jbadge jbadge--alert">${esc(label)}</span>`;
+  if (meta.status === 'ok') return `<span class="jbadge jbadge--ok">${escapeHtml(label)}</span>`;
+  if (meta.status === 'detected') return `<span class="jbadge jbadge--warn">${escapeHtml(label)}</span>`;
+  return `<span class="jbadge jbadge--alert">${escapeHtml(label)}</span>`;
 }
 
 function rolePanelMarkup() {
+  if (!state.branch) {
+    return `<summary><span>Peran akun cabang</span><span class="jbadge">pilih cabang dulu</span></summary>`;
+  }
+  if (state.coaStatus === 'loading') {
+    return `<summary><span>Peran akun cabang</span><span class="jbadge">memuat COA…</span></summary>`;
+  }
+  if (state.coaStatus === 'error') {
+    const detail = state.coaError?.detail ?? state.coaError?.message ?? 'Tidak diketahui';
+    return `<summary><span>Peran akun cabang</span><span class="jbadge jbadge--alert">COA gagal dimuat</span></summary>
+      <div class="jnote jnote--error">
+        <p>${escapeHtml(detail)}</p>
+        <button type="button" class="btn btn--small" data-role-action="reload">Coba lagi</button>
+      </div>`;
+  }
   if (!state.coa) return '';
-  const rows = ROLE_ORDER.map((role) => {
-    const meta = state.coa.roles?.[role];
-    const selected = state.selectedRoles[role] ?? meta?.code ?? '';
+
+  const cards = ROLE_ORDER.map((role) => {
+    const meta = roleMeta(role);
+    const code = state.selectedRoles[role] ?? meta?.code ?? '';
     const hint = meta?.status === 'ambiguous'
-      ? `Kandidat: ${meta.candidates.map((candidate) => `${candidate.code} ${candidate.name}`).join(' · ')}`
+      ? `Kandidat: ${(meta.candidates ?? []).map((candidate) => `${candidate.code} ${candidate.name}`).join(' · ')}`
       : meta?.status === 'renamed'
         ? `Dulu: ${meta.previousName}`
         : '';
     return `<div class="jrole">
       <div class="jrole__head">
-        <span class="jrole__name">${esc(role)}</span>
+        <span class="jrole__name">${escapeHtml(role)}</span>
         ${roleStatusMarkup(role)}
       </div>
-      ${comboMarkup(`data-role="${esc(role)}"`, selected, 'Cari kode atau nama akun')}
-      <p class="jrole__help">${esc(ROLE_HELP[role] ?? '')}${hint ? ` — ${esc(hint)}` : ''}</p>
+      ${comboMarkup(`data-role="${escapeHtml(role)}"`, code, 'Cari kode atau nama akun')}
+      <p class="jrole__help">${escapeHtml(ROLE_HELP[role] ?? '')}${hint ? ` — ${escapeHtml(hint)}` : ''}</p>
     </div>`;
   }).join('');
 
   const pending = state.coa.needsConfirmation ?? [];
-  const guesses = ROLE_ORDER.filter((role) => state.coa.roles?.[role]?.status === 'detected');
-  const summaryBadge = pending.length
+  const guesses = ROLE_ORDER.filter((role) => roleMeta(role)?.status === 'detected');
+  const badge = pending.length
     ? `<span class="jbadge jbadge--alert">${pending.length} perlu dikonfirmasi</span>`
     : guesses.length
       ? `<span class="jbadge jbadge--warn">${guesses.length} tebakan belum disimpan</span>`
       : '<span class="jbadge jbadge--ok">semua tersimpan</span>';
   const notice = state.roleNotice
-    ? `<p class="jnote${state.roleNotice.kind === 'error' ? ' jnote--error' : ''}">${esc(state.roleNotice.text)}</p>`
+    ? `<p class="jnote${state.roleNotice.kind === 'error' ? ' jnote--error' : ''}">${escapeHtml(state.roleNotice.text)}</p>`
     : '';
-  return `<details class="jroles"${pending.length || guesses.length ? ' open' : ''}>
-    <summary>
-      <span>Peran akun cabang</span>
-      ${summaryBadge}
-    </summary>
-    <p class="jroles__hint">Dipilih sekali per cabang, lalu dipakai jurnal dan laporan daily. Pilihan tidak bisa salah-diam: akun induk ditolak.</p>
+  return `<summary><span>Peran akun cabang</span>${badge}</summary>
+    <p class="jroles__hint">Dipilih sekali per cabang, lalu dipakai jurnal dan laporan daily. Akun induk ditolak.</p>
     ${notice}
-    <div class="jroles__grid">${rows}</div>
+    <div class="jroles__grid">${cards}</div>
     <div class="jroles__actions">
-      <button type="button" class="btn" data-journal-action="save-roles"${state.busy === 'save-roles' ? ' disabled' : ''}>
+      <button type="button" class="btn" data-role-action="save"${state.busy === 'save-roles' ? ' disabled' : ''}>
         ${state.busy === 'save-roles' ? 'Menyimpan…' : 'Simpan peran'}
       </button>
-    </div>
-  </details>`;
-}
-
-function coaStatusMarkup() {
-  if (state.coaStatus === 'loading') {
-    return '<p class="jnote">Memuat COA dari Accurate…</p>';
-  }
-  if (state.coaStatus === 'error') {
-    return `<div class="jnote jnote--error">
-      <strong>COA gagal dimuat.</strong>
-      <p>${esc(state.coaError?.detail ?? state.coaError?.message ?? 'Tidak diketahui')}</p>
-      <button type="button" class="btn btn--small" data-journal-action="reload-coa">Coba lagi</button>
+      <button type="button" class="btn btn--quiet btn--small" data-role-action="reload"${state.busy === 'coa' ? ' disabled' : ''}>Muat ulang COA</button>
     </div>`;
-  }
-  if (!state.coa) return '<p class="jnote">Pilih cabang dulu.</p>';
-
-  const fetched = state.coa.fetchedAt ? new Date(state.coa.fetchedAt) : null;
-  const leaves = state.coa.accounts.filter((account) => !account.isParent).length;
-  const stamp = fetched
-    ? fetched.toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
-    : '—';
-  return `<div class="jcoa">
-    <p><strong>${state.coa.accounts.length}</strong> akun, <strong>${leaves}</strong> akun detail · ${esc(state.coa.source === 'cache' ? 'cache' : state.coa.stale ? 'cache lama' : 'Accurate')} · ${esc(stamp)}</p>
-    ${state.coa.stale ? '<p class="jnote jnote--warn">Accurate sedang tidak bisa dihubungi. Memakai COA terakhir yang tersimpan.</p>' : ''}
-    <button type="button" class="btn btn--quiet btn--small" data-journal-action="reload-coa"${state.busy === 'coa' ? ' disabled' : ''}>
-      ${state.busy === 'coa' ? 'Memuat…' : 'Muat ulang COA'}
-    </button>
-  </div>`;
 }
 
-const PILL_LABELS = {
-  qris: 'QRIS',
-  edc: 'EDC',
-  belanja: 'BELANJA',
-  setoranTunai: 'SETORAN TUNAI',
-  biayaAdmin: 'BIAYA ADMIN'
-};
-
-// Saldo akhir mutasi: baris dengan waktu terbaru yang punya saldo.
-function endingBalance(doc) {
-  let last = null;
-  for (const row of doc.rows) {
-    if (!Number.isFinite(row.balance)) continue;
-    if (!last || String(row.dateTime) >= String(last.dateTime)) last = row;
-  }
-  return last ? last.balance : null;
-}
-
-function chipsMarkup(doc, computed) {
-  const byKind = new Map(computed.settlements.map((item) => [item.kind, item]));
-  const pills = SETTLEMENT_ORDER.map((kind) => {
-    const settlement = byKind.get(kind);
-    const label = esc(PILL_LABELS[kind]);
-    if (!settlement) return `<span class="jpill jpill--none">${label} <span aria-hidden="true">–</span></span>`;
-    if (settlement.needsManualGross) {
-      return `<span class="jpill jpill--alert">${label} <span aria-hidden="true">×</span>
-        <button type="button" class="jpill__fix" data-journal-action="fix-gross" data-kind="${esc(kind)}"
-                title="Koreksi nominal ${label}" aria-label="Koreksi nominal ${label}">${icon('pencil')}</button>
-      </span>`;
-    }
-    return `<span class="jpill jpill--ok">${label} <span aria-hidden="true">✓</span></span>`;
-  });
-
-  const ending = endingBalance(doc);
-  if (Number.isFinite(ending)) {
-    pills.push(`<span class="jpill jpill--total">ENDING BALANCE <strong>Rp ${formatMoney2(ending)}</strong></span>`);
-  }
-  return `<div class="jpills">${pills.join('')}</div>`;
-}
-
-function statusFor(doc, row, computed) {
-  if (doc.skipped.has(row.key)) return { label: 'Dilewati', kind: 'muted' };
-  if (doc.manualEntries.some((entry) => entry.key === row.key)) return { label: 'Manual', kind: 'manual' };
-  for (const kind of SETTLEMENT_ORDER) {
-    if ((computed.classified[kind] ?? []).some((item) => item.key === row.key)) {
-      return { label: SETTLEMENT_LABELS[kind], kind: 'auto' };
-    }
-  }
-  return { label: 'Belum', kind: 'pending' };
-}
-
-function rowActionMarkup(doc, row, status) {
-  if (status.kind === 'auto') {
-    return `<button type="button" class="btn btn--quiet btn--small" data-journal-action="skip" data-key="${esc(row.key)}">Lewati</button>`;
-  }
-  if (status.kind === 'muted') {
-    return `<button type="button" class="btn btn--quiet btn--small" data-journal-action="unskip" data-key="${esc(row.key)}">Ikutkan</button>`;
-  }
-  if (status.kind === 'manual') {
-    return `<button type="button" class="btn btn--quiet btn--small" data-journal-action="edit-manual" data-key="${esc(row.key)}">Ubah</button>
-      <button type="button" class="btn btn--quiet btn--small" data-journal-action="clear-manual" data-key="${esc(row.key)}">Hapus</button>`;
-  }
-  return `<button type="button" class="btn btn--small" data-journal-action="journal" data-key="${esc(row.key)}">Jurnal…</button>`;
-}
-
-// Akun lawan yang dipakai tiap kategori otomatis. Arahnya mengikuti
-// buildJournalRows: QRIS/EDC jadi kredit, belanja jadi debit, dst.
-const AUTO_ROLE = {
-  qris: 'QRIS',
-  edc: 'EDC',
-  belanja: 'BELANJA',
-  setoranTunai: 'KAS',
-  biayaAdmin: 'ADMIN_BANK'
-};
-
-function autoKindFor(computed, rowKey) {
-  for (const kind of SETTLEMENT_ORDER) {
-    if ((computed.classified[kind] ?? []).some((item) => item.key === rowKey)) return kind;
-  }
-  return null;
-}
-
-function accountLabel(code) {
-  const account = accountByCode(code);
-  return account ? `${account.code} · ${account.name}` : code ?? '';
-}
-
-// Kolom COA + memo menyatu: yang sudah otomatis hanya menampilkan teks akun,
-// yang belum atau manual bisa dicari langsung di barisnya.
-function rowAccountMarkup(doc, row, status, computed) {
-  if (status.kind === 'auto') {
-    const kind = autoKindFor(computed, row.key);
-    const role = kind ? AUTO_ROLE[kind] : null;
-    const code = role ? state.selectedRoles[role] : '';
-    if (!code) return `<p class="jaccount jaccount--missing">${esc(role ?? 'Akun')} belum diatur</p>`;
-    return `<p class="jaccount"><span class="jaccount__role">${esc(role)}</span>${esc(accountLabel(code))}</p>`;
-  }
-  if (status.kind === 'muted') return '<p class="jaccount jaccount--missing">Dilewati</p>';
-
-  const entry = doc.manualEntries.find((item) => item.key === row.key);
-  const splits = entry?.splits ?? [];
-  if (splits.length) {
-    return `<p class="jaccount">${splits.length} akun · ${esc(formatMoney(row.amount))} dibagi</p>`;
-  }
-
-  const memo = entry?.memo ?? doc.memoDrafts[row.key] ?? '';
-  return `${comboMarkup(`data-row-account="${esc(row.key)}"`, entry?.accountCode ?? '', 'Cari akun')}
-    <input class="jinput jinput--memo" type="text" data-row-memo="${esc(row.key)}" value="${esc(memo)}" placeholder="Memo" aria-label="Memo baris">`;
-}
-
-function documentTableMarkup(doc) {
-  const computed = computeDocument(doc);
-  const needle = state.search.trim().toLowerCase();
-  const rows = doc.rows.filter((row) => {
-    if (needle) {
-      const haystack = `${row.description} ${row.ftNumber} ${row.dateTime}`.toLowerCase();
-      if (!haystack.includes(needle)) return false;
-    }
-    const status = statusFor(doc, row, computed);
-    if (state.filter === 'pending') return status.kind === 'pending';
-    if (state.filter === 'auto') return status.kind === 'auto';
-    if (state.filter === 'manual') return status.kind === 'manual';
-    return true;
-  });
-
-  if (!rows.length) {
-    return '<p class="jnote">Tidak ada transaksi yang cocok dengan filter ini.</p>';
-  }
-
-  const body = rows.map((row) => {
-    const status = statusFor(doc, row, computed);
-    return `<tr>
-      <td class="jcell--time">${esc(row.dateTime.slice(11, 16))}</td>
-      <td class="jcell--desc">${esc(row.description)}</td>
-      <td class="jcell--type">${esc(row.type)}</td>
-      <td class="jcell--money">${formatMoney(row.amount)}</td>
-      <td class="jcell--account">${rowAccountMarkup(doc, row, status, computed)}</td>
-      <td><span class="jbadge jbadge--${esc(status.kind)}">${esc(status.label)}</span></td>
-      <td class="jcell--actions">${rowActionMarkup(doc, row, status)}</td>
-    </tr>`;
-  }).join('');
-
-  return `<div class="table-wrap"><table class="data-table jtable">
-    <thead><tr>
-      <th scope="col">Jam</th><th scope="col">Keterangan</th><th scope="col">Tipe</th>
-      <th scope="col">Nominal</th><th scope="col">COA &amp; memo</th><th scope="col">Status</th><th scope="col">Aksi</th>
-    </tr></thead>
-    <tbody>${body}</tbody>
-  </table></div>`;
-}
-
-function reviewMarkup() {
-  if (!state.documents.length) {
-    return `<div class="jreview">
-      <div class="state">
-        <p class="state__text">Belum ada mutasi. Tempel teks di kotak atas, pakai ikon unggah, atau seret file DOCX/CSV.</p>
-      </div>
-    </div>`;
-  }
-
-  const tabs = state.documents.map((doc) => {
-    const active = doc.date === state.activeDate;
-    const computed = computeDocument(doc);
-    const ready = !computed.error;
-    return `<button type="button" class="jtab${active ? ' is-active' : ''}" data-journal-action="tab" data-date="${esc(doc.date)}" aria-pressed="${active}">
-      <span class="jtab__date">${esc(dayLabel(doc.date))}</span>
-      <span class="jtab__meta">${doc.rows.length} baris${ready ? '' : ' · belum siap'}</span>
-    </button>`;
-  }).join('');
-
-  const doc = currentDocument();
-
-  return `<div class="jreview">
-    <div class="jreview__head">
-      <div class="jtabs">${tabs}</div>
-      <label class="jctrl jctrl--filter">
-        <span class="visually-hidden">Tampilkan</span>
-        <select class="jinput" data-journal-input="filter">
-          ${[['all', 'Semua baris'], ['pending', 'Belum dijurnal'], ['auto', 'Otomatis'], ['manual', 'Manual']]
-            .map(([value, label]) => `<option value="${value}"${state.filter === value ? ' selected' : ''}>${label}</option>`)
-            .join('')}
-        </select>
-      </label>
-    </div>
-    <div data-review-body>${reviewBodyMarkup(doc, computeDocument(doc))}</div>
-  </div>`;
-}
-
-function reviewBodyMarkup(doc, computed) {
-  const totals = computed.totals;
-  const outstanding = docOutstanding(doc);
-
-  const balance = computed.rows.length
-    ? (totals.balanced
-      ? `<span class="jbadge jbadge--ok">balance</span>`
-      : `<span class="jbadge jbadge--alert">tidak balance ${formatMoney(totals.debit - totals.credit)}</span>`)
-    : '';
-
-  // Setelah semua baris masuk jurnal, perubahan bersih akun bank harus sama
-  // dengan perubahan bersih mutasi. Kalau tidak, ada baris yang salah akun.
-  const difference = computed.bankNet - computed.statusNet;
-  const reconcile = computed.rows.length && !computed.error && !outstanding.pending.length
-    ? (Math.abs(difference) < 0.005
-      ? '<span class="jbadge jbadge--ok">cocok mutasi</span>'
-      : `<span class="jbadge jbadge--alert">selisih ${formatMoney(difference)} dari mutasi</span>`)
-    : '';
-
-  const error = computed.error
-    ? `<div class="jnote jnote--error"><strong>Jurnal belum bisa disusun.</strong><p>${esc(computed.error)}</p></div>`
-    : '';
-
-  const outstandingNote = outstanding.pending.length
-    ? `<div class="jnote jnote--warn">
-        <strong>${outstanding.pending.length} transaksi belum dijurnal</strong>
-        <p>Masuk ${formatMoney(outstanding.masuk)} · keluar ${formatMoney(outstanding.keluar)}. Baris ini tidak masuk file sampai dijurnal manual atau dilewati.</p>
-      </div>`
-    : '';
-
-  return `<div>
-    ${exportMessagesMarkup()}
-    ${error}
-    ${chipsMarkup(doc, computed)}
-    ${outstandingNote}
-    ${documentTableMarkup(doc)}
-    <div class="jsummary">
-      <div><span>Total debit</span><strong>${formatMoney(totals.debit)}</strong></div>
-      <div><span>Total kredit</span><strong>${formatMoney(totals.credit)}</strong></div>
-      <div><span>Baris jurnal</span><strong>${computed.rows.filter((row) => row[0] === 'ACCOUNT').length}</strong></div>
-      <div class="jsummary__flags">${balance}${reconcile}</div>
-    </div>
-    <div class="jexport">
-      <button type="button" class="btn" data-journal-action="export-date"${computed.error ? ' disabled' : ''}>Unduh tanggal ini</button>
-      <button type="button" class="btn btn--quiet" data-journal-action="export-all">Unduh semua tanggal</button>
-      <p class="jhint">Nama file: <code>${esc(exportPreview())}</code></p>
-    </div>
-  </div>`;
-}
-
-function exportMessagesMarkup() {
-  const parts = [];
-  if (state.exportError) parts.push(`<p class="jnote jnote--error">${esc(state.exportError)}</p>`);
-  if (state.exportNotice) parts.push(`<p class="jnote jnote--warn">${esc(state.exportNotice)}</p>`);
-  return parts.join('');
-}
-
-// Ganti hanya isi review, supaya kotak cari dan pilihan filter tidak kehilangan
-// fokus setiap kali satu baris dijurnal atau difilter.
-// Tombol unduh dan hitungan baris hidup di luar [data-review-body], jadi
-// keadaannya disamakan sendiri tiap kali review diganti.
-function refreshToolbarState() {
-  if (!root) return;
-  const active = currentDocument();
-  const download = root.querySelector('[data-journal-action="download"]');
-  if (download) download.disabled = !active || Boolean(computeDocument(active).error);
-  const clear = root.querySelector('[data-journal-action="clear-rows"]');
-  if (clear) clear.disabled = !state.rows.length && !state.pasteText.trim();
-  const parse = root.querySelector('[data-journal-action="parse-paste"]');
-  if (parse) parse.disabled = !state.pasteText.trim();
-  const status = root.querySelector('[data-mutasi-status]');
-  if (status && state.rows.length) {
-    const ready = state.documents.filter((doc) => !computeDocument(doc).error).length;
-    status.textContent = `${state.rows.length} baris · ${state.documents.length} tanggal · ${ready} siap diekspor`;
-  }
-}
-
-function refreshReview(focusSelector = null) {
-  if (!root) return;
-  const host = root.querySelector('[data-review-body]');
-  const doc = currentDocument();
-  if (!host || !doc) {
-    render();
-    return;
-  }
-  host.innerHTML = reviewBodyMarkup(doc, computeDocument(doc));
-  refreshToolbarState();
-  if (focusSelector) {
-    const target = host.querySelector(focusSelector);
-    if (target) {
-      target.focus();
-      if (target.type !== 'number' && typeof target.setSelectionRange === 'function') {
-        const end = target.value.length;
-        target.setSelectionRange(end, end);
-      }
-    }
-  }
-}
-
-function exportPreview() {
-  const dates = readyDocuments().map((doc) => doc.date);
-  if (!dates.length) return 'journal-accurate-<cabang>-<tanggal>.xlsx';
-  return journalFileName({ branch: state.branch, dates, mode: state.mode });
-}
-
-function readyDocuments() {
-  return state.documents.filter((doc) => {
-    const computed = computeDocument(doc);
-    return !computed.error && computed.rows.length > 0;
-  });
-}
-
-function mutasiStatusMarkup() {
-  if (!state.rows.length) {
-    return '<p class="jhint jhint--inline" data-mutasi-status>Tempel teks mutasi di kotak atas, atau seret file DOCX/CSV ke kotaknya. Berkas dibaca di browser ini dan tidak diunggah.</p>';
-  }
-  const ready = state.documents.filter((doc) => !computeDocument(doc).error).length;
-  return `<p class="jhint jhint--inline" data-mutasi-status>${state.rows.length} baris · ${state.documents.length} tanggal · ${ready} siap diekspor</p>`;
-}
-
-function inputPanelMarkup() {
-  const configured = state.branches.filter((branch) => branch.configured);
-  const branchOptions = configured.map((branch) => (
-    `<option value="${esc(branch.id)}"${branch.id === state.branch ? ' selected' : ''}>${esc(branch.name)}</option>`
-  )).join('');
-  const active = currentDocument();
-  const canExport = Boolean(active) && !computeDocument(active).error;
-
-  return `<div class="jpane">
-    <div class="jpaste" data-drop>
-      <textarea class="jpaste__input" rows="${state.expanded ? 16 : 4}" data-journal-input="paste" spellcheck="false" aria-label="Teks mutasi BSI" placeholder="Paste bank statement data here…">${esc(state.pasteText)}</textarea>
-    </div>
-    <div class="jbar">
-      <div class="jbar__icons">
-        ${iconButton('upload', 'upload', 'Pilih file DOCX atau CSV')}
-        ${iconButton('expand', 'expand', state.expanded ? 'Kecilkan kotak' : 'Perbesar kotak', ` aria-pressed="${state.expanded}"`)}
-        ${iconButton('download', 'download', 'Unduh XLSX tanggal aktif', canExport ? '' : ' disabled')}
-        ${iconButton('clipboard', 'clipboard', 'Tempel dari clipboard')}
-        ${iconButton('clear-rows', 'trash', 'Kosongkan mutasi', state.rows.length ? '' : ' disabled')}
-      </div>
-      <input type="file" accept=".docx,.csv,text/csv" multiple data-journal-input="files" hidden>
-      <label class="jctrl">
-        <span class="visually-hidden">Cari transaksi</span>
-        <input class="jinput" type="search" data-journal-input="search" value="${esc(state.search)}" placeholder="Cari keterangan atau FT">
-      </label>
-      <label class="jctrl">
-        <span class="visually-hidden">Cabang</span>
-        <select class="jinput" data-journal-input="branch">
-          <option value="">— pilih cabang —</option>
-          ${branchOptions}
-        </select>
-      </label>
-      <label class="jctrl">
-        <span class="visually-hidden">Bentuk file</span>
-        <select class="jinput" data-journal-input="mode">
-          <option value="multi"${state.mode === 'multi' ? ' selected' : ''}>Pisah Header (Mode 2)</option>
-          <option value="single"${state.mode === 'single' ? ' selected' : ''}>Satu Header per tanggal</option>
-        </select>
-      </label>
-    </div>
-    <div class="jmeta">
-      ${coaStatusMarkup()}
-      ${mutasiStatusMarkup()}
-      <button type="button" class="jlinkbtn" data-journal-action="parse-paste"${state.pasteText.trim() ? '' : ' disabled'}>Baca mutasi</button>
-    </div>
-    ${state.notices.map((notice) => `<p class="jnote">${esc(notice)}</p>`).join('')}
-    ${state.errors.map((error) => `<p class="jnote jnote--error">${esc(error)}</p>`).join('')}
-    ${rolePanelMarkup()}
-  </div>`;
-}
-
-function dialogMarkup() {
-  if (!state.dialog) return '';
-  const { row, entry } = state.dialog;
-
-  const split = entry?.splits?.length ? entry.splits : [];
-  const splitRows = split.map((item, index) => `<div class="jsplit" data-split-index="${index}">
-    ${comboMarkup(`data-split-account="${index}"`, item.accountCode, 'Cari akun')}
-    <input class="field__input" type="number" min="0" step="1" data-split-amount="${index}" value="${esc(item.amount)}">
-    <button type="button" class="btn btn--quiet btn--small" data-journal-action="remove-split" data-index="${index}">×</button>
-  </div>`).join('');
-
-  return `<dialog class="jdialog">
-    <form method="dialog" class="jdialog__form" data-dialog-form>
-      <h2>Jurnal manual</h2>
-      <p class="jhint">${esc(row.dateTime)} · ${esc(row.type)} · ${esc(formatMoney(row.amount))}</p>
-      <p class="jdialog__desc">${esc(row.description)}</p>
-      ${entry?.splits?.length
-        ? `<div class="jsplits">${splitRows}</div>
-           <div class="jrow"><button type="button" class="btn btn--quiet btn--small" data-journal-action="add-split">Tambah baris</button>
-           <span class="jhint">Total split harus sama dengan ${esc(formatMoney(row.amount))}.</span></div>`
-        : `<label class="jfield"><span>Akun lawan</span>
-             ${comboMarkup('data-dialog-account', entry?.accountCode, 'Cari kode atau nama akun')}
-           </label>`}
-      <label class="jfield"><span>Memo</span>
-        <input class="field__input" type="text" data-dialog-memo value="${esc(entry?.memo ?? '')}" placeholder="mis. CADANGAN GARANSI">
-      </label>
-      <label class="jcheck"><input type="checkbox" data-dialog-split${entry?.splits?.length ? ' checked' : ''}> Pecah ke beberapa akun</label>
-      ${state.dialog.error ? `<p class="jnote jnote--error">${esc(state.dialog.error)}</p>` : ''}
-      <div class="jrow jrow--end">
-        <button type="button" class="btn btn--quiet" data-journal-action="close-dialog">Batal</button>
-        <button type="button" class="btn" data-journal-action="save-manual">Simpan jurnal</button>
-      </div>
-    </form>
-  </dialog>`;
-}
-
-// Koreksi nominal settlement: gross aktual atau pakai nominal masuk apa adanya.
-function grossDialogMarkup() {
-  const draft = state.grossDialog;
-  if (!draft) return '';
-  const label = PILL_LABELS[draft.kind] ?? draft.kind;
-  return `<dialog class="jdialog">
-    <form method="dialog" class="jdialog__form" data-gross-form>
-      <h2>Koreksi ${esc(label)}</h2>
-      <p class="jdialog__desc">Nominal masuk <strong>${esc(formatMoney(draft.net))}</strong>. Perkiraan gross ${esc(formatMoney(draft.expectedGross))}.</p>
-      <label class="jfield"><span>Gross aktual (Rp)</span>
-        <input class="field__input jinput--gross" type="text" inputmode="numeric" data-gross-input
-               value="${esc(draft.value)}" placeholder="${esc(draft.expectedGross)}">
-      </label>
-      <p class="jhint">Isi gross sebelum potongan. <strong>Abaikan</strong> berarti nominal masuk dipakai apa adanya, biaya admin 0.</p>
-      ${draft.error ? `<p class="jnote jnote--error">${esc(draft.error)}</p>` : ''}
-      <div class="jrow jrow--end">
-        <button type="button" class="btn btn--quiet" data-journal-action="ignore-gross">Abaikan</button>
-        <button type="button" class="btn" data-journal-action="save-gross">Simpan</button>
-      </div>
-    </form>
-  </dialog>`;
-}
-
-function pageMarkup() {
-  return `<section class="jcard">
-    <div class="jcard__head">
-      <a class="jicon jicon--back" href="#/" title="Kembali ke daftar laporan" aria-label="Kembali ke daftar laporan">${icon('back')}</a>
-      <h1 class="jcard__title" tabindex="-1">Jurnal BSI</h1>
-    </div>
-    ${inputPanelMarkup()}
-    ${reviewMarkup()}
-  </section>
-  ${dialogMarkup()}
-  ${grossDialogMarkup()}`;
-}
-
-function render() {
-  if (!root) return;
-  // Dialog lama dilepas dari top layer dulu supaya dialog baru tidak menumpuk.
-  const previous = root.querySelector('dialog.jdialog[open]');
-  if (previous) previous.close();
-  root.innerHTML = pageMarkup();
-  // Dialog dipasang sebagai modal supaya selalu di tengah layar dan ada
-  // lapisan gelap di belakangnya, bukan menempel di dasar halaman.
-  const dialog = root.querySelector('dialog.jdialog');
-  if (dialog && !dialog.open) {
-    try {
-      if (typeof dialog.showModal === 'function') dialog.showModal();
-      else dialog.setAttribute('open', '');
-    } catch {
-      // Kalau top layer sedang dipakai dialog lain, tetap tampil sebagai kotak.
-      dialog.setAttribute('open', '');
-    }
-  }
-  if (state.dialog) {
-    const first = root.querySelector('.jdialog .jcombo [data-combo-input]');
-    if (first) first.focus({ preventScroll: true });
-  }
-  if (state.grossDialog) {
-    const input = root.querySelector('[data-gross-input]');
-    if (input) {
-      input.focus({ preventScroll: true });
-      input.select();
-    }
-  }
-}
-
-// ---------- aksi ----------
-
-async function loadBranches() {
-  const branches = await fetchBranches();
-  state.branches = branches;
-  if (!state.branch) {
-    const first = branches.find((branch) => branch.configured);
-    if (first) state.branch = first.id;
-  }
-}
-
-async function loadCoa({ refresh = false } = {}) {
-  if (!state.branch) return;
-  const token = ++coaToken;
-  const branchId = state.branch;
-  state.coaStatus = 'loading';
-  state.coaError = null;
-  state.roleNotice = null;
-  state.busy = 'coa';
-  render();
-  try {
-    const data = await fetchCoa(branchId, { refresh });
-    // Cabang bisa diganti saat tarikan masih jalan; jawaban lama dibuang.
-    if (token !== coaToken || branchId !== state.branch) return;
-    state.coa = data;
-    state.coaStatus = 'ready';
-    const next = {};
-    for (const [role, meta] of Object.entries(data.roles ?? {})) {
-      if (meta.code) next[role] = meta.code;
-    }
-    state.selectedRoles = next;
-  } catch (error) {
-    if (token !== coaToken || branchId !== state.branch) return;
-    state.coaStatus = 'error';
-    state.coaError = error instanceof ApiError ? error : { message: error.message };
-  } finally {
-    if (token === coaToken) {
-      state.busy = '';
-      render();
-    }
-  }
+function renderRolePanel() {
+  if (!els.rolePanel) return;
+  const markup = rolePanelMarkup();
+  els.rolePanel.hidden = !markup;
+  els.rolePanel.innerHTML = markup;
+  const pending = (state.coa?.needsConfirmation ?? []).length;
+  const guesses = ROLE_ORDER.filter((role) => roleMeta(role)?.status === 'detected').length;
+  if (pending || guesses) els.rolePanel.open = true;
 }
 
 async function saveRoles() {
@@ -795,128 +564,16 @@ async function saveRoles() {
     const data = await saveCoaRoles(state.branch, state.selectedRoles);
     state.coa = data;
     state.coaStatus = 'ready';
-    const next = {};
-    for (const [role, meta] of Object.entries(data.roles ?? {})) {
-      if (meta.code) next[role] = meta.code;
-    }
-    state.selectedRoles = next;
+    state.selectedRoles = rolesFromCoa(data);
+    state.accounts = buildBranchAccounts(state.branch, data);
     state.roleNotice = { kind: 'ok', text: 'Peran akun tersimpan dan dipakai jurnal serta laporan daily.' };
+    recompute();
   } catch (error) {
     state.roleNotice = { kind: 'error', text: error.detail ?? error.message };
   } finally {
     state.busy = '';
     render();
   }
-}
-
-async function handleFiles(files) {
-  if (!files?.length) return;
-  state.busy = 'parse';
-  state.errors = [];
-  state.notices = [];
-  render();
-  const collected = [];
-  const problems = [];
-  for (const file of files) {
-    try {
-      if (/\.docx$/i.test(file.name)) {
-        const { rows } = await parseBsiDocx(await file.arrayBuffer());
-        collected.push(...rows);
-        state.notices.push(`${file.name}: ${rows.length} baris.`);
-      } else if (/\.csv$/i.test(file.name) || file.type === 'text/csv') {
-        const { rows } = parseCsvStatement(await file.text());
-        collected.push(...rows);
-        state.notices.push(`${file.name}: ${rows.length} baris.`);
-      } else {
-        problems.push(`${file.name}: format tidak dikenal.`);
-      }
-    } catch (error) {
-      problems.push(`${file.name}: ${error.message}`);
-    }
-  }
-  if (collected.length) applyRows([...state.rows, ...collected]);
-  state.errors = problems;
-  state.busy = '';
-  render();
-}
-
-function parsePasteInput() {
-  state.errors = [];
-  state.notices = [];
-  const rows = parsePastedStatement(state.pasteText);
-  if (!rows.length) {
-    state.errors = ['Teks tidak berisi baris mutasi BSI yang bisa dibaca.'];
-    render();
-    return;
-  }
-  applyRows([...state.rows, ...rows]);
-  state.notices = [`${rows.length} baris terbaca dari teks.`];
-  state.pasteText = '';
-  render();
-}
-
-async function pasteFromClipboard() {
-  try {
-    const text = await navigator.clipboard.readText();
-    if (!text.trim()) {
-      state.errors = ['Clipboard kosong.'];
-      render();
-      return;
-    }
-    state.pasteText = text;
-    parsePasteInput();
-  } catch {
-    state.errors = ['Browser tidak mengizinkan baca clipboard. Tempel dengan Ctrl+V di kotak atas.'];
-    render();
-  }
-}
-
-function openDialog(rowKey) {
-  const doc = currentDocument();
-  if (!doc) return;
-  const row = doc.rows.find((item) => item.key === rowKey);
-  if (!row) return;
-  const entry = doc.manualEntries.find((item) => item.key === rowKey) ?? null;
-  state.dialog = { doc, row, entry, error: null };
-  render();
-}
-
-function closeDialog() {
-  state.dialog = null;
-  render();
-}
-
-// ---------- jurnal langsung dari baris tabel ----------
-
-function setRowAccount(doc, rowKey, code) {
-  const row = doc.rows.find((item) => item.key === rowKey);
-  if (!row) return;
-  const index = doc.manualEntries.findIndex((entry) => entry.key === rowKey);
-  if (!code) {
-    if (index >= 0) doc.manualEntries.splice(index, 1);
-    refreshReview();
-    return;
-  }
-  const previous = index >= 0 ? doc.manualEntries[index] : null;
-  const entry = {
-    key: rowKey,
-    type: row.type,
-    amount: row.amount,
-    accountCode: code,
-    memo: previous?.memo ?? doc.memoDrafts[rowKey] ?? row.description
-  };
-  if (previous?.splits?.length) entry.splits = previous.splits;
-  if (index >= 0) doc.manualEntries[index] = entry;
-  else doc.manualEntries.push(entry);
-  refreshReview();
-}
-
-// Memo yang diketik sebelum akunnya dipilih tetap disimpan di dokumen,
-// supaya tidak hilang saat tabel digambar ulang.
-function setRowMemo(doc, rowKey, value) {
-  const index = doc.manualEntries.findIndex((entry) => entry.key === rowKey);
-  if (index >= 0) doc.manualEntries[index] = { ...doc.manualEntries[index], memo: value };
-  else doc.memoDrafts[rowKey] = value;
 }
 
 // ---------- pemilih akun: cari kode atau nama ----------
@@ -932,10 +589,10 @@ function comboMarkup(attrs, code, placeholder = 'Cari akun') {
   return `<div class="jcombo">
     <input class="jinput jcombo__input" type="text" role="combobox" aria-expanded="false"
            aria-autocomplete="list" autocomplete="off" spellcheck="false"
-           data-combo-input value="${esc(text)}" placeholder="${esc(placeholder)}">
-    <button type="button" class="jcombo__clear" data-journal-action="combo-clear"
+           data-combo-input value="${escapeHtml(text)}" placeholder="${escapeHtml(placeholder)}">
+    <button type="button" class="jcombo__clear" data-role-action="combo-clear"
             aria-label="Kosongkan akun"${account ? '' : ' hidden'}>×</button>
-    <input type="hidden" ${attrs} value="${esc(code ?? '')}">
+    <input type="hidden" ${attrs} value="${escapeHtml(code ?? '')}">
     <ul class="jcombo__list" role="listbox" hidden></ul>
   </div>`;
 }
@@ -956,15 +613,14 @@ function openCombo(container, query) {
   const matches = comboMatches(query);
   list.innerHTML = matches.length
     ? matches.map((account) => `<li>
-        <button type="button" role="option" class="jcombo__option" data-combo-code="${esc(account.code)}">
-          <span class="jcombo__code">${esc(account.code)}</span>
-          <span class="jcombo__name">${esc(account.name)}</span>
+        <button type="button" role="option" class="jcombo__option" data-combo-code="${escapeHtml(account.code)}">
+          <span class="jcombo__code">${escapeHtml(account.code)}</span>
+          <span class="jcombo__name">${escapeHtml(account.name)}</span>
         </button>
       </li>`).join('')
     : '<li class="jcombo__empty">Akun tidak ditemukan.</li>';
 
-  // Daftar dipasang fixed supaya tidak terpotong oleh kontainer tabel
-  // yang bisa digulir mendatar.
+  // Daftar dipasang fixed supaya tidak terpotong kontainer yang bisa digulir.
   const rect = input.getBoundingClientRect();
   const width = Math.min(Math.max(rect.width, 280), window.innerWidth - 24);
   list.style.width = `${width}px`;
@@ -1027,556 +683,1925 @@ function restoreCombo(container) {
   closeCombo(container);
 }
 
-// ---------- koreksi gross ----------
+function documentHasPendingManual(documentState) {
+  const ignored = new Set(documentState.ignoredSettlements || []);
+  return settlementKinds.some(kind => !ignored.has(kind) && documentState.settlements[kind]?.needsManualGross);
+}
 
-function parseGrossInput(text) {
-  const raw = String(text ?? '').trim().replace(/^rp\.?\s*/i, '').replace(/\s/g, '');
-  if (!raw) return NaN;
-  let normalized;
-  if (raw.includes(',')) {
-    normalized = raw.replace(/\./g, '').replace(',', '.');
+function renderDocumentTabs() {
+  const hasDocuments = state.documents.length > 1;
+  els.documentTabs.hidden = !hasDocuments;
+  if (!hasDocuments) {
+    els.documentTabs.innerHTML = '';
+    return;
+  }
+  els.documentTabs.innerHTML = state.documents.map((documentState, index) => {
+    const ready = documentState.journalRows.length > 0 && !documentHasPendingManual(documentState);
+    return `
+      <button class="document-tab ${index === state.activeDocumentIndex ? 'document-tab--active' : ''}" type="button" data-document-index="${index}">
+        <span>${displayDayTab(documentState.date)}</span>
+        ${ready ? `<small>${checkIcon()}</small>` : ''}
+      </button>
+    `;
+  }).join('');
+}
+
+function checkIcon() {
+  return `
+    <svg class="check-icon" width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M3.5 8.3 6.5 11 12.6 4.8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path>
+    </svg>
+  `;
+}
+
+function editIcon() {
+  return `
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 20h9"></path>
+      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+    </svg>
+  `;
+}
+
+function resetIcon() {
+  return `
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M3 12a9 9 0 1 0 3-6.7"></path>
+      <path d="M3 4v6h6"></path>
+    </svg>
+  `;
+}
+
+function renderReviewLine(kind, label, element) {
+  if (!state.accounts) {
+    element.className = 'status-chip status-chip--muted';
+    element.textContent = `${label} -`;
+    return;
+  }
+
+  const transactions = state.classified[kind];
+  const settlement = state.settlements[kind];
+  if (state.ignoredSettlements.includes(kind)) {
+    element.className = 'status-chip status-chip--muted';
+    element.innerHTML = `
+      <span>${label} diabaikan</span>
+      <button class="status-edit" type="button" data-unignore-kind="${kind}" aria-label="Pulihkan ${label}">
+        ${resetIcon()}
+      </button>
+    `;
+    return;
+  }
+  const hasManualSetoran = kind === 'setoranTunai'
+    && state.manualEntries.some(entry =>
+      entry.accountCode === state.accounts?.SETORAN_TUNAI?.code && String(entry.type).toUpperCase() === 'CR'
+    );
+  const hasTransactions = transactions.length > 0 || hasManualSetoran;
+  const needsManual = Boolean(settlement?.needsManualGross);
+  const ready = hasManualSetoran || (hasTransactions && settlement && !needsManual);
+
+  element.className = `status-chip ${ready ? 'status-chip--ready' : needsManual ? 'status-chip--warn' : 'status-chip--muted'}`;
+
+  if (ready) {
+    element.innerHTML = `<span>${label}</span>${checkIcon()}`;
+    return;
+  }
+
+  if (needsManual) {
+    element.innerHTML = `
+      <span>${label} ×</span>
+      <button class="status-edit" type="button" data-kind="${kind}" aria-label="Koreksi aktual ${label}">
+        ${editIcon()}
+      </button>
+    `;
+    return;
+  }
+
+  element.textContent = `${label} -`;
+}
+
+function activeDocumentRows(documentState = currentDocument()) {
+  if (!documentState) return [];
+  return [
+    ...Object.values(documentState.classified).flat(),
+    ...documentState.unsavedRows
+  ];
+}
+
+function renderSaldoAkhir() {
+  const documentState = currentDocument();
+  const sourceRows = documentState?.rawRows?.length ? documentState.rawRows : activeDocumentRows(documentState);
+  const rows = sourceRows
+    .filter(row => row.balance !== null && row.balance !== undefined && row.dateTime)
+    .sort((a, b) => String(a.dateTime).localeCompare(String(b.dateTime)));
+  const last = rows.at(-1);
+  els.saldoAkhirReview.className = `status-chip ${last ? 'status-chip--balance' : 'status-chip--muted'}`;
+  els.saldoAkhirReview.textContent = last ? `SALDO AKHIR Rp ${formatStatementAmount(last.balanceText || last.balance)}` : 'SALDO AKHIR -';
+}
+
+function selectedAccountFromValue(value) {
+  const raw = String(value || '').trim();
+  const code = raw.includes(' - ')
+    ? raw.split(/\s+-\s+/, 1)[0]
+    : raw.split(/\s+/, 1)[0];
+  return state.accounts?.accounts?.find(account => account.code === code && !isKepalaAkun(account) && !account.isParent) || null;
+}
+
+function hideInlineAccountDropdown(key) {
+  if (inlineAccountDropdown.dataset.activeKey !== key) return;
+  inlineAccountDropdown.innerHTML = '';
+  inlineAccountDropdown.classList.add('hidden-state');
+  delete inlineAccountDropdown.dataset.activeKey;
+  delete state.inlineAccountActive[key];
+}
+
+function hideAllInlineAccountDropdowns() {
+  inlineAccountDropdown.innerHTML = '';
+  inlineAccountDropdown.classList.add('hidden-state');
+  delete inlineAccountDropdown.dataset.activeKey;
+  state.inlineAccountActive = {};
+}
+
+function isEditingKey(event) {
+  if (event.ctrlKey || event.metaKey || event.altKey) return false;
+  return event.key.length === 1 || ['Backspace', 'Delete', 'Enter'].includes(event.key);
+}
+
+function positionInlineAccountDropdown(input) {
+  const rect = input.getBoundingClientRect();
+  const preferredHeight = 260;
+  const contentHeight = inlineAccountDropdown.scrollHeight || preferredHeight;
+  const spaceBelow = window.innerHeight - rect.bottom - 8;
+  const spaceAbove = rect.top - 8;
+  const openUp = spaceBelow < Math.min(preferredHeight, contentHeight) && spaceAbove > spaceBelow;
+  const maxHeight = Math.min(preferredHeight, Math.max(80, openUp ? spaceAbove : spaceBelow));
+  const dropdownHeight = Math.min(maxHeight, contentHeight);
+  inlineAccountDropdown.style.setProperty('--inline-account-left', `${rect.left}px`);
+  inlineAccountDropdown.style.setProperty('--inline-account-top', `${openUp ? Math.max(8, rect.top - dropdownHeight - 5) : rect.bottom + 5}px`);
+  inlineAccountDropdown.style.setProperty('--inline-account-width', `${rect.width}px`);
+  inlineAccountDropdown.style.setProperty('--inline-account-max-height', `${maxHeight}px`);
+}
+
+function renderInlineAccountDropdown(key) {
+  const input = els.transactionList.querySelector(`[data-account-key="${key}"]`);
+  if (!input) return;
+
+  const matches = matchingAccounts(input.value);
+  if (!matches.length) {
+    hideInlineAccountDropdown(key);
+    return;
+  }
+
+  const activeIndex = Math.max(0, Math.min(state.inlineAccountActive[key] || 0, matches.length - 1));
+  state.inlineAccountActive[key] = activeIndex;
+  inlineAccountDropdown.dataset.activeKey = key;
+  inlineAccountDropdown.innerHTML = matches.map((account, index) => `
+    <button class="inline-account-item ${index === activeIndex ? 'inline-account-item--active' : ''}" type="button" tabindex="-1" data-inline-account-key="${escapeHtml(key)}" data-account-code="${escapeHtml(account.code)}" aria-selected="${index === activeIndex}">
+      <strong>${escapeHtml(account.code)}</strong>
+      <span>${escapeHtml(account.name)}</span>
+    </button>
+  `).join('');
+  inlineAccountDropdown.classList.remove('hidden-state');
+  positionInlineAccountDropdown(input);
+  inlineAccountDropdown.querySelector('.inline-account-item--active')?.scrollIntoView({ block: 'nearest' });
+}
+
+function selectInlineAccount(key, account) {
+  const input = els.transactionList.querySelector(`[data-account-key="${key}"]`);
+  const memo = els.transactionList.querySelector(`[data-memo-key="${key}"]`);
+  if (!input || !account) return;
+  input.value = accountLabel(account);
+  const roleMemo = memoForRoleAccount(account);
+  if (roleMemo && memo) memo.value = roleMemo;
+  syncInputDraft(key);
+  syncSplitBaseDraft(key);
+  syncSplitDraftFromEditor(input.closest('[data-split-editor]'));
+  hideInlineAccountDropdown(key);
+
+  // Kalau ini main COA dan sedang split mode, fokus ke split COA pertama (-s-1)
+  const firstSplitInput = els.transactionList.querySelector(`[data-account-key="${key}-s-1"]`);
+  if (firstSplitInput) {
+    firstSplitInput.focus();
+    firstSplitInput.select?.();
+    return;
+  }
+
+  // Kalau ini split COA (key format: "{parentKey}-s-{index}"),
+  // fokus ke split COA berikutnya. Kalau tidak ada, fokus ke memo.
+  const splitMatch = key.match(/^(.+)-s-(\d+)$/);
+  if (splitMatch) {
+    const parentKey = splitMatch[1];
+    const splitIndex = parseInt(splitMatch[2], 10);
+    const nextSplitKey = `${parentKey}-s-${splitIndex + 1}`;
+    const nextSplitInput = els.transactionList.querySelector(`[data-account-key="${nextSplitKey}"]`);
+    if (nextSplitInput) {
+      nextSplitInput.focus();
+      nextSplitInput.select?.();
+      return;
+    }
+  }
+
+  memo?.focus();
+}
+
+function handleInlineAccountKeydown(event, input) {
+  if (!state.accounts) {
+    event.preventDefault();
+    nudgeBranchSelect();
+    return;
+  }
+  const key = input.dataset.accountKey;
+  const matches = matchingAccounts(input.value);
+  if (!matches.length) return;
+
+  if (event.key === 'ArrowDown' || event.key === 'PageDown') {
+    event.preventDefault();
+    const step = event.key === 'PageDown' ? 5 : 1;
+    state.inlineAccountActive[key] = Math.min(matches.length - 1, (state.inlineAccountActive[key] || 0) + step);
+    renderInlineAccountDropdown(key);
+    return;
+  }
+
+  if (event.key === 'ArrowUp' || event.key === 'PageUp') {
+    event.preventDefault();
+    const step = event.key === 'PageUp' ? 5 : 1;
+    state.inlineAccountActive[key] = Math.max(0, (state.inlineAccountActive[key] || 0) - step);
+    renderInlineAccountDropdown(key);
+    return;
+  }
+
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    selectInlineAccount(key, matches[state.inlineAccountActive[key] || 0] || matches[0]);
+    return;
+  }
+
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    hideInlineAccountDropdown(key);
+  }
+}
+
+function roleRows() {
+  return roleGroups.flatMap(([kind, label, role]) =>
+    state.classified[kind].map((row, index) => ({
+      row,
+      index,
+      key: `r-${kind}-${index}`,
+      kind,
+      label,
+      status: state.ignoredSettlements.includes(kind) ? 'Ignored' : 'Saved',
+      accountCode: state.accounts?.[role]?.code || '',
+      memo: label,
+      role: true,
+      showStatus: true
+    }))
+  );
+}
+
+function visibleTransactionRows() {
+  const unsavedRows = state.unsavedRows.map((row, index) => ({
+    row,
+    index,
+    key: `u-${index}`,
+    status: 'Unsaved',
+    unsaved: true,
+    showStatus: true
+  }));
+  const manuallyJournaledRows = state.manuallyJournaledRows.map((row, index) => ({
+    row,
+    index,
+    key: `j-${index}`,
+    status: 'Manual',
+    manualJournal: true,
+    showStatus: true
+  }));
+  const pending = state.classified.ignored.map((row, index) => ({
+    row,
+    index,
+    key: `p-${index}`,
+    status: 'Unused',
+    showStatus: false
+  }));
+  const saved = [
+    ...roleRows().filter(item => item.status === 'Saved'),
+    ...state.manualEntries.map((row, index) => ({
+      row,
+      index,
+      key: `m-${index}`,
+      status: 'Saved',
+      manual: true,
+      showStatus: true
+    }))
+  ];
+  if (state.showUnsavedTransactions) return unsavedRows;
+  if (state.showSavedTransactions) return saved;
+  if (!state.showAllTransactions) return pending;
+  return [
+    ...roleRows(),
+    ...saved.filter(item => item.manual),
+    ...unsavedRows,
+    ...manuallyJournaledRows,
+    ...pending
+  ];
+}
+
+const icons = {
+  copy: () => '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h8"></path></svg>',
+  check: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8 12 2.5 2.5L16 9"></path></svg>',
+  hide: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>',
+  remove: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>',
+  save: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"></path><path d="M17 21v-8H7v8"></path><path d="M7 3v5h8"></path></svg>',
+  split: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>',
+  unsplit: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path></svg>'
+};
+
+function renderSplitEditor(rowKey, row) {
+  const draft = state.splitDrafts[rowKey];
+  if (!draft) return '';
+  const rows = draft.slice(1);
+  const total = rows.reduce((sum, split) => sum + (parseManual(split.amount) || 0), 0);
+  const baseAmount = parseManual(draft[0]?.amount) || 0;
+  const splitTotal = total + baseAmount;
+  const balanceClass = splitTotal === row.amount ? 'transaction-split-balance--ok' : 'transaction-split-balance--warn';
+  return `
+    <div class="transaction-split-editor" data-split-editor="${escapeHtml(rowKey)}" data-split-total="${escapeHtml(String(row.amount))}">
+      ${rows.map((split, index) => {
+        const splitIndex = index + 1;
+        const splitKey = `${rowKey}-s-${splitIndex}`;
+        return `
+          <div class="transaction-split-row" data-split-row-index="${index}">
+            <div class="transaction-field transaction-split-coa">
+              <input class="transaction-coa" data-account-key="${escapeHtml(splitKey)}" placeholder="Cari akun" autocomplete="off" value="${escapeHtml(split.account || '')}">
+              <button class="transaction-clear" type="button" data-clear-input title="Kosongkan akun" aria-label="Kosongkan akun">${icons.hide}</button>
+            </div>
+            <div class="transaction-field transaction-split-amount-wrap">
+              <input class="transaction-split-amount" data-split-amount-key="${escapeHtml(splitKey)}" inputmode="decimal" placeholder="Nominal" value="${escapeHtml(split.amount || '')}">
+              <button class="transaction-clear" type="button" data-clear-input title="Kosongkan nominal" aria-label="Kosongkan nominal">${icons.hide}</button>
+            </div>
+            <button class="transaction-split-remove" type="button" data-remove-split-key="${escapeHtml(rowKey)}" data-remove-split-index="${index}" title="Hapus akun pecahan" aria-label="Hapus akun pecahan">${icons.remove}</button>
+          </div>
+        `;
+      }).join('')}
+      <div class="transaction-split-footer">
+        <span class="transaction-split-summary ${balanceClass}">${formatCopyAmount(splitTotal)} / ${displayRowAmount(row)}</span>
+        <button class="transaction-split-add" type="button" data-add-split-key="${escapeHtml(rowKey)}" title="Tambah akun pecahan" aria-label="Tambah akun pecahan">${icons.split}</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderTransactionList() {
+  const rows = visibleTransactionRows();
+  const documentState = currentDocument();
+  const hasFile = Boolean(documentState?.fileName || documentState?.date);
+  const canEditTransactions = Boolean(state.accounts);
+  els.transactionPanel.hidden = !hasFile;
+
+  if (!hasFile) {
+    els.transactionList.innerHTML = '';
+    return;
+  }
+
+  if (!rows.length) {
+    els.transactionList.innerHTML = '<div class="transaction-empty">Tidak ada transaksi tersisa.</div>';
+    return;
+  }
+
+  els.transactionList.innerHTML = `
+    <div class="transaction-table-head" aria-hidden="true">
+      <span>NO.</span>
+      <span>TRANSACTION</span>
+      <span>COA</span>
+      <span>MEMO</span>
+      <span>AMOUNT</span>
+      <span>TYPE</span>
+      <span></span>
+    </div>
+    ${rows.map((item, visibleIndex) => {
+    const row = item.row;
+    const rowKey = item.key || '';
+    const isSavedTransaction = String(item.status || '').toLowerCase() === 'saved';
+    const canEditRow = canEditTransactions && !item.manualJournal;
+    if (isSavedTransaction && state.splitDrafts[rowKey]) {
+      delete state.splitDrafts[rowKey];
+    }
+    const splitDraft = state.splitDrafts[rowKey];
+    const baseDraft = splitDraft?.[0];
+    const inputDraft = state.inputDrafts[rowKey];
+    const firstSplit = item.manual && Array.isArray(row.splits) && row.splits.length ? row.splits[0] : null;
+    const accountCode = firstSplit ? firstSplit.accountCode : item.manual ? row.accountCode : item.accountCode;
+    const accountValue = inputDraft?.account || baseDraft?.account || (canEditRow && (item.manual || item.role)
+      ? accountLabel(state.accounts?.accounts?.find(account => account.code === accountCode) || { code: accountCode, name: '' }).trim()
+      : '');
+    const memoValue = inputDraft?.memo || (canEditRow ? firstSplit ? row.memo || firstSplit.memo || '' : item.manual ? row.memo || '' : item.role ? item.memo || '' : '' : '');
+    const unsavedTarget = item.role ? `r:${item.kind}:${item.index}` : item.manual ? `m:${item.index}` : item.unsaved || item.manualJournal ? '' : `p:${item.index}`;
+    const saveAttrs = item.manual
+      ? `data-save-manual-index="${item.index}"`
+      : item.role
+        ? `data-save-role-kind="${item.kind}" data-save-role-index="${item.index}"`
+        : item.unsaved
+          ? `data-save-unsaved-index="${item.index}"`
+          : `data-save-index="${item.index}"`;
+    const statusClass = String(item.status || '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const description = row.description || '-';
+    const rowClass = `transaction-row${item.unsaved ? ' transaction-row--unsaved' : ''}`;
+    return `
+      <div class="${rowClass} ${state.splitDrafts[rowKey] ? 'transaction-row--split' : ''}">
+        <span class="transaction-no">${visibleIndex + 1}</span>
+        <div class="transaction-summary">
+          <div class="transaction-desc-cell">
+            <span class="transaction-desc" title="${escapeHtml(description)}">${escapeHtml(description)}</span>
+            ${item.showStatus ? `<span class="transaction-status transaction-status--${escapeHtml(statusClass)}">${escapeHtml(ROW_STATUS_LABEL[item.status] ?? item.status ?? '')}</span>` : ''}
+          </div>
+          <div class="transaction-meta">
+            <span class="transaction-time">${escapeHtml(row.dateTime || '-')}</span>
+          </div>
+        </div>
+        <div class="transaction-field transaction-coa-wrap">
+          <input class="transaction-coa ${canEditRow ? '' : 'transaction-input--locked'}" data-account-key="${escapeHtml(rowKey)}" placeholder="Cari akun" autocomplete="off" value="${escapeHtml(accountValue)}" ${canEditRow ? '' : 'readonly data-branch-required="true"'}>
+          ${canEditRow ? `<button class="transaction-clear" type="button" data-clear-input title="Kosongkan akun" aria-label="Kosongkan akun">${icons.hide}</button>` : ''}
+        </div>
+        <div class="transaction-field transaction-memo-wrap" ${splitDraft ? `style="grid-row: span ${Math.max(2, splitDraft.length)};"` : ''}>
+          <textarea class="transaction-memo ${canEditRow ? '' : 'transaction-input--locked'}" data-memo-key="${escapeHtml(rowKey)}" placeholder="Memo" ${canEditRow ? '' : 'readonly data-branch-required="true"'}>${escapeHtml(memoValue)}</textarea>
+          ${canEditRow ? `<button class="transaction-clear" type="button" data-clear-input title="Kosongkan memo" aria-label="Kosongkan memo">${icons.hide}</button>` : ''}
+        </div>
+        ${state.splitDrafts[rowKey]
+          ? `<div class="transaction-field transaction-split-base-amount">
+              <input class="transaction-split-amount" data-split-base-amount-key="${escapeHtml(rowKey)}" inputmode="decimal" placeholder="Nominal" value="${escapeHtml(state.splitDrafts[rowKey][0]?.amount || '')}">
+              <button class="transaction-clear" type="button" data-clear-input title="Kosongkan nominal" aria-label="Kosongkan nominal">${icons.hide}</button>
+            </div>`
+          : `<div class="transaction-net-cell">
+              <strong class="transaction-amount">${escapeHtml(displayRowAmount(row, true))}</strong>
+              <button class="transaction-icon transaction-copy" type="button" data-copy-amount="${escapeHtml(displayRowAmount(row))}" title="Salin nominal" aria-label="Salin nominal">${icons.copy()}</button>
+              ${item.unsaved || item.manualJournal ? `<button class="transaction-icon ${item.manualJournal ? 'transaction-unsaved' : 'transaction-manual-journal'}" type="button" data-manual-journal-index="${item.index}" data-manual-journal-restore="${item.manualJournal}" title="${item.manualJournal ? 'Pulihkan ke belum tersimpan' : 'Tandai sudah dijurnal manual'}" aria-label="${item.manualJournal ? 'Pulihkan ke belum tersimpan' : 'Tandai sudah dijurnal manual'}">${item.manualJournal ? icons.hide : icons.check}</button>` : ''}
+              ${unsavedTarget ? `<button class="transaction-icon transaction-unsaved" type="button" data-unsaved-target="${escapeHtml(unsavedTarget)}" title="Pindah ke belum tersimpan" aria-label="Pindah ke belum tersimpan">${icons.hide}</button>` : ''}
+            </div>`}
+        <span class="transaction-type transaction-type--${escapeHtml(String(row.type || '').toLowerCase())}">${escapeHtml(row.type || '-')}</span>
+        <div class="transaction-actions">
+          ${item.role || isSavedTransaction || item.manualJournal ? '' : `
+            <button class="transaction-action transaction-split-toggle ${state.splitDrafts[rowKey] ? 'transaction-split-toggle--active' : ''}" type="button" title="Pecah akun" aria-label="Pecah akun transaksi" ${canEditTransactions ? '' : 'disabled'} data-split-toggle="${escapeHtml(rowKey)}">${state.splitDrafts[rowKey] ? icons.unsplit : icons.split}</button>
+            <button class="transaction-action" type="button" title="Simpan" aria-label="Simpan transaksi" ${canEditTransactions ? '' : 'disabled'} ${saveAttrs}>${icons.save}</button>
+          `}
+        </div>
+        ${item.role || isSavedTransaction || item.manualJournal ? '' : renderSplitEditor(rowKey, row)}
+      </div>
+    `;
+  }).join('')}
+  `;
+}
+
+function computeDocument(documentState) {
+  const errors = [];
+  for (const kind of settlementKinds) {
+    try {
+      documentState.settlements[kind] = calculateSettlement(kind, documentState.classified[kind], parseManual(documentState.manualGross[kind]));
+    } catch (error) {
+      documentState.settlements[kind] = null;
+      errors.push(`${labels[kind]}: ${error.message}`);
+    }
+  }
+
+  try {
+    const ignored = new Set(documentState.ignoredSettlements || []);
+    const settlements = settlementKinds.map(kind => ignored.has(kind) ? null : documentState.settlements[kind]).filter(Boolean);
+    const pendingSettlements = settlements.filter(settlement => settlement.needsManualGross || settlement.gross === null || settlement.admin === null);
+    errors.push(...pendingSettlements.map(settlement => `${settlement.kind.toUpperCase()} settlement is not valid yet.`));
+    documentState.journalRows = state.accounts && documentState.date
+      && !pendingSettlements.length
+      ? buildJournalRows({ date: documentState.date, accounts: state.accounts, settlements, manualEntries: documentState.manualEntries })
+      : [];
+  } catch (error) {
+    documentState.journalRows = [];
+    errors.push(error.message);
+  }
+  return errors;
+}
+
+function recompute() {
+  const errors = [];
+  state.documents.forEach(documentState => {
+    const documentErrors = computeDocument(documentState);
+    errors.push(...compactDocumentErrors(documentState.date, documentErrors));
+  });
+  setErrors(errors);
+  render();
+}
+
+function render() {
+  const activeDocument = currentDocument();
+  const hasFile = state.documents.length > 0;
+  const hasRawText = Boolean(els.rawInput.value.trim());
+  els.reviewLine.hidden = !hasFile;
+  renderDocumentTabs();
+
+  renderReviewLine('qris', 'QRIS', els.qrReview);
+  renderReviewLine('edc', 'EDC', els.edcReview);
+  renderReviewLine('belanja', 'BELANJA', els.belanjaReview);
+  renderReviewLine('setoranTunai', 'SETORAN TUNAI', els.setoranTunaiReview);
+  renderReviewLine('biayaAdmin', 'BIAYA ADMIN', els.biayaAdminReview);
+  renderSaldoAkhir();
+  renderTransactionList();
+  renderRolePanel();
+
+  const pendingManual = activeDocument ? documentHasPendingManual(activeDocument) : false;
+
+  const activeRowsCount = activeDocument?.journalRows?.length || 0;
+  const hasBranch = Boolean(state.branch);
+  els.branchNotice.hidden = !hasFile || hasBranch;
+  els.branchClear.hidden = !hasBranch && !els.branchSelect.value.trim();
+  els.clearButton.disabled = !hasFile && !hasRawText;
+
+  if (state.documents.length > 1) {
+    const hasAnyReady = state.documents.some(d => d.journalRows.length > 0 && !documentHasPendingManual(d));
+    els.exportButton.disabled = !hasBranch || !hasAnyReady;
   } else {
-    const parts = raw.split('.');
-    // "5.820.000" = ribuan; "5820000.50" = desimal.
-    normalized = parts.length === 2 && parts[1].length <= 2 ? raw : raw.replace(/\./g, '');
+    const pendingManual = activeDocument ? documentHasPendingManual(activeDocument) : false;
+    const canExport = hasBranch && activeRowsCount > 0 && !pendingManual;
+    els.exportButton.disabled = !canExport;
   }
-  const value = Number(normalized.replace(/[^\d.]/g, ''));
-  return Number.isFinite(value) ? value : NaN;
 }
 
-function openGrossDialog(kind) {
-  const doc = currentDocument();
-  if (!doc) return;
-  const settlement = settlementSummary(classifyTransactions(doc.rows.filter((row) => !doc.skipped.has(row.key))), doc.manualGross)
-    .find((item) => item.kind === kind);
+function updateManualDialog() {
+  const settlement = state.settlements[state.manualTarget];
+  const actual = parseManual(els.manualActual.value);
+  if (!settlement || actual === undefined) {
+    els.manualAdmin.textContent = '-';
+    els.manualSave.disabled = true;
+    return;
+  }
+  const admin = actual - settlement.net;
+  els.manualAdmin.textContent = admin >= 0 ? formatRupiah(admin) : 'Nominal aktual lebih kecil dari nominal masuk';
+  els.manualSave.disabled = admin < 0;
+}
+
+function openManualDialog(kind) {
+  const settlement = state.settlements[kind];
   if (!settlement) return;
-  state.dialog = null;
-  state.grossDialog = {
-    kind,
-    net: settlement.net,
-    expectedGross: settlement.expectedGross,
-    value: String(doc.grossInput[kind] ?? settlement.invalidGross ?? settlement.expectedGross ?? ''),
-    error: null
-  };
+
+  state.manualTarget = kind;
+  els.manualDialogTitle.textContent = `Koreksi aktual ${labels[kind]}`;
+  els.manualRaw.textContent = formatRupiah(settlement.net);
+  els.manualActual.value = state.manualGross[kind] || '';
+  els.manualDialog.hidden = false;
+  updateManualDialog();
+  els.manualActual.focus();
+}
+
+function closeManualDialog() {
+  if (!els.manualDialog) return;
+  els.manualDialog.hidden = true;
+  state.manualTarget = '';
+  els.manualActual.value = '';
+  els.manualAdmin.textContent = '-';
+}
+
+function resetDocumentState() {
+  setErrors([]);
+  state.documents = [];
+  state.activeDocumentIndex = -1;
+  els.showAllTransactions.checked = false;
+  els.showSavedTransactions.checked = false;
+  els.showUnsavedTransactions.checked = false;
+}
+
+function clearMutasi() {
+  resetDocumentState();
+  state.manualTarget = '';
+  state.branch = '';
+  state.accounts = null;
+  state.branchActiveIndex = 0;
+  state.inlineAccountActive = {};
+  els.branchSelect.value = '';
+  hideBranchDropdown();
+  hideAllInlineAccountDropdowns();
+  hideExportDropdown();
+  els.docxInput.value = '';
+  els.rawInput.value = '';
+  els.fileLabel.textContent = 'Unggah';
+  closeManualDialog();
   render();
 }
 
-function saveGrossDialog() {
-  const draft = state.grossDialog;
-  const doc = currentDocument();
-  if (!draft || !doc) return;
-  const value = parseGrossInput(draft.value);
-  if (!Number.isFinite(value) || value <= 0) {
-    draft.error = 'Nominal gross harus angka lebih dari nol.';
-    render();
+function saveManualGross() {
+  const kind = state.manualTarget;
+  if (!kind) return;
+  const value = els.manualActual.value;
+  const actual = parseManual(value);
+  const settlement = state.settlements[kind];
+  if (!settlement || actual === undefined || actual < settlement.net) {
+    updateManualDialog();
     return;
   }
-  if (value < draft.net) {
-    draft.error = 'Gross tidak boleh lebih kecil dari nominal masuk.';
-    render();
+
+  state.manualGross[kind] = value;
+  state.ignoredSettlements = state.ignoredSettlements.filter(item => item !== kind);
+  closeManualDialog();
+  recompute();
+}
+
+function ignoreManualSettlement() {
+  const kind = state.manualTarget;
+  if (!kind) return;
+  if (!state.ignoredSettlements.includes(kind)) state.ignoredSettlements = [...state.ignoredSettlements, kind];
+  state.manualGross[kind] = '';
+  closeManualDialog();
+  recompute();
+}
+
+function unignoreSettlement(kind) {
+  state.ignoredSettlements = state.ignoredSettlements.filter(item => item !== kind);
+  recompute();
+}
+
+function moveTransactionToUnsaved(target) {
+  syncVisibleInputDrafts();
+  const [scope, kind, rawIndex] = String(target || '').split(':');
+  const index = Number(scope === 'r' ? rawIndex : kind);
+  if (!Number.isInteger(index) || index < 0) return;
+  const rows = scope === 'p' ? state.classified.ignored
+    : scope === 'm' ? state.manualEntries
+      : scope === 'r' ? state.classified[kind]
+        : null;
+  const prefix = scope === 'r' ? `r-${kind}-` : `${scope}-`;
+  if (!rows || index >= rows.length) return;
+  const [row] = rows.splice(index, 1);
+  state.unsavedRows.push(row);
+  shiftIndexedDrafts(prefix, index);
+  recompute();
+}
+
+function toggleManualJournal(index, restore = false) {
+  const rows = restore ? state.manuallyJournaledRows : state.unsavedRows;
+  if (!Number.isInteger(index) || index < 0 || index >= rows.length) return;
+  const [row] = rows.splice(index, 1);
+  (restore ? state.unsavedRows : state.manuallyJournaledRows).push(row);
+  shiftIndexedDrafts(restore ? 'j-' : 'u-', index);
+  recompute();
+}
+
+function copyTransactionAmount(button) {
+  const text = button?.dataset.copyAmount || '';
+  if (!text) return;
+  Promise.resolve(navigator.clipboard?.writeText(text)).then(
+    () => button.classList.add('is-copied'),
+    () => {}
+  ).then(() => window.setTimeout(() => button.classList.remove('is-copied'), 900));
+}
+
+function clearTransactionInput(button) {
+  const input = button.closest('.transaction-field')?.querySelector('input, textarea');
+  if (!input || input.readOnly || input.disabled) return;
+  input.value = '';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  if (input.matches('[data-account-key]')) hideInlineAccountDropdown(input.dataset.accountKey);
+  input.focus();
+}
+
+function toggleSplitDraft(key) {
+  if (!key) return;
+  if (state.splitDrafts[key]) {
+    delete state.splitDrafts[key];
+  } else {
+    state.splitDrafts[key] = [{}, {}];
+    syncSplitBaseDraft(key);
+  }
+  render();
+}
+
+function addSplitDraftRow(key) {
+  if (!key) return;
+  state.splitDrafts[key] ||= [{}];
+  syncSplitDraft(key);
+  state.splitDrafts[key].push({});
+  render();
+}
+
+function removeSplitDraftRow(key, index) {
+  syncSplitDraft(key);
+  const rows = state.splitDrafts[key];
+  if (!rows || rows.length <= 1) return;
+  rows.splice(index + 1, 1);
+  render();
+}
+
+function syncSplitBaseDraft(key) {
+  if (!state.splitDrafts[key]) return;
+  state.splitDrafts[key][0] ||= {};
+  const accountInput = els.transactionList.querySelector(`[data-account-key="${key}"]`);
+  const amountInput = els.transactionList.querySelector(`[data-split-base-amount-key="${key}"]`);
+  if (accountInput) state.splitDrafts[key][0].account = accountInput.value;
+  if (amountInput) state.splitDrafts[key][0].amount = amountInput.value;
+}
+
+function syncInputDraft(key) {
+  if (!key) return;
+  const accountInput = els.transactionList.querySelector(`[data-account-key="${key}"]`);
+  const memoInput = els.transactionList.querySelector(`[data-memo-key="${key}"]`);
+  if (!accountInput && !memoInput) return;
+  const drafts = ensureCurrentDocument().inputDrafts ||= {};
+  drafts[key] = {
+    account: accountInput?.value || '',
+    memo: memoInput?.value || ''
+  };
+}
+
+function syncVisibleInputDrafts() {
+  els.transactionList.querySelectorAll('[data-account-key], [data-memo-key]')
+    .forEach(input => syncInputDraft(input.dataset.accountKey || input.dataset.memoKey));
+}
+
+function shiftIndexedDrafts(prefix, removedIndex) {
+  for (const store of [ensureCurrentDocument().inputDrafts ||= {}, state.splitDrafts]) {
+    for (const [key, value] of Object.entries(store)) {
+      if (!key.startsWith(prefix)) continue;
+      const index = Number(key.slice(prefix.length));
+      if (!Number.isInteger(index)) continue;
+      if (index === removedIndex) {
+        delete store[key];
+      } else if (index > removedIndex) {
+        delete store[key];
+        store[`${prefix}${index - 1}`] = value;
+      }
+    }
+  }
+}
+
+function syncSplitBaseAmount(input) {
+  const key = input.dataset.splitBaseAmountKey;
+  state.splitDrafts[key] ||= [{}];
+  state.splitDrafts[key][0] ||= {};
+  state.splitDrafts[key][0].amount = input.value;
+}
+
+function syncSplitDraft(key) {
+  syncSplitBaseDraft(key);
+  syncSplitDraftFromEditor(els.transactionList.querySelector(`[data-split-editor="${key}"]`));
+}
+
+function syncSplitDraftFromEditor(editor) {
+  if (!editor) return;
+  const key = editor.dataset.splitEditor;
+  syncSplitBaseDraft(key);
+  const base = state.splitDrafts[key]?.[0] || {};
+  state.splitDrafts[key] = [base, ...Array.from(editor.querySelectorAll('.transaction-split-row')).map((element) => ({
+    account: element.querySelector('[data-account-key]')?.value || '',
+    amount: element.querySelector('[data-split-amount-key]')?.value || ''
+  }))];
+}
+
+function refreshSplitSummary(editor) {
+  if (!editor) return;
+  const totalTarget = Number(editor.dataset.splitTotal || 0);
+  const rows = state.splitDrafts[editor.dataset.splitEditor] || [];
+  const total = rows.reduce((sum, split) => sum + (parseManual(split.amount) || 0), 0);
+  const summary = editor.querySelector('.transaction-split-summary');
+  if (!summary) return;
+  const isBalanced = amountsEqual(total, totalTarget);
+  summary.classList.toggle('transaction-split-balance--ok', isBalanced);
+  summary.classList.toggle('transaction-split-balance--warn', !isBalanced);
+  summary.textContent = `${formatCopyAmount(total)} / ${formatCopyAmount(totalTarget)}`;
+}
+
+function formatSplitAmountInput(input, { commit = false } = {}) {
+  const rawValue = String(input.value ?? '');
+  if (!rawValue.trim()) {
+    input.value = '';
     return;
   }
-  doc.grossInput[draft.kind] = draft.value;
-  doc.manualGross[draft.kind] = value;
-  state.grossDialog = null;
-  render();
-}
 
-function ignoreGrossDialog() {
-  const draft = state.grossDialog;
-  const doc = currentDocument();
-  if (!draft || !doc) return;
-  // Abaikan = nominal masuk dipakai apa adanya, admin 0.
-  doc.grossInput[draft.kind] = String(draft.net);
-  doc.manualGross[draft.kind] = draft.net;
-  state.grossDialog = null;
-  render();
-}
-
-function readDialogForm() {
-  const dialog = root.querySelector('.jdialog');
-  if (!dialog || !state.dialog) return;
-  const account = dialog.querySelector('[data-dialog-account]');
-  const memo = dialog.querySelector('[data-dialog-memo]');
-  const splitEnabled = dialog.querySelector('[data-dialog-split]');
-  const entry = state.dialog.entry ?? {};
-
-  const draft = {
-    accountCode: account ? account.value : entry.accountCode ?? '',
-    memo: memo ? memo.value : entry.memo ?? '',
-    splits: []
-  };
-
-  if (splitEnabled?.checked) {
-    const rows = [...dialog.querySelectorAll('.jsplit')];
-    draft.splits = rows.map((element) => {
-      const index = element.dataset.splitIndex;
-      return {
-        accountCode: element.querySelector(`[data-split-account="${index}"]`)?.value ?? '',
-        amount: Number(element.querySelector(`[data-split-amount="${index}"]`)?.value ?? 0)
-      };
-    });
+  const amount = parseManual(rawValue);
+  if (amount === undefined) {
+    input.value = rawValue.replace(/[^\d,.-]/g, '');
+    return;
   }
 
-  state.dialog.entry = { ...state.dialog.entry, ...draft };
+  input.value = commit ? formatCopyAmount(amount) : rawValue;
 }
 
-function saveManualEntry() {
-  if (!state.dialog) return;
-  readDialogForm();
-  const { doc, row } = state.dialog;
-  const draft = state.dialog.entry ?? {};
+function readSplitRows(row, key) {
+  const editor = els.transactionList.querySelector(`[data-split-editor="${key}"]`);
+  if (!editor) return null;
+  const baseInput = els.transactionList.querySelector(`[data-split-base-amount-key="${key}"]`);
+  const baseAccount = selectedAccountFromValue(els.transactionList.querySelector(`[data-account-key="${key}"]`)?.value);
+  const baseMemo = String(els.transactionList.querySelector(`[data-memo-key="${key}"]`)?.value || '').trim();
+  const baseAmount = parseManual(baseInput?.value);
+  const splitRows = [
+    baseAccount && baseMemo && baseAmount ? { accountCode: baseAccount.code, memo: baseMemo, amount: baseAmount } : null,
+    ...Array.from(editor.querySelectorAll('.transaction-split-row')).map((element) => {
+    const accountInput = element.querySelector('[data-account-key]');
+    const amountInput = element.querySelector('[data-split-amount-key]');
+    const account = selectedAccountFromValue(accountInput?.value);
+    const amount = parseManual(amountInput?.value);
+    return account && amount ? { accountCode: account.code, memo: '', amount } : null;
+    })
+  ].filter(Boolean);
+  if (!splitRows.length) return false;
+  const total = splitRows.reduce((sum, split) => sum + split.amount, 0);
+  if (!amountsEqual(total, row.amount)) return false;
+  return splitRows;
+}
+
+function manualEntryFromInputs(row, key) {
+  const splits = readSplitRows(row, key);
+  if (splits === false) return null;
   const entry = {
-    key: row.key,
     type: row.type,
     amount: row.amount,
-    accountCode: draft.accountCode,
-    memo: draft.memo || row.description,
-    splits: (draft.splits ?? []).filter((split) => split.accountCode || split.amount)
+    description: row.description,
+    dateTime: row.dateTime
   };
+  if (splits) {
+    const memo = String(els.transactionList.querySelector(`[data-memo-key="${key}"]`)?.value || '').trim();
+    if (!memo) return null;
+    return { ...entry, memo, splits };
+  }
+  const accountInput = els.transactionList.querySelector(`[data-account-key="${key}"]`);
+  const memoInput = els.transactionList.querySelector(`[data-memo-key="${key}"]`);
+  const account = selectedAccountFromValue(accountInput?.value);
+  const memo = String(memoInput?.value || '').trim();
+  if (!account || !memo) return null;
+  return { ...entry, accountCode: account.code, memo };
+}
 
-  if (!entry.splits.length) delete entry.splits;
+function focusNextTransactionCoa(currentKey, preferredKeys = []) {
+  window.setTimeout(() => {
+    const inputs = Array.from(els.transactionList.querySelectorAll('[data-account-key]'))
+      .filter(input => !input.disabled && !input.readOnly);
+    if (!inputs.length) return;
 
-  const index = doc.manualEntries.findIndex((item) => item.key === row.key);
-  const previous = index >= 0 ? doc.manualEntries[index] : null;
-  if (index >= 0) doc.manualEntries[index] = entry;
-  else doc.manualEntries.push(entry);
+    const preferredTarget = preferredKeys
+      .map(key => inputs.find(input => input.dataset.accountKey === key))
+      .find(Boolean);
+    if (preferredTarget) {
+      preferredTarget.focus();
+      preferredTarget.select?.();
+      return;
+    }
 
-  // Cukup periksa entri ini. Error settlement lain (mis. gross QRIS belum
-  // diisi) tidak boleh membatalkan jurnal manual yang sudah benar.
+    const currentIndex = inputs.findIndex(input => input.dataset.accountKey === currentKey);
+    const target = currentIndex !== -1
+      ? inputs[currentIndex + 1] || inputs[0]
+      : inputs[0];
+
+    target?.focus();
+    target?.select?.();
+  }, 0);
+}
+
+function focusNextEditableInput(currentInput) {
+  const selector = currentInput.matches('[data-account-key]')
+    ? '[data-account-key]'
+    : currentInput.matches('[data-memo-key]')
+      ? '[data-memo-key]'
+      : '[data-split-base-amount-key], [data-split-amount-key]';
+  const inputs = Array.from(els.transactionList.querySelectorAll(selector))
+    .filter(input => !input.disabled && !input.readOnly);
+  const index = inputs.indexOf(currentInput);
+  const target = inputs[index + 1];
+  target?.focus();
+  target?.select?.();
+}
+
+// Selector untuk action buttons (– dan save) dan split buttons (remove, add)
+const ACTION_BUTTON_SELECTOR = [
+  '[data-split-toggle]',
+  '[data-save-index]',
+  '[data-save-manual-index]',
+  '[data-save-unsaved-index]',
+  '[data-save-role-kind]',
+  '[data-remove-split-key]',
+  '[data-add-split-key]'
+].join(',');
+
+function navigationCellSelector() {
+  return [
+    '[data-account-key]',
+    '[data-memo-key]',
+    '[data-split-base-amount-key]',
+    '[data-split-amount-key]',
+    '[data-copy-amount]',
+    '[data-manual-journal-index]',
+    '[data-unsaved-target]',
+    '[data-split-toggle]',
+    '[data-save-index]',
+    '[data-save-manual-index]',
+    '[data-save-unsaved-index]',
+    '[data-save-role-kind]',
+    '[data-remove-split-key]',
+    '[data-add-split-key]'
+  ].join(',');
+}
+
+function navigationCells(selector = navigationCellSelector()) {
+  return Array.from(els.transactionList.querySelectorAll(selector))
+    .filter(element => !element.disabled && !element.readOnly && element.offsetParent !== null);
+}
+
+function navigationColumnSelector(input) {
+  if (input.matches('[data-account-key]')) return '[data-account-key]';
+  if (input.matches('[data-memo-key]')) return '[data-memo-key]';
+  if (input.matches('[data-copy-amount]')) return '[data-copy-amount]';
+  if (input.matches('[data-manual-journal-index], [data-unsaved-target]')) return '[data-manual-journal-index], [data-unsaved-target]';
+  if (input.matches('[data-split-toggle]')) return '[data-split-toggle]';
+  if (input.matches('[data-save-index], [data-save-manual-index], [data-save-unsaved-index], [data-save-role-kind]')) {
+    return '[data-save-index], [data-save-manual-index], [data-save-unsaved-index], [data-save-role-kind]';
+  }
+  if (input.matches('[data-remove-split-key]')) return '[data-remove-split-key]';
+  if (input.matches('[data-add-split-key]')) return '[data-add-split-key]';
+  return '[data-split-base-amount-key], [data-split-amount-key]';
+}
+
+// Navigasi panah kanan/kiri di antara action buttons dalam satu baris/group
+function handleActionButtonNavigation(event, button) {
+  if (!button.matches(ACTION_BUTTON_SELECTOR)) return false;
+  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return false;
+
+  // Kumpulkan semua action buttons yang visible
+  const allButtons = Array.from(els.transactionList.querySelectorAll(ACTION_BUTTON_SELECTOR))
+    .filter(el => !el.disabled && el.offsetParent !== null);
+
+  const idx = allButtons.indexOf(button);
+  if (idx === -1) return false;
+
+  let target = null;
+  if (event.key === 'ArrowRight') target = allButtons[idx + 1] || null;
+  else if (event.key === 'ArrowLeft') target = allButtons[idx - 1] || null;
+  else if (event.key === 'ArrowDown') target = allButtons[idx + 1] || null;
+  else if (event.key === 'ArrowUp') target = allButtons[idx - 1] || null;
+
+  if (!target) return false;
+  event.preventDefault();
+  target.focus();
+  return true;
+}
+
+function focusEditableCell(target) {
+  target?.focus();
+  target?.select?.();
+}
+
+function handleCellNavigation(event, currentInput) {
+  if (!currentInput || event.ctrlKey || event.metaKey || event.altKey) return false;
+  const dropdownOpen = currentInput.matches('[data-account-key]') && !inlineAccountDropdown.classList.contains('hidden-state');
+  if (dropdownOpen && ['ArrowUp', 'ArrowDown', 'Enter'].includes(event.key)) return false;
+
+  if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+    const inputs = navigationCells(navigationColumnSelector(currentInput));
+    const target = inputs[inputs.indexOf(currentInput) + (event.key === 'ArrowDown' ? 1 : -1)];
+    if (!target) return false;
+    event.preventDefault();
+    focusEditableCell(target);
+    return true;
+  }
+
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return false;
+  const isTextField = currentInput.matches('input, textarea');
+  const atStart = !isTextField || (currentInput.selectionStart === 0 && currentInput.selectionEnd === 0);
+  const atEnd = !isTextField || (currentInput.selectionStart === currentInput.value.length && currentInput.selectionEnd === currentInput.value.length);
+  if ((event.key === 'ArrowLeft' && !atStart) || (event.key === 'ArrowRight' && !atEnd)) return false;
+
+  const inputs = navigationCells();
+  const target = inputs[inputs.indexOf(currentInput) + (event.key === 'ArrowRight' ? 1 : -1)];
+  if (!target) return false;
+  event.preventDefault();
+  focusEditableCell(target);
+  return true;
+}
+
+function saveMovedEntry(rows, index, prefix) {
+  const row = rows?.[index];
+  const key = `${prefix}${index}`;
+  const entry = row ? manualEntryFromInputs(row, key) : null;
+  if (!entry) return;
+  rows.splice(index, 1);
+  shiftIndexedDrafts(prefix, index);
+  state.manualEntries.push(entry);
+  recompute();
+  focusNextTransactionCoa(key, [`${prefix}${Math.max(0, index - 1)}`, `${prefix}${index}`]);
+}
+
+function saveInlineTransaction(index) {
+  saveMovedEntry(state.classified.ignored, index, 'p-');
+}
+
+function saveManualEntry(index) {
+  const entry = state.manualEntries[index];
+  const key = `m-${index}`;
+  const nextEntry = entry ? manualEntryFromInputs(entry, key) : null;
+  if (!nextEntry) return;
+
+  state.manualEntries[index] = {
+    ...entry,
+    ...nextEntry
+  };
+  shiftIndexedDrafts('m-', index);
+  recompute();
+  focusNextTransactionCoa(key, [`m-${index + 1}`]);
+}
+
+function saveUnsavedEntry(index) {
+  saveMovedEntry(state.unsavedRows, index, 'u-');
+}
+
+function saveRoleEntry(kind, index) {
+  saveMovedEntry(state.classified[kind], index, `r-${kind}-`);
+}
+
+function appendClassified(target, source) {
+  for (const key of Object.keys(target)) {
+    target[key].push(...(source[key] || []));
+  }
+}
+
+function datePart(value) {
+  return /^(\d{4}-\d{2}-\d{2})/.exec(String(value || ''))?.[1] || null;
+}
+
+function appendRowsForDate(date, rows, fileName) {
+  const classified = classifyTransactions(rows);
+  let documentState = state.documents.find(item => item.date === date);
+  if (documentState) {
+    if (!documentState.fileNames.includes(fileName)) {
+      documentState.fileNames.push(fileName);
+      documentState.fileName = documentState.fileNames.join(', ');
+    }
+    documentState.rawRows.push(...rows);
+    appendClassified(documentState.classified, classified);
+    return;
+  }
+  documentState = createDocumentState({ fileName, date, classified, rawRows: [...rows] });
+  state.documents.push(documentState);
+}
+
+function appendRowsByDate(rows, fileName) {
+  const rowsByDate = new Map();
+  for (const row of rows) {
+    const date = datePart(row.dateTime);
+    if (!date) continue;
+    if (!rowsByDate.has(date)) rowsByDate.set(date, []);
+    rowsByDate.get(date).push(row);
+  }
+  if (!rowsByDate.size) throw new Error('Mutasi tidak memuat tanggal transaksi yang valid.');
+  for (const [date, rowsForDate] of rowsByDate) appendRowsForDate(date, rowsForDate, fileName);
+}
+
+const statementBlockRegex = /(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})[\s\n]+(\S+)[\s\n]+([\s\S]+?)(IDR)[\s\n]+([\d,.]+)[\s\n]+(DB|CR)[\s\n]+([\d,.]+)/g;
+
+function isCsvFile(file) {
+  return /\.csv$/i.test(file.name) || file.type === 'text/csv';
+}
+
+function isDocxFile(file) {
+  return /\.docx$/i.test(file.name) || file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+}
+
+function statementRowsToText(rows) {
+  return rows.map((row) => [
+    row.dateTime,
+    row.ftNumber || '',
+    row.description || '',
+    row.currency || 'IDR',
+    row.amountText || formatStatementAmount(row.amount),
+    row.type || '',
+    row.balanceText || formatStatementAmount(row.balance)
+  ].join('\n')).join('\n');
+}
+
+async function handleFiles(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  resetDocumentState();
+  els.rawInput.value = '';
+  els.fileLabel.textContent = files.length === 1 ? '1 file' : `${files.length} file`;
+  render();
+
+  const errors = [];
+  const rawTextParts = [];
   try {
-    const accounts = resolveAccounts({
-      branch: state.branch,
-      accounts: state.coa?.accounts ?? [],
-      roles: state.selectedRoles
-    });
-    buildJournalRows({ date: doc.date, accounts, settlements: [], manualEntries: [entry] });
+    for (const file of files) {
+      try {
+        if (isCsvFile(file)) {
+          const { rows } = parseCsvStatement(await file.text());
+          appendRowsByDate(rows, file.name);
+          rawTextParts.push(statementRowsToText(rows));
+        } else if (isDocxFile(file)) {
+          const { rows } = await parseBsiDocx(await file.arrayBuffer());
+          appendRowsByDate(rows, file.name);
+          rawTextParts.push(statementRowsToText(rows));
+        } else {
+          throw new Error('Format tidak dikenal. Pakai DOCX atau CSV.');
+        }
+      } catch (error) {
+        errors.push(`${file.name}: ${error.message || 'Statement tidak bisa dibaca.'}`);
+      }
+    }
+    state.documents.sort((a, b) => a.date.localeCompare(b.date));
+    state.activeDocumentIndex = state.documents.length ? 0 : -1;
+    els.rawInput.value = rawTextParts.filter(Boolean).join('\n');
+    els.showAllTransactions.checked = state.showAllTransactions;
+    els.showSavedTransactions.checked = state.showSavedTransactions;
+    els.showUnsavedTransactions.checked = state.showUnsavedTransactions;
+    recompute();
   } catch (error) {
-    // Jangan simpan jurnal yang belum sah: kembalikan kondisi sebelumnya,
-    // tampilkan pesannya, biarkan dialog terbuka untuk diperbaiki.
-    if (previous) doc.manualEntries[index] = previous;
-    else doc.manualEntries.pop();
-    state.dialog.error = error.message;
+    errors.push(error.message || 'Statement tidak bisa dibaca.');
+  }
+  if (errors.length) {
+    setErrors([...state.errors, ...errors]);
     render();
+  }
+}
+
+function handleRawInput() {
+  const rawText = els.rawInput.value.trim();
+  resetDocumentState();
+  els.docxInput.value = '';
+  els.fileLabel.textContent = 'Unggah';
+
+  if (!rawText) {
+    recompute();
     return;
   }
 
-  state.dialog = null;
-  render();
+  try {
+    let rows = parsePastedStatement(rawText);
+    if (!rows.length) {
+      // Tempelan bisa juga berupa isi CSV; coba itu sebelum menyerah.
+      try {
+        rows = parseCsvStatement(rawText).rows;
+      } catch {
+        rows = [];
+      }
+    }
+    if (!rows.length) throw new Error('Tidak ada baris mutasi yang terbaca dari teks tempel.');
+    appendRowsByDate(rows, 'Teks tempel');
+    state.documents.sort((a, b) => a.date.localeCompare(b.date));
+    state.activeDocumentIndex = state.documents.length ? 0 : -1;
+    recompute();
+  } catch (error) {
+    setErrors([error.message || 'Teks tempel tidak bisa dibaca.']);
+    render();
+  }
 }
 
-function exportRowsFor(docs) {
-  const rows = [];
-  for (const doc of docs) {
-    const computed = computeDocument(doc);
-    if (computed.error) throw new Error(`${displayDate(doc.date)}: ${computed.error}`);
-    if (!computed.rows.length) throw new Error(`${displayDate(doc.date)} belum punya baris jurnal.`);
-    rows.push(...prepareExportRows(computed.rows, state.mode, doc.date));
+function prepareJournalRowsForExport(documentState, mode = state.journalMode) {
+  const roleMemo = [
+    [/^(?:SETTLEMENT|SETORAN) EDC\b/i, 'SETORAN EDC'],
+    [/^(?:SETTLEMENT|SETORAN) QRIS\b/i, 'SETORAN QRIS'],
+    [/^CASH FLOW BELANJA\b/i, 'CASH FLOW BELANJA'],
+    [/^SETORAN TUNAI\b/i, 'SETORAN TUNAI'],
+    [/^BIAYA ADMIN\b/i, 'BIAYA ADMIN']
+  ];
+
+  if (mode === 'single') {
+    let currentMemo = '';
+    const accountRows = [];
+    for (const row of documentState.journalRows) {
+      if (row[0] === 'HEADER') {
+        const headerMemo = String(row[4] || '').trim();
+        currentMemo = roleMemo.find(([pattern]) => pattern.test(headerMemo))?.[1] || headerMemo;
+        continue;
+      }
+      if (row[0] !== 'ACCOUNT') continue;
+      const accountRow = [...row];
+      while (accountRow.length < 11) accountRow.push('');
+      accountRow[10] = accountRow[10] || currentMemo;
+      accountRows.push(accountRow);
+    }
+    if (!accountRows.length) throw new Error('Belum ada baris jurnal untuk diekspor.');
+    return [
+      ['HEADER', '', displayDate(documentState.date), '', `JURNAL ${displayDate(documentState.date)}`],
+      ...accountRows
+    ];
   }
+
+  // Mode 2 (Default / 'multi'): Pisah Header per Kategori & Transaksi Manual
+  const rows = [];
+  let currentMemo = '';
+  for (const row of documentState.journalRows) {
+    if (row[0] === 'HEADER') {
+      const headerMemo = String(row[4] || '').trim();
+      currentMemo = roleMemo.find(([pattern]) => pattern.test(headerMemo))?.[1] || headerMemo;
+      rows.push([...row]);
+      continue;
+    }
+    if (row[0] !== 'ACCOUNT') continue;
+    const accountRow = [...row];
+    while (accountRow.length < 11) accountRow.push('');
+    accountRow[10] = accountRow[10] || currentMemo;
+    rows.push(accountRow);
+  }
+  if (!rows.length) throw new Error('Belum ada baris jurnal untuk diekspor.');
   return rows;
 }
 
-function runExport(docs, notice = null) {
-  state.exportError = null;
-  state.exportNotice = notice;
-  try {
-    const rows = exportRowsFor(docs);
-    const bytes = buildJournalWorkbook(rows);
-    download(bytes, journalFileName({
-      branch: state.branch,
-      dates: docs.map((doc) => doc.date),
-      mode: state.mode
-    }));
-    refreshReview();
-  } catch (error) {
-    state.exportError = error.message;
-    render();
-  }
+function singleJournalRows(documentState) {
+  return prepareJournalRowsForExport(documentState, state.journalMode);
 }
 
-function exportDocument(date) {
-  const doc = findDocument(date);
-  if (doc) runExport([doc]);
-}
-
-function exportAll() {
-  const ready = [];
-  const skipped = [];
-  for (const doc of state.documents) {
-    const computed = computeDocument(doc);
-    if (!computed.error && computed.rows.length) ready.push(doc);
-    else skipped.push(doc.date);
-  }
-  const notice = skipped.length
-    ? `Tanggal ${skipped.map(displayDate).join(', ')} belum siap dan tidak ikut diekspor.`
-    : null;
-  runExport(ready, notice);
-}
-
-function download(bytes, filename) {
-  const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+function downloadWorkbook(bytes, filename) {
+  const blob = new Blob([bytes], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;
-  document.body.append(link);
+  document.body.appendChild(link);
   link.click();
   link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
-// ---------- event ----------
+async function exportDocumentByDate(documentState) {
+  try {
+    if (!documentState?.journalRows?.length) throw new Error('Belum ada jurnal aktif untuk diekspor.');
+    const rows = singleJournalRows(documentState);
+    const filename = `journal-accurate-${state.branch}-${documentState.date}.xlsx`;
+    downloadWorkbook(buildJournalWorkbook(rows), filename);
+  } catch (error) {
+    setErrors([error.message || 'Ekspor gagal.']);
+  }
+}
 
-function bindEvents() {
-  root.addEventListener('click', (event) => {
-    // Klik di luar kotak dialog (lapisan gelap) menutupnya.
-    if (event.target.matches('dialog.jdialog')) {
-      if (state.grossDialog) {
-        state.grossDialog = null;
-        render();
-      } else if (state.dialog) {
-        closeDialog();
-      }
-      return;
+async function exportAllDocuments() {
+  try {
+    const readyDocuments = state.documents.filter(d => d.journalRows.length > 0 && !documentHasPendingManual(d));
+    if (!readyDocuments.length) throw new Error('Belum ada tanggal yang siap diekspor.');
+    const allRows = [];
+    for (const doc of readyDocuments) {
+      allRows.push(...singleJournalRows(doc));
     }
+    const dates = readyDocuments.map(d => d.date);
+    const firstDate = dates[0];
+    const lastDate = dates[dates.length - 1];
+    const filename = dates.length === 1
+      ? `journal-accurate-${state.branch}-${firstDate}.xlsx`
+      : `journal-accurate-${state.branch}-${firstDate}_${lastDate}.xlsx`;
+    downloadWorkbook(buildJournalWorkbook(allRows), filename);
+  } catch (error) {
+    setErrors([error.message || 'Ekspor semua gagal.']);
+  }
+}
 
-    const option = event.target.closest('[data-combo-code]');
-    if (option) {
-      const container = option.closest('.jcombo');
-      if (container) selectCombo(container, option.dataset.comboCode);
-      return;
-    }
-    // Klik di luar pemilih menutup daftar yang masih terbuka.
-    if (!event.target.closest('.jcombo')) {
-      root.querySelectorAll('.jcombo__list').forEach((list) => {
-        if (!list.hidden) closeCombo(list.closest('.jcombo'));
-      });
-    }
+function hideExportDropdown() {
+  exportDropdown.classList.add('hidden-state');
+  exportDropdown.innerHTML = '';
+}
 
-    const trigger = event.target.closest('[data-journal-action]');
-    if (!trigger) return;
-    const action = trigger.dataset.journalAction;
+function showExportDropdown() {
+  if (!state.documents.length) return;
+
+  const downloadSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>`;
+  const allSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><polyline points="9 15 12 18 15 15"></polyline></svg>`;
+
+  const readyDocuments = state.documents.filter(d => d.journalRows.length > 0 && !documentHasPendingManual(d));
+
+  const items = state.documents.map(doc => {
+    const isReady = doc.journalRows.length > 0 && !documentHasPendingManual(doc);
+    if (!isReady) {
+      return `<button class="export-dropdown-item export-dropdown-item--disabled" type="button" disabled title="Jurnal belum siap">${downloadSvg}<span>${displayDayTab(doc.date)} (Belum siap)</span></button>`;
+    }
+    return `<button class="export-dropdown-item" type="button" data-export-date="${escapeHtml(doc.date)}">${downloadSvg}<span>${displayDayTab(doc.date)}</span></button>`;
+  });
+
+  const canExportAll = readyDocuments.length > 0;
+  const allLabel = readyDocuments.length === state.documents.length
+    ? `Unduh semua (${readyDocuments.length} tanggal)`
+    : `Unduh semua (${readyDocuments.length}/${state.documents.length} tanggal siap)`;
+
+  exportDropdown.innerHTML = [
+    ...items,
+    '<div class="export-dropdown-separator" aria-hidden="true"></div>',
+    canExportAll
+      ? `<button class="export-dropdown-item" type="button" data-export-all="true">${allSvg}<span>${allLabel}</span></button>`
+      : `<button class="export-dropdown-item export-dropdown-item--disabled" type="button" disabled>${allSvg}<span>Unduh semua (0 siap)</span></button>`
+  ].join('');
+
+  const rect = els.exportButton.getBoundingClientRect();
+  exportDropdown.style.top = `${rect.bottom + 6}px`;
+  exportDropdown.style.left = `${rect.left}px`;
+  exportDropdown.classList.remove('hidden-state');
+
+  const ddRect = exportDropdown.getBoundingClientRect();
+  if (ddRect.right > window.innerWidth - 8) {
+    exportDropdown.style.left = `${Math.max(8, rect.right - ddRect.width)}px`;
+  }
+}
+
+function handleExport() {
+  if (state.documents.length <= 1) {
     const doc = currentDocument();
+    if (doc) exportDocumentByDate(doc);
+    return;
+  }
+  if (!exportDropdown.classList.contains('hidden-state')) {
+    hideExportDropdown();
+    return;
+  }
+  showExportDropdown();
+}
 
-    if (action === 'combo-clear') {
-      const container = trigger.closest('.jcombo');
-      if (container) selectCombo(container, '');
+function prefetchExportLibrary() {
+  // Ekspor memakai penulis XLSX sendiri, tidak ada pustaka yang perlu dimuat.
+}
+
+function repositionOpenDropdowns() {
+  if (!els.branchDropdown.classList.contains('hidden-state')) positionBranchDropdown();
+  const key = inlineAccountDropdown.dataset.activeKey;
+  const input = key ? els.transactionList.querySelector(`[data-account-key="${key}"]`) : null;
+  if (input && !inlineAccountDropdown.classList.contains('hidden-state')) positionInlineAccountDropdown(input);
+  if (!exportDropdown.classList.contains('hidden-state')) hideExportDropdown();
+}
+
+function handleTransactionViewToggle(event, activeKey, ...otherViews) {
+  state[activeKey] = event.target.checked;
+  if (state[activeKey]) {
+    for (const [otherKey, otherInput] of otherViews) {
+      state[otherKey] = false;
+      otherInput.checked = false;
     }
-    if (action === 'fix-gross') openGrossDialog(trigger.dataset.kind);
-    if (action === 'save-gross') saveGrossDialog();
-    if (action === 'ignore-gross') ignoreGrossDialog();
-    if (action === 'reload-coa') loadCoa({ refresh: true });
-    if (action === 'save-roles') saveRoles();
-    if (action === 'parse-paste') parsePasteInput();
-    if (action === 'upload') {
-      const input = root.querySelector('[data-journal-input="files"]');
-      if (input) input.click();
-    }
-    if (action === 'expand') {
-      state.expanded = !state.expanded;
-      render();
-      const textarea = root.querySelector('[data-journal-input="paste"]');
-      if (textarea) textarea.focus();
-    }
-    if (action === 'download') exportDocument(state.activeDate);
-    if (action === 'clipboard') pasteFromClipboard();
-    if (action === 'clear-rows') {
-      state.rows = [];
-      state.documents = [];
-      state.activeDate = '';
-      state.pasteText = '';
-      state.notices = [];
-      state.errors = [];
-      render();
-    }
-    if (action === 'tab') {
-      state.activeDate = trigger.dataset.date;
-      render();
-    }
-    if (action === 'skip' && doc) {
-      doc.skipped.add(trigger.dataset.key);
-      refreshReview();
-    }
-    if (action === 'unskip' && doc) {
-      doc.skipped.delete(trigger.dataset.key);
-      refreshReview();
-    }
-    if (action === 'journal') openDialog(trigger.dataset.key);
-    if (action === 'edit-manual') openDialog(trigger.dataset.key);
-    if (action === 'clear-manual' && doc) {
-      doc.manualEntries = doc.manualEntries.filter((entry) => entry.key !== trigger.dataset.key);
-      refreshReview();
-    }
-    if (action === 'close-dialog') closeDialog();
-    if (action === 'save-manual') saveManualEntry();
-    if (action === 'add-split') {
-      readDialogForm();
-      const draft = state.dialog.entry ?? {};
-      draft.splits = [...(draft.splits ?? []), { accountCode: '', amount: 0 }];
-      state.dialog.entry = draft;
-      render();
-    }
-    if (action === 'remove-split') {
-      readDialogForm();
-      const index = Number(trigger.dataset.index);
-      state.dialog.entry.splits = state.dialog.entry.splits.filter((_, position) => position !== index);
-      render();
-    }
-    if (action === 'export-date') exportDocument(state.activeDate);
-    if (action === 'export-all') exportAll();
+  }
+  render();
+}
+
+function handleRolePanelClick(event) {
+  const trigger = event.target.closest('[data-role-action]');
+  if (!trigger) return;
+  const action = trigger.dataset.roleAction;
+  if (action === 'combo-clear') {
+    const container = trigger.closest('.jcombo');
+    if (container) selectCombo(container, '');
+    return;
+  }
+  if (action === 'save') {
+    saveRoles();
+    return;
+  }
+  if (action === 'reload' && state.branch) {
+    loadBranch(state.branch).then(recompute).catch(() => {});
+  }
+}
+
+// Tempel ke kotak teks langsung diproses, sama seperti tool aslinya. Disetel
+// manual supaya tempelan sintetis (uji browser) juga memicu parse.
+function handleRawPaste(event) {
+  const text = (event.clipboardData || window.clipboardData)?.getData('text') ?? '';
+  if (!text) return;
+  event.preventDefault();
+  const input = els.rawInput;
+  const start = input.selectionStart ?? input.value.length;
+  const end = input.selectionEnd ?? start;
+  input.setRangeText(text, start, end, 'end');
+  handleRawInput();
+}
+
+function bindEvents(signal) {
+  els.branchSelect.addEventListener('input', handleBranchSearch);
+  els.branchSelect.addEventListener('keydown', handleBranchKeydown);
+  els.branchClear.addEventListener('click', () => clearBranchSelection());
+  els.branchDropdown.addEventListener('mousedown', event => {
+    const button = event.target.closest('[data-branch]');
+    if (!button) return;
+    event.preventDefault();
+    const branch = state.branches.find(choice => choice.id === button.dataset.branch);
+    chooseBranchSafely(branch);
   });
-
-  root.addEventListener('input', (event) => {
-    const target = event.target;
-    if (target.matches('[data-combo-input]')) {
-      const container = target.closest('.jcombo');
-      if (container) openCombo(container, target.value);
+  document.addEventListener('click', event => {
+    if (!event.target.closest('.branch-wrapper')) hideBranchDropdown();
+  }, { signal });
+  window.addEventListener('resize', repositionOpenDropdowns, { signal });
+  window.addEventListener('scroll', repositionOpenDropdowns, { capture: true, signal });
+  els.docxInput.addEventListener('change', event => handleFiles(event.target.files));
+  els.rawInput.addEventListener('input', handleRawInput);
+  els.rawInput.addEventListener('paste', handleRawPaste);
+  els.rolePanel.addEventListener('click', handleRolePanelClick);
+  els.rolePanel.addEventListener('focusin', event => {
+    const input = event.target.closest('[data-combo-input]');
+    if (input) openCombo(input.closest('.jcombo'), '');
+  });
+  els.rolePanel.addEventListener('input', event => {
+    const input = event.target.closest('[data-combo-input]');
+    if (!input) return;
+    openCombo(input.closest('.jcombo'), input.value);
+  });
+  els.rolePanel.addEventListener('keydown', event => {
+    const input = event.target.closest('[data-combo-input]');
+    if (!input) return;
+    const container = input.closest('.jcombo');
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      moveCombo(container, event.key === 'ArrowDown' ? 1 : -1);
       return;
     }
-    if (target.matches('[data-row-memo]')) {
-      const doc = currentDocument();
-      if (doc) setRowMemo(doc, target.dataset.rowMemo, target.value);
+    if (event.key === 'Enter') {
+      const code = activeComboCode(container);
+      if (!code) return;
+      event.preventDefault();
+      selectCombo(container, code);
       return;
     }
-    if (target.matches('[data-gross-input]') && state.grossDialog) {
-      state.grossDialog.value = target.value;
-      return;
-    }
-    if (target.matches('[data-journal-input="paste"]')) {
-      state.pasteText = target.value;
-      refreshToolbarState();
-    }
-    if (target.matches('[data-journal-input="search"]')) {
-      state.search = target.value;
-      refreshReview();
-    }
-  });
-
-  // Daftar akun dibuka saat fokus; klik opsi tidak merebut fokus dari input.
-  root.addEventListener('focusin', (event) => {
-    if (!event.target.matches('[data-combo-input]')) return;
-    const container = event.target.closest('.jcombo');
-    if (!container) return;
-    // Teks lama diseleksi supaya ketikan berikutnya langsung jadi kata kunci.
-    event.target.select();
-    openCombo(container, '');
-  });
-
-  root.addEventListener('focusout', (event) => {
-    if (!event.target.matches('[data-combo-input]')) return;
-    const container = event.target.closest('.jcombo');
-    if (!container) return;
-    setTimeout(() => {
-      if (!container.isConnected) return;
-      if (container.contains(document.activeElement)) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
       restoreCombo(container);
+    }
+  });
+  els.rolePanel.addEventListener('focusout', event => {
+    const input = event.target.closest('[data-combo-input]');
+    if (!input) return;
+    window.setTimeout(() => {
+      if (document.activeElement === input) return;
+      if (input.closest('.jcombo')?.contains(document.activeElement)) return;
+      restoreCombo(input.closest('.jcombo'));
     }, 120);
   });
-
-  root.addEventListener('mousedown', (event) => {
-    if (event.target.closest('[data-combo-code]')) event.preventDefault();
-  });
-
-  // Enter di dalam dialog tidak boleh mengirim form dan menutupnya diam-diam.
-  root.addEventListener('submit', (event) => {
-    if (event.target.matches('[data-dialog-form], [data-gross-form]')) event.preventDefault();
-  });
-
-  // Esc dari browser (cancel) tetap harus menyamakan state, bukan menutup
-  // dialog tanpa membersihkan state.
-  root.addEventListener('cancel', (event) => {
-    if (!event.target.matches('dialog.jdialog')) return;
+  els.rolePanel.addEventListener('mousedown', event => {
+    const option = event.target.closest('.jcombo__option');
+    if (!option) return;
     event.preventDefault();
-    if (state.grossDialog) {
-      state.grossDialog = null;
-      render();
-    } else if (state.dialog) {
-      closeDialog();
-    }
-  }, true);
-
-  root.addEventListener('change', (event) => {
-    const target = event.target;
-
-    if (target.matches('[data-journal-input="branch"]')) {
-      state.branch = target.value;
-      state.coa = null;
-      state.coaStatus = 'idle';
-      state.coaError = null;
-      state.roleNotice = null;
-      state.selectedRoles = {};
-      render();
-      if (state.branch) loadCoa();
-      return;
-    }
-
-    if (target.matches('[data-role]')) {
-      state.selectedRoles[target.dataset.role] = target.value;
-      // Kolom COA di tabel ikut akun peran yang baru dipilih.
-      refreshReview();
-      return;
-    }
-
-    if (target.matches('[data-journal-input="filter"]')) {
-      state.filter = target.value;
-      refreshReview();
-      return;
-    }
-
-    if (target.matches('[data-journal-input="mode"]')) {
-      state.mode = target.value;
-      refreshReview();
-      return;
-    }
-
-    if (target.matches('[data-journal-input="search"]')) {
-      refreshReview();
-      return;
-    }
-
-    if (target.matches('[data-dialog-split]')) {
-      readDialogForm();
-      if (state.dialog) {
-        const splits = target.checked && !(state.dialog.entry?.splits?.length)
-          ? [{ accountCode: '', amount: 0 }]
-          : target.checked
-            ? state.dialog.entry.splits
-            : [];
-        state.dialog.entry = { ...(state.dialog.entry ?? {}), splits };
-        state.dialog.error = null;
-      }
-      render();
-      return;
-    }
-
-    if (target.matches('[data-journal-input="files"]')) {
-      const files = [...(target.files ?? [])];
-      target.value = '';
-      handleFiles(files);
-      return;
-    }
-
-    if (target.matches('[data-row-account]')) {
-      const doc = currentDocument();
-      if (doc) setRowAccount(doc, target.dataset.rowAccount, target.value);
-      return;
-    }
+    selectCombo(option.closest('.jcombo'), option.dataset.comboCode);
   });
-
-  root.addEventListener('paste', (event) => {
-    if (!event.target.matches('[data-journal-input="paste"]')) return;
-    const pasted = event.clipboardData?.getData('text');
-    if (pasted) {
-      event.preventDefault();
-      state.pasteText = pasted;
-      parsePasteInput();
-      return;
-    }
-    // Event tanpa clipboardData: isi textarea baru terbaca setelah event selesai.
-    setTimeout(() => {
-      const textarea = root?.querySelector('[data-journal-input="paste"]');
-      if (!textarea) return;
-      state.pasteText = textarea.value;
-      parsePasteInput();
-    }, 0);
+  els.rolePanel.addEventListener('change', event => {
+    const hidden = event.target.closest('input[type="hidden"][data-role]');
+    if (!hidden) return;
+    state.selectedRoles[hidden.dataset.role] = hidden.value;
   });
+els.documentTabs.addEventListener('click', event => {
+  const button = event.target.closest('[data-document-index]');
+  if (!button) return;
+  state.activeDocumentIndex = Number(button.dataset.documentIndex);
+  els.showAllTransactions.checked = state.showAllTransactions;
+  els.showSavedTransactions.checked = state.showSavedTransactions;
+  els.showUnsavedTransactions.checked = state.showUnsavedTransactions;
+  closeManualDialog();
+  render();
+});
+els.reviewLine.addEventListener('click', event => {
+  const reset = event.target.closest('[data-unignore-kind]');
+  if (reset) {
+    unignoreSettlement(reset.dataset.unignoreKind);
+    return;
+  }
+  const button = event.target.closest('[data-kind]');
+  if (button) openManualDialog(button.dataset.kind);
+});
+els.transactionList.addEventListener('click', event => {
+  const clearInput = event.target.closest('[data-clear-input]');
+  if (clearInput) {
+    clearTransactionInput(clearInput);
+    return;
+  }
+  const copy = event.target.closest('[data-copy-amount]');
+  if (copy) {
+    copyTransactionAmount(copy);
+    return;
+  }
+  const manualJournal = event.target.closest('[data-manual-journal-index]');
+  if (manualJournal) {
+    toggleManualJournal(Number(manualJournal.dataset.manualJournalIndex), manualJournal.dataset.manualJournalRestore === 'true');
+    return;
+  }
+  const unsaved = event.target.closest('[data-unsaved-target]');
+  if (unsaved) {
+    moveTransactionToUnsaved(unsaved.dataset.unsavedTarget);
+    return;
+  }
+  const split = event.target.closest('[data-split-toggle]');
+  if (split) {
+    toggleSplitDraft(split.dataset.splitToggle);
+    return;
+  }
+  const addSplit = event.target.closest('[data-add-split-key]');
+  if (addSplit) {
+    addSplitDraftRow(addSplit.dataset.addSplitKey);
+    return;
+  }
+  const removeSplit = event.target.closest('[data-remove-split-key]');
+  if (removeSplit) {
+    removeSplitDraftRow(removeSplit.dataset.removeSplitKey, Number(removeSplit.dataset.removeSplitIndex));
+    return;
+  }
+  const save = event.target.closest('[data-save-index]');
+  if (save) saveInlineTransaction(Number(save.dataset.saveIndex));
+  const saveManual = event.target.closest('[data-save-manual-index]');
+  if (saveManual) saveManualEntry(Number(saveManual.dataset.saveManualIndex));
+  const saveUnsaved = event.target.closest('[data-save-unsaved-index]');
+  if (saveUnsaved) saveUnsavedEntry(Number(saveUnsaved.dataset.saveUnsavedIndex));
+  const saveRole = event.target.closest('[data-save-role-kind]');
+  if (saveRole) saveRoleEntry(saveRole.dataset.saveRoleKind, Number(saveRole.dataset.saveRoleIndex));
+});
+els.transactionList.addEventListener('input', event => {
+  const input = event.target.closest('[data-account-key]');
+  const memoInput = event.target.closest('[data-memo-key]');
+  const baseAmountInput = event.target.closest('[data-split-base-amount-key]');
+  if (baseAmountInput) {
+    formatSplitAmountInput(baseAmountInput);
+    syncSplitBaseAmount(baseAmountInput);
+    refreshSplitSummary(els.transactionList.querySelector(`[data-split-editor="${baseAmountInput.dataset.splitBaseAmountKey}"]`));
+  }
+  const splitEditor = event.target.closest('[data-split-editor]');
+  if (splitEditor) {
+    const amountInput = event.target.closest('[data-split-amount-key]');
+    if (amountInput) formatSplitAmountInput(amountInput);
+    syncSplitDraftFromEditor(splitEditor);
+    refreshSplitSummary(splitEditor);
+  }
+  if (input || memoInput) syncInputDraft(input?.dataset.accountKey || memoInput?.dataset.memoKey);
+  if (!input) return;
+  state.inlineAccountActive[input.dataset.accountKey] = 0;
+  renderInlineAccountDropdown(input.dataset.accountKey);
+});
+els.transactionList.addEventListener('focusout', event => {
+  const amountInput = event.target.closest('[data-split-base-amount-key], [data-split-amount-key]');
+  if (!amountInput) return;
 
-  root.addEventListener('dragover', (event) => {
-    if (!event.target.closest('[data-drop]')) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'copy';
-  });
+  const previousValue = amountInput.value;
+  formatSplitAmountInput(amountInput, { commit: true });
+  if (amountInput.value === previousValue) return;
 
-  root.addEventListener('drop', (event) => {
-    if (!event.target.closest('[data-drop]')) return;
-    event.preventDefault();
-    handleFiles([...event.dataTransfer.files]);
-  });
-
-  root.addEventListener('keydown', (event) => {
-    if (event.target.matches?.('[data-combo-input]')) {
-      const container = event.target.closest('.jcombo');
-      const list = container?.querySelector('.jcombo__list');
-      const isOpen = Boolean(list && !list.hidden);
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        event.preventDefault();
-        if (!isOpen) openCombo(container, '');
-        moveCombo(container, event.key === 'ArrowDown' ? 1 : -1);
-        return;
-      }
-      if (event.key === 'Enter') {
-        // Enter tidak boleh menutup dialog lewat submit form bawaan.
-        event.preventDefault();
-        if (isOpen) {
-          const code = activeComboCode(container);
-          if (code) selectCombo(container, code);
-        }
-        return;
-      }
-      if (event.key === 'Escape' && isOpen) {
-        event.preventDefault();
-        restoreCombo(container);
-        return;
-      }
-      if (event.key === 'Tab') restoreCombo(container);
-      // Mengetik saat teks akun terpilih: kosongkan dulu supaya ketikan
-      // pertama jadi kata kunci, bukan menempel di belakang nama akun.
-      if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
-        const committed = accountByCode(container.querySelector('input[type="hidden"]')?.value);
-        if (committed && event.target.value === `${committed.code} · ${committed.name}`) {
-          event.target.value = '';
-        }
-      }
+  if (amountInput.matches('[data-split-base-amount-key]')) {
+    syncSplitBaseAmount(amountInput);
+    refreshSplitSummary(els.transactionList.querySelector(`[data-split-editor="${amountInput.dataset.splitBaseAmountKey}"]`));
+  } else {
+    const splitEditor = amountInput.closest('[data-split-editor]');
+    if (splitEditor) {
+      syncSplitDraftFromEditor(splitEditor);
+      refreshSplitSummary(splitEditor);
     }
+  }
+});
+els.transactionList.addEventListener('paste', event => {
+  const amountInput = event.target.closest('[data-split-base-amount-key], [data-split-amount-key]');
+  const coaInput = event.target.closest('.transaction-row--split [data-account-key], .transaction-split-coa [data-account-key]');
+  const targetInput = amountInput || coaInput;
+  if (!targetInput) return;
 
-    if (event.key === 'Escape' && state.grossDialog) {
-      event.preventDefault();
-      state.grossDialog = null;
-      render();
-      return;
+  const clipboardText = (event.clipboardData || window.clipboardData)?.getData('text') || '';
+  const lines = clipboardText.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+
+  if (lines.length <= 1 && !lines[0]?.includes('\t')) return;
+
+  event.preventDefault();
+
+  let rowKey = '';
+  let startIndex = 0;
+  const isAmountTarget = Boolean(amountInput);
+
+  if (targetInput.dataset.splitBaseAmountKey) {
+    rowKey = targetInput.dataset.splitBaseAmountKey;
+    startIndex = 0;
+  } else if (targetInput.dataset.splitAmountKey) {
+    const splitEditor = targetInput.closest('[data-split-editor]');
+    const splitRow = targetInput.closest('.transaction-split-row');
+    if (!splitEditor || !splitRow) return;
+    rowKey = splitEditor.dataset.splitEditor;
+    const splitRowIndex = Number(splitRow.dataset.splitRowIndex);
+    if (!Number.isInteger(splitRowIndex)) return;
+    startIndex = splitRowIndex + 1;
+  } else if (targetInput.dataset.accountKey) {
+    const key = targetInput.dataset.accountKey;
+    if (key.includes('-s-')) {
+      const parts = key.split('-s-');
+      rowKey = parts[0];
+      const splitIndex = Number(parts[1]);
+      if (!Number.isInteger(splitIndex)) return;
+      startIndex = splitIndex;
+    } else {
+      rowKey = key;
+      startIndex = 0;
     }
-    if (event.key === 'Enter' && state.grossDialog && event.target.matches('[data-gross-input]')) {
-      event.preventDefault();
-      saveGrossDialog();
-      return;
-    }
-    if (event.key === 'Escape' && state.dialog) {
-      event.preventDefault();
-      closeDialog();
-      return;
-    }
-    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-      if (!event.target.matches('[data-journal-input="paste"]')) return;
-      event.preventDefault();
-      parsePasteInput();
-    }
-  });
-}
-
-// ---------- pintu masuk ----------
-
-export async function renderJournalPage(container) {
-  root = document.createElement('div');
-  root.className = 'journal';
-  container.replaceChildren(root);
-  root.innerHTML = '<div class="state"><p class="state__text">Menyiapkan halaman jurnal…</p></div>';
-
-  document.title = 'Jurnal BSI · Finance MGI';
-  bindEvents();
-
-  try {
-    await loadBranches();
-  } catch (error) {
-    state.errors = [error.message];
   }
 
+  if (!rowKey) return;
+
+  state.splitDrafts[rowKey] ||= [{}, {}];
+
+  const requiredLength = startIndex + lines.length;
+  while (state.splitDrafts[rowKey].length < requiredLength) {
+    state.splitDrafts[rowKey].push({});
+  }
+
+  lines.forEach((lineText, i) => {
+    const idx = startIndex + i;
+    state.splitDrafts[rowKey][idx] ||= {};
+
+    if (lineText.includes('\t')) {
+      const parts = lineText.split('\t').map(p => p.trim());
+      const part0Num = parseManual(parts[0]);
+      const part1Num = parseManual(parts[1]);
+
+      if (part0Num !== undefined && part1Num === undefined) {
+        state.splitDrafts[rowKey][idx].amount = formatCopyAmount(part0Num);
+        if (parts[1]) state.splitDrafts[rowKey][idx].account = parts[1];
+      } else if (part0Num === undefined && part1Num !== undefined) {
+        if (parts[0]) state.splitDrafts[rowKey][idx].account = parts[0];
+        state.splitDrafts[rowKey][idx].amount = formatCopyAmount(part1Num);
+      } else {
+        if (parts[0]) state.splitDrafts[rowKey][idx].account = parts[0];
+        if (parts[1]) {
+          const num = parseManual(parts[1]);
+          state.splitDrafts[rowKey][idx].amount = num !== undefined ? formatCopyAmount(num) : parts[1];
+        }
+      }
+    } else {
+      if (isAmountTarget) {
+        const num = parseManual(lineText);
+        state.splitDrafts[rowKey][idx].amount = num !== undefined ? formatCopyAmount(num) : lineText;
+      } else {
+        state.splitDrafts[rowKey][idx].account = lineText;
+      }
+    }
+  });
+
   render();
-  const heading = root.querySelector('h1');
-  if (heading) heading.focus({ preventScroll: true });
-  if (state.branch) loadCoa();
+
+  setTimeout(() => {
+    const editor = els.transactionList.querySelector(`[data-split-editor="${rowKey}"]`);
+    if (editor) {
+      const selector = isAmountTarget ? '[data-split-base-amount-key], [data-split-amount-key]' : '[data-account-key]';
+      const allInputs = Array.from(els.transactionList.querySelectorAll(`[data-split-editor="${rowKey}"] ${selector}, [data-account-key="${rowKey}"], [data-split-base-amount-key="${rowKey}"]`));
+      const focusTarget = allInputs[Math.min(startIndex + lines.length - 1, allInputs.length - 1)];
+      focusTarget?.focus();
+    }
+  }, 0);
+});
+els.transactionList.addEventListener('keydown', event => {
+  const locked = event.target.closest('[data-branch-required]');
+  if (locked && isEditingKey(event)) {
+    event.preventDefault();
+    nudgeBranchSelect();
+    return;
+  }
+  const editable = event.target.closest('[data-account-key], [data-memo-key], [data-split-base-amount-key], [data-split-amount-key]');
+  const navigationCell = event.target.closest(navigationCellSelector());
+  const input = event.target.closest('[data-account-key]');
+
+  // Tab di split COA → fokus ke memo (bukan amount)
+  if (event.key === 'Tab' && !event.shiftKey && input) {
+    const key = input.dataset.accountKey;
+    const isSplitCoa = /^.+-s-\d+$/.test(key);
+    if (isSplitCoa) {
+      // Ambil parentKey dari split key (misal m-0 dari m-0-s-1)
+      const parentKey = key.replace(/-s-\d+$/, '');
+      const memo = els.transactionList.querySelector(`[data-memo-key="${parentKey}"]`);
+      if (memo) {
+        event.preventDefault();
+        memo.focus();
+        return;
+      }
+    }
+  }
+
+  if (editable && event.key === 'Enter' && (!input || inlineAccountDropdown.classList.contains('hidden-state'))) {
+    event.preventDefault();
+    focusNextEditableInput(editable);
+    return;
+  }
+
+  // Navigasi panah kanan/kiri/atas/bawah di action buttons
+  const actionButton = event.target.closest(ACTION_BUTTON_SELECTOR);
+  if (actionButton && handleActionButtonNavigation(event, actionButton)) return;
+
+  if (handleCellNavigation(event, navigationCell)) return;
+  if (!input) return;
+  handleInlineAccountKeydown(event, input);
+});
+els.transactionList.addEventListener('focusin', event => {
+  const input = event.target.closest('[data-account-key]');
+  if (!input || !input.value.trim()) return;
+  state.inlineAccountActive[input.dataset.accountKey] ??= 0;
+  renderInlineAccountDropdown(input.dataset.accountKey);
+});
+document.addEventListener('click', event => {
+  if (!event.target.closest('[data-account-key]') && !event.target.closest('.inline-account-dropdown')) hideAllInlineAccountDropdowns();
+}, { signal });
+els.showAllTransactions.addEventListener('change', event => {
+  handleTransactionViewToggle(event, 'showAllTransactions',
+    ['showSavedTransactions', els.showSavedTransactions],
+    ['showUnsavedTransactions', els.showUnsavedTransactions]);
+});
+els.showSavedTransactions.addEventListener('change', event => {
+  handleTransactionViewToggle(event, 'showSavedTransactions',
+    ['showAllTransactions', els.showAllTransactions],
+    ['showUnsavedTransactions', els.showUnsavedTransactions]);
+});
+els.showUnsavedTransactions.addEventListener('change', event => {
+  handleTransactionViewToggle(event, 'showUnsavedTransactions',
+    ['showAllTransactions', els.showAllTransactions],
+    ['showSavedTransactions', els.showSavedTransactions]);
+});
+els.manualActual.addEventListener('input', updateManualDialog);
+els.manualSave.addEventListener('click', saveManualGross);
+els.manualIgnore.addEventListener('click', ignoreManualSettlement);
+els.manualCancel.addEventListener('click', closeManualDialog);
+els.manualDialog.addEventListener('click', event => {
+  if (event.target === els.manualDialog) closeManualDialog();
+});
+els.exportButton.addEventListener('click', handleExport);
+els.clearButton.addEventListener('click', clearMutasi);
+els.exportButton.addEventListener('pointerenter', prefetchExportLibrary);
+els.exportButton.addEventListener('focus', prefetchExportLibrary);
+document.addEventListener('click', event => {
+  if (!event.target.closest('.export-dropdown') && !event.target.closest('#exportButton')) {
+    hideExportDropdown();
+  }
+}, { signal });
+
+if (els.journalModeSelect) {
+  els.journalModeSelect.value = state.journalMode;
+  els.journalModeSelect.addEventListener('change', event => {
+    state.journalMode = event.target.value || 'multi';
+    try {
+      localStorage.setItem(JOURNAL_MODE_KEY, state.journalMode);
+    } catch {}
+  });
+}
+}
+
+// Dua daftar ini hidup di <body> dan dipakai ulang tiap halaman dipasang,
+// jadi listener-nya cukup sekali di tingkat modul.
+inlineAccountDropdown.addEventListener('mousedown', event => {
+  const button = event.target.closest('[data-inline-account-key]');
+  if (!button) return;
+  event.preventDefault();
+  const account = state.accounts?.accounts?.find(item => item.code === button.dataset.accountCode);
+  selectInlineAccount(button.dataset.inlineAccountKey, account);
+});
+
+exportDropdown.addEventListener('click', event => {
+  const dateBtn = event.target.closest('[data-export-date]');
+  const allBtn = event.target.closest('[data-export-all]');
+  if (dateBtn) {
+    const doc = state.documents.find(d => d.date === dateBtn.dataset.exportDate);
+    if (doc) exportDocumentByDate(doc);
+  } else if (allBtn) {
+    exportAllDocuments();
+  }
+  hideExportDropdown();
+});
+
+// ---------- pintu masuk router ----------
+
+function pageMarkup() {
+  return `<div class="journal">
+    <div class="jcard">
+      <div class="jcard__head">
+        <h1 class="jcard__title" tabindex="-1">Jurnal BSI</h1>
+      </div>
+      <main class="layout">
+        <section class="panel start-panel">
+          <textarea id="rawInput" class="raw-input" spellcheck="false" placeholder="Tempel data mutasi bank di sini…"></textarea>
+          <div class="upload-row">
+            <div class="accurate-toolbar icon-toolbar" role="toolbar" aria-label="Aksi jurnal">
+              <label class="btn-icon upload-button" title="Unggah mutasi BSI" aria-label="Unggah mutasi BSI">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+                <span id="fileLabel" class="sr-only">Unggah</span>
+                <input id="docxInput" type="file" multiple accept=".docx,.csv,text/csv,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+              </label>
+              <button id="exportButton" class="btn-icon" type="button" title="Unduh template jurnal" aria-label="Unduh template jurnal" disabled>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+              </button>
+              <span class="toolbar-separator" aria-hidden="true"></span>
+              <button id="clearButton" class="btn-icon btn-delete" type="button" title="Bersihkan mutasi" aria-label="Bersihkan mutasi" disabled>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+              </button>
+            </div>
+
+            <div class="branch-picker branch-wrapper">
+              <input id="branchSelect" class="branch-select" placeholder="Cari cabang" autocomplete="off" aria-autocomplete="list" aria-controls="branchDropdown">
+              <button id="branchClear" class="branch-clear" type="button" title="Lepas cabang" aria-label="Lepas cabang" hidden>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 6 6 18"></path>
+                  <path d="m6 6 12 12"></path>
+                </svg>
+              </button>
+              <div id="branchDropdown" class="branch-dropdown hidden-state"></div>
+            </div>
+
+            <div class="journal-mode-picker" title="Mode header ekspor Accurate">
+              <select id="journalModeSelect" class="journal-mode-select" aria-label="Mode header ekspor Accurate">
+                <option value="multi">Pisah header (Mode 2)</option>
+                <option value="single">Gabung 1 tanggal (Mode 1)</option>
+              </select>
+            </div>
+            <span id="branchNotice" class="branch-notice" hidden>Pilih cabang dulu</span>
+          </div>
+          <div id="errorPanel" class="error-panel" role="alert" hidden></div>
+          <details id="rolePanel" class="jroles" hidden></details>
+        </section>
+
+        <section class="panel review-panel">
+          <div id="documentTabs" class="document-tabs" hidden></div>
+          <div id="reviewLine" class="review-line" aria-live="polite">
+            <span id="qrReview" class="status-chip status-chip--muted">QRIS -</span>
+            <span id="edcReview" class="status-chip status-chip--muted">EDC -</span>
+            <span id="belanjaReview" class="status-chip status-chip--muted">BELANJA -</span>
+            <span id="setoranTunaiReview" class="status-chip status-chip--muted">SETORAN TUNAI -</span>
+            <span id="biayaAdminReview" class="status-chip status-chip--muted">BIAYA ADMIN -</span>
+            <span id="saldoAkhirReview" class="status-chip status-chip--muted">SALDO AKHIR -</span>
+          </div>
+          <div id="transactionPanel" class="transaction-panel" hidden>
+            <div class="transaction-panel-head">
+              <label class="transaction-toggle">
+                <input id="showAllTransactions" type="checkbox">
+                <span>Tampilkan semua</span>
+              </label>
+              <label class="transaction-toggle">
+                <input id="showSavedTransactions" type="checkbox">
+                <span>Tersimpan</span>
+              </label>
+              <label class="transaction-toggle">
+                <input id="showUnsavedTransactions" type="checkbox">
+                <span>Belum tersimpan</span>
+              </label>
+            </div>
+            <div id="transactionList" class="transaction-list"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div id="manualDialog" class="manual-backdrop" hidden>
+      <section class="manual-sheet" role="dialog" aria-modal="true" aria-labelledby="manualDialogTitle">
+        <button id="manualCancel" class="manual-close" type="button" aria-label="Tutup koreksi">×</button>
+        <h2 id="manualDialogTitle">Koreksi nominal aktual</h2>
+        <div class="manual-row">
+          <span>Masuk</span>
+          <strong id="manualRaw">-</strong>
+        </div>
+        <label class="manual-input-row">
+          <span>Aktual</span>
+          <input id="manualActual" inputmode="decimal" placeholder="Contoh: 453.864,50">
+        </label>
+        <div class="manual-row">
+          <span>Admin</span>
+          <strong id="manualAdmin">-</strong>
+        </div>
+        <div class="manual-actions">
+          <button id="manualIgnore" class="btn-secondary" type="button">Abaikan</button>
+          <button id="manualSave" class="btn-primary" type="button">Simpan</button>
+        </div>
+      </section>
+    </div>
+  </div>`;
+}
+
+export async function renderJournalPage(container) {
+  disposeJournalPage();
+  container.innerHTML = pageMarkup();
+  mountEls(container);
+  state.journalMode = (() => {
+    try { return localStorage.getItem(JOURNAL_MODE_KEY) || 'multi'; } catch { return 'multi'; }
+  })();
+  state.branch = '';
+  state.accounts = null;
+  state.coa = null;
+  state.coaStatus = 'idle';
+  state.selectedRoles = {};
+  resetDocumentState();
+  closeManualDialog();
+
+  uiController = new AbortController();
+  bindEvents(uiController.signal);
+  render();
+
+  await loadBranches();
+  if (!state.branches.length) {
+    setErrors(['Daftar cabang tidak tersedia. Isi ACCURATE_BRANCHES di server.']);
+    render();
+  }
+}
+
+async function loadBranches() {
+  const branches = await fetchBranches();
+  state.branches = branches.map((branch) => ({
+    ...branch,
+    label: branch.name || branch.id
+  }));
 }
 
 export function disposeJournalPage() {
-  root = null;
-  state.dialog = null;
+  uiController?.abort();
+  uiController = null;
+  coaToken += 1;
+  closeManualDialog();
+  unmountEls();
+  state.branches = [];
+  state.coa = null;
+  state.selectedRoles = {};
+  state.branch = '';
+  state.accounts = null;
+  state.documents = [];
+  state.activeDocumentIndex = -1;
 }
+
