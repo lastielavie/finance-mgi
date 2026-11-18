@@ -500,9 +500,11 @@ function rolePanelMarkup() {
   if (state.coaStatus === 'error') {
     const detail = state.coaError?.detail ?? state.coaError?.message ?? 'Tidak diketahui';
     return `<summary><span>Peran akun cabang</span><span class="jbadge jbadge--alert">COA gagal dimuat</span></summary>
-      <div class="jnote jnote--error">
-        <p>${escapeHtml(detail)}</p>
-        <button type="button" class="btn btn--small" data-role-action="reload">Coba lagi</button>
+      <div class="jroles__body">
+        <div class="jnote jnote--error">
+          <p>${escapeHtml(detail)}</p>
+          <button type="button" class="btn btn--small" data-role-action="reload">Coba lagi</button>
+        </div>
       </div>`;
   }
   if (!state.coa) return '';
@@ -536,14 +538,16 @@ function rolePanelMarkup() {
     ? `<p class="jnote${state.roleNotice.kind === 'error' ? ' jnote--error' : ''}">${escapeHtml(state.roleNotice.text)}</p>`
     : '';
   return `<summary><span>Peran akun cabang</span>${badge}</summary>
-    <p class="jroles__hint">Dipilih sekali per cabang, lalu dipakai jurnal dan laporan daily. Akun induk ditolak.</p>
-    ${notice}
-    <div class="jroles__grid">${cards}</div>
-    <div class="jroles__actions">
-      <button type="button" class="btn" data-role-action="save"${state.busy === 'save-roles' ? ' disabled' : ''}>
-        ${state.busy === 'save-roles' ? 'Menyimpan…' : 'Simpan peran'}
-      </button>
-      <button type="button" class="btn btn--quiet btn--small" data-role-action="reload"${state.busy === 'coa' ? ' disabled' : ''}>Muat ulang COA</button>
+    <div class="jroles__body">
+      <p class="jroles__hint">Dipilih sekali per cabang, lalu dipakai jurnal dan laporan daily. Akun induk ditolak.</p>
+      ${notice}
+      <div class="jroles__grid">${cards}</div>
+      <div class="jroles__actions">
+        <button type="button" class="btn" data-role-action="save"${state.busy === 'save-roles' ? ' disabled' : ''}>
+          ${state.busy === 'save-roles' ? 'Menyimpan…' : 'Simpan peran'}
+        </button>
+        <button type="button" class="btn btn--quiet btn--small" data-role-action="reload"${state.busy === 'coa' ? ' disabled' : ''}>Muat ulang COA</button>
+      </div>
     </div>`;
 }
 

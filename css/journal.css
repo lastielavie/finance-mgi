@@ -1679,28 +1679,60 @@
 
 .journal .jroles {
   margin-top: 10px;
-  padding: 10px 14px;
-  border: 1px solid var(--rule);
-  border-radius: var(--r-md);
-  background: var(--surface);
 }
 
+/* Pemicu buka-tutup peran akun: tombol kecil, bukan bilah selebar panel. */
 .journal .jroles > summary {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  cursor: pointer;
-  font-size: 12px;
+  gap: 8px;
+  padding: 5px 10px;
+  border: 1px solid var(--rule);
+  background: var(--paper-2);
+  color: var(--ink-soft);
+  font-size: 10.5px;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--ink-soft);
+  cursor: pointer;
+  list-style: none;
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
 }
 
-.journal .jroles > summary::marker { color: var(--rule-strong); }
+.journal .jroles > summary::-webkit-details-marker { display: none; }
+
+.journal .jroles > summary:hover {
+  border-color: var(--rule-strong);
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.journal .jroles > summary:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.journal .jroles > summary::after {
+  content: "▾";
+  font-size: 10px;
+  line-height: 1;
+  transition: transform var(--t-fast);
+}
+
+/* Status tanpa isi (belum pilih cabang / COA dimuat) tidak perlu panah. */
+.journal .jroles:not(:has(.jroles__body)) > summary::after { content: ""; }
+
+.journal .jroles[open] > summary::after { transform: rotate(180deg); }
+
+.journal .jroles__body {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+}
 
 .journal .jroles__hint {
-  margin: 8px 0 12px;
+  margin: 0 0 12px;
   color: var(--ink-soft);
   font-size: 12.5px;
 }
