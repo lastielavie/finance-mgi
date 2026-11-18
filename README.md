@@ -52,7 +52,7 @@ npx vercel dev
 | `lib/ar-export.js` | Penyusun workbook AR: sheet Dashboard AR + satu sheet per cabang |
 | `lib/invoice-export.js` | Workbook Faktur Penjualan + rincian item, satu sheet per cabang |
 | `lib/purchase.js` | Tarik daftar faktur pembelian, detail item per faktur, dan peta kategori barang per cabang |
-| `lib/purchase-export.js` | Workbook Faktur Pembelian: kolom sama seperti laporan Accurate, tanggal dd/mm/yyyy |
+| `lib/purchase-export.js` | Workbook Faktur Pembelian format file Accurate: sheet `Database`, shared strings, lebar kolom tetap, tanggal dd mmm yyyy, autofilter |
 | `lib/coa-map.js` | Mapping COA Kas & Bank lama; hanya jaring pengaman Daily sampai `coa_roles` terisi |
 | `lib/coa.js` | Tarik COA live per cabang, cache Postgres, deteksi dan simpan peran akun |
 | `lib/journal-core.js` | Klasifikasi mutasi, hitungan settlement, penyusunan baris jurnal, validasi akun |

@@ -95,7 +95,23 @@ test('workbook berisi header dan baris', () => {
   assert.equal(String.fromCharCode(bytes[0], bytes[1]), 'PK');
 
   const xml = new TextDecoder().decode(bytes);
+  assert.match(xml, /name="Database"/);
+  assert.match(xml, /showGridLines="0"/);
   assert.match(xml, /Nama Kategori Barang/);
   assert.match(xml, /PI\.2026\.11\.00031/);
   assert.match(xml, /CIMANGGIS/);
+});
+
+test('workbook memakai format tanggal dan shared strings seperti file contoh', () => {
+  const bytes = buildPurchaseWorkbook(
+    toPurchaseRows(invoice, categories).map((row, index) => ({ ...row, branch: index ? 'CEGER' : 'CIMANGGIS' }))
+  );
+  const xml = new TextDecoder().decode(bytes);
+
+  assert.match(xml, /PartName="\/xl\/sharedStrings\.xml"/);
+  assert.match(xml, /formatCode="dd mmm yyyy"/);
+  assert.match(xml, /formatCode="d mmm yyyy"/);
+  assert.match(xml, /<c r="B2" s="5"><v>46343<\/v><\/c>/);
+  assert.match(xml, /<autoFilter ref="\$A\$1:\$J\$3"\/>/);
+  assert.doesNotMatch(xml, /inlineStr/);
 });
