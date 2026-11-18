@@ -498,7 +498,7 @@ function reloadButtonMarkup() {
 }
 
 function rolePanelMarkup() {
-  const title = '<span>COA Pilihan Tersimpan</span>';
+  const title = '<span>COA Pilihan</span>';
   if (!state.branch) {
     return `<summary>${title}<span class="jbadge">pilih cabang dulu</span></summary>`;
   }
