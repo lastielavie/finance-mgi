@@ -14,6 +14,7 @@ import {
   selectFirstDate
 } from '../lib/journal-core.js';
 import {
+  compactStatementText,
   formatStatementAmount,
   parseCsvStatement,
   parsePastedStatement,
@@ -2048,10 +2049,10 @@ function setFullscreenMode(showAll) {
   const day = fsEditor.date ? displayDayTab(fsEditor.date) : '';
 
   if (showAll || !fsEditor.date) {
-    els.fsArea.value = els.rawInput.value;
+    els.fsArea.value = compactStatementText(els.rawInput.value);
     els.fsTitle.textContent = fsEditor.date ? 'Edit teks - Semua' : 'Edit teks';
   } else {
-    els.fsArea.value = rawBlockText(fsEditor.date);
+    els.fsArea.value = compactStatementText(rawBlockText(fsEditor.date));
     els.fsTitle.textContent = `Edit teks - ${day}`;
   }
 

@@ -25,7 +25,7 @@ import {
   settlementSummary,
   statementNet
 } from '../lib/journal-core.js';
-import { parsePastedStatement, splitPastedBlocks } from '../lib/statement.js';
+import { compactStatementText, parsePastedStatement, splitPastedBlocks } from '../lib/statement.js';
 import { parseBsiDocx } from '../lib/docx.js';
 import { buildJournalWorkbook, excelSerialFromDisplayDate, journalFileName } from '../lib/journal-export.js';
 import { readZipText } from '../lib/docx.js';
@@ -89,6 +89,26 @@ test('teks tempelan bisa dipotong per tanggal', () => {
   assert.deepEqual(blocks.map((block) => block.date), ['2026-11-15', '2026-11-16']);
   assert.match(blocks[0].text, /^2026-11-15 02:38:00/);
   assert.equal(blocks.map((block) => block.text.trim()).join('\n'), PASTE.trim());
+});
+
+test('teks yang bukan mutasi dibiarkan apa adanya di editor', () => {
+  assert.equal(compactStatementText('catatan bebas'), 'catatan bebas');
+});
+
+test('editor layar penuh memakai satu baris per transaksi', () => {
+  const compact = compactStatementText(PASTE);
+  const lines = compact.split('\n');
+  assert.equal(lines.length, 14);
+  assert.ok(lines.every((line) => line.split('\t').length === 7));
+  assert.match(lines[0], /^2026-11-15 02:38:00\t/);
+
+  const original = parsePastedStatement(PASTE);
+  const roundTrip = parsePastedStatement(compact);
+  assert.equal(roundTrip.length, original.length);
+  assert.deepEqual(
+    roundTrip.map((row) => [row.dateTime, row.ftNumber, row.description, row.amount, row.type, row.balance]),
+    original.map((row) => [row.dateTime, row.ftNumber, row.description, row.amount, row.type, row.balance])
+  );
 });
 
 test('DOCX hanya memakai tanggal pertama yang muncul', () => {

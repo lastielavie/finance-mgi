@@ -702,7 +702,9 @@ Alurnya:
    BSI maupun CSV ekspor. Format yang dikenali: kolom `date`, `description`,
    `amount`, `db`, `cr`. DOCX yang memuat beberapa hari hanya diambil hari
    pertama (tanggal paling awal), sama seperti Pandora; CSV dan tempelan
-   memuat semua tanggal.
+   memuat semua tanggal. Ikon **layar penuh** menampilkan satu transaksi per
+   baris (kolom dipisah tab) supaya mudah disunting; saat disimpan teksnya
+   dibaca ulang sebagai mutasi.
 4. Review per tanggal. Baris EDC/QRIS/setoran/belanja/biaya admin dikenali
    otomatis. Settlement EDC dan QRIS dihitung dari nominal masuk; rasio default
    99% (EDC) dan 99,3% (QRIS) hanya dipakai untuk menebak gross. Ringkasannya
