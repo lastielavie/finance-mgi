@@ -1030,6 +1030,23 @@
 }
 
 @media (max-width: 720px) {
+  .journal .jcard {
+    padding: 18px 16px 20px;
+  }
+
+  .journal .jcard__head {
+    gap: 10px;
+  }
+
+  .journal .jcard__title {
+    font-size: 21px;
+  }
+
+  .journal .jcard__back {
+    padding: 5px 10px 5px 8px;
+    font-size: 12px;
+  }
+
   .journal .layout {
     gap: 10px;
   }
@@ -1574,6 +1591,33 @@
 }
 
 .journal .jcard__title:focus { outline: none; }
+
+.journal .jcard__back {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px 6px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: var(--surface-hover);
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: color var(--t-fast), border-color var(--t-fast), background var(--t-fast);
+}
+
+.journal .jcard__back:hover {
+  border-color: color-mix(in srgb, var(--border-color) 40%, var(--text-muted));
+  background: color-mix(in srgb, var(--surface-hover) 60%, var(--surface));
+  color: var(--text-main);
+}
+
+.journal .jcard__back:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 2px;
+}
 
 /* Tombol ikon bilah alat; aslinya dari tool-core.css milik Pandora. */
 .journal .icon-toolbar {
