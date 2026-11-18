@@ -700,7 +700,9 @@ Alurnya:
    disimpan di `coa_roles` dan dipakai juga oleh laporan Daily.
 3. Masukkan mutasi: tempel dari internet banking, atau pilih/seret file DOCX
    BSI maupun CSV ekspor. Format yang dikenali: kolom `date`, `description`,
-   `amount`, `db`, `cr`.
+   `amount`, `db`, `cr`. DOCX yang memuat beberapa hari hanya diambil hari
+   pertama (tanggal paling awal), sama seperti Pandora; CSV dan tempelan
+   memuat semua tanggal.
 4. Review per tanggal. Baris EDC/QRIS/setoran/belanja/biaya admin dikenali
    otomatis. Settlement EDC dan QRIS dihitung dari nominal masuk; rasio default
    99% (EDC) dan 99,3% (QRIS) hanya dipakai untuk menebak gross. Ringkasannya

@@ -10,7 +10,8 @@ import {
   amountsEqual,
   buildJournalRows,
   calculateSettlement,
-  classifyTransactions
+  classifyTransactions,
+  selectFirstDate
 } from '../lib/journal-core.js';
 import {
   formatStatementAmount,
@@ -1948,8 +1949,11 @@ async function handleFiles(fileList) {
           rawTextParts.push(statementRowsToText(rows));
         } else if (isDocxFile(file)) {
           const { rows } = await parseBsiDocx(await file.arrayBuffer());
-          appendRowsByDate(rows, file.name);
-          rawTextParts.push(statementRowsToText(rows));
+          // Sama seperti Pandora: DOCX yang memuat beberapa hari hanya
+          // diambil hari pertama, sisanya diabaikan.
+          const first = selectFirstDate(rows);
+          appendRowsForDate(first.date, first.rows, file.name);
+          rawTextParts.push(statementRowsToText(first.rows));
         } else {
           throw new Error('Format tidak dikenal. Pakai DOCX atau CSV.');
         }

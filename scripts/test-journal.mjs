@@ -21,6 +21,7 @@ import {
   prepareExportRows,
   proportionShares,
   resolveAccounts,
+  selectFirstDate,
   settlementSummary,
   statementNet
 } from '../lib/journal-core.js';
@@ -88,6 +89,26 @@ test('teks tempelan bisa dipotong per tanggal', () => {
   assert.deepEqual(blocks.map((block) => block.date), ['2026-11-15', '2026-11-16']);
   assert.match(blocks[0].text, /^2026-11-15 02:38:00/);
   assert.equal(blocks.map((block) => block.text.trim()).join('\n'), PASTE.trim());
+});
+
+test('DOCX hanya memakai tanggal pertama yang muncul', () => {
+  const rows = parsePastedStatement(PASTE);
+  const first = selectFirstDate(rows);
+  assert.equal(first.date, '2026-11-15');
+  assert.equal(first.rows.length, 2);
+  assert.ok(first.rows.every((row) => row.dateTime.startsWith('2026-11-15')));
+});
+
+test('tanggal pertama diambil dari urutan tanggal, bukan urutan baris', () => {
+  const rows = [
+    { dateTime: '2026-11-16 08:00:00', amount: 2 },
+    { dateTime: '2026-11-15 09:00:00', amount: 1 },
+    { dateTime: '2026-11-16 10:00:00', amount: 3 }
+  ];
+  const first = selectFirstDate(rows);
+  assert.equal(first.date, '2026-11-15');
+  assert.deepEqual(first.rows.map((row) => row.amount), [1]);
+  assert.throws(() => selectFirstDate([{ dateTime: 'tanpa tanggal' }]), /tanggal transaksi/);
 });
 
 test('klasifikasi 16 Nov memisahkan QRIS, EDC, belanja, setoran, admin', () => {
@@ -301,6 +322,10 @@ test('DOCX asli BSI Jatimulya terbaca', { skip: !existsSync(DOCX_PATH) }, async 
   const { rows } = await parseBsiDocx(new Uint8Array(buffer));
   assert.equal(rows.length, 6);
   assert.equal(rows[2].amount, 1057550);
+  // Mutasi 15-16 Nov: unggahan DOCX hanya memakai 15 Nov.
+  const first = selectFirstDate(rows);
+  assert.equal(first.date, '2026-11-15');
+  assert.equal(first.rows.length, 2);
   // Deskripsi EDC di DOCX membawa "ADMIN EDC 17.855,00" di sel yang sama.
   const classified = classifyTransactions(rows);
   assert.equal(classified.edc.length, 3);
