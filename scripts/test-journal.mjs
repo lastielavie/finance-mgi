@@ -22,7 +22,7 @@ import {
   settlementSummary,
   statementNet
 } from '../lib/journal-core.js';
-import { parsePastedStatement } from '../lib/statement.js';
+import { parsePastedStatement, splitPastedBlocks } from '../lib/statement.js';
 import { parseBsiDocx } from '../lib/docx.js';
 import { buildJournalWorkbook, excelSerialFromDisplayDate, journalFileName } from '../lib/journal-export.js';
 import { readZipText } from '../lib/docx.js';
@@ -79,6 +79,13 @@ test('baris dikelompokkan per tanggal', () => {
   assert.deepEqual(groups.map((group) => group.date), ['2026-11-15', '2026-11-16']);
   assert.equal(groups[0].rows.length, 2);
   assert.equal(groups[1].rows.length, 12);
+});
+
+test('teks tempelan bisa dipotong per tanggal', () => {
+  const blocks = splitPastedBlocks(PASTE);
+  assert.deepEqual(blocks.map((block) => block.date), ['2026-11-15', '2026-11-16']);
+  assert.match(blocks[0].text, /^2026-11-15 02:38:00/);
+  assert.equal(blocks.map((block) => block.text.trim()).join('\n'), PASTE.trim());
 });
 
 test('klasifikasi 16 Nov memisahkan QRIS, EDC, belanja, setoran, admin', () => {

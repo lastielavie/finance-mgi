@@ -16,7 +16,8 @@ import {
   formatStatementAmount,
   parseCsvStatement,
   parsePastedStatement,
-  parseStatementAmount
+  parseStatementAmount,
+  splitPastedBlocks
 } from '../lib/statement.js';
 import { parseBsiDocx } from '../lib/docx.js';
 import { buildJournalWorkbook } from '../lib/journal-export.js';
@@ -1843,6 +1844,108 @@ function handleRawInput() {
   }
 }
 
+// ---------- editor layar penuh ----------
+
+let fsEditor = null;
+
+function rawBlockText(date) {
+  const block = splitPastedBlocks(els.rawInput.value).find((item) => item.date === date);
+  return block ? block.text.trim() : '';
+}
+
+function updateFullscreenGutter() {
+  const area = els.fsArea;
+  if (!area) return;
+
+  const cs = getComputedStyle(area);
+  let lineHeight = Number.parseFloat(cs.lineHeight);
+  if (!Number.isFinite(lineHeight)) lineHeight = Number.parseFloat(cs.fontSize) * 1.6;
+
+  // wrap="off": satu baris logis = satu baris visual, jadi nomor bisa lurus.
+  const count = area.value.split('\n').length;
+  els.fsGutterInner.innerHTML = Array.from({ length: count }, (_, index) =>
+    `<div class="fs-edit-gutter-num" style="height:${lineHeight}px;line-height:${lineHeight}px">${index + 1}</div>`
+  ).join('');
+  els.fsGutterInner.style.paddingTop = cs.paddingTop;
+  els.fsGutterInner.style.paddingBottom = cs.paddingBottom;
+  els.fsGutter.style.width = `${String(count).length * 9 + 20}px`;
+  syncFullscreenScroll();
+}
+
+function syncFullscreenScroll() {
+  if (!els.fsArea || !els.fsGutterInner) return;
+  els.fsGutterInner.style.transform = `translateY(${-els.fsArea.scrollTop}px)`;
+}
+
+function setFullscreenMode(showAll) {
+  if (!fsEditor) return;
+  fsEditor.showAll = showAll;
+  const day = fsEditor.date ? displayDayTab(fsEditor.date) : '';
+
+  if (showAll || !fsEditor.date) {
+    els.fsArea.value = els.rawInput.value;
+    els.fsTitle.textContent = fsEditor.date ? 'Edit teks - Semua' : 'Edit teks';
+  } else {
+    els.fsArea.value = rawBlockText(fsEditor.date);
+    els.fsTitle.textContent = `Edit teks - ${day}`;
+  }
+
+  if (fsEditor.date) {
+    els.fsToggle.textContent = showAll ? `Tampilkan ${day}` : 'Tampilkan semua';
+  }
+  els.fsArea.focus();
+  els.fsArea.setSelectionRange(els.fsArea.value.length, els.fsArea.value.length);
+  updateFullscreenGutter();
+}
+
+function openRawFullscreen() {
+  const documentState = currentDocument();
+  const blocks = splitPastedBlocks(els.rawInput.value);
+  const scoped = Boolean(
+    documentState
+    && state.documents.length > 1
+    && blocks.some((block) => block.date === documentState.date)
+  );
+
+  fsEditor = { date: scoped ? documentState.date : null, showAll: !scoped };
+  els.fsToggle.hidden = !scoped;
+  els.fsSave.textContent = 'Simpan';
+  els.fsSave.classList.remove('saved');
+  els.fsArea.placeholder = els.rawInput.placeholder;
+  els.fullscreenDialog.showModal();
+  document.body.style.overflow = 'hidden';
+  setFullscreenMode(!scoped);
+}
+
+function closeRawFullscreen() {
+  if (els.fullscreenDialog?.open) els.fullscreenDialog.close();
+}
+
+function saveRawFullscreen() {
+  if (!fsEditor) return;
+
+  if (fsEditor.date && !fsEditor.showAll) {
+    const others = splitPastedBlocks(els.rawInput.value)
+      .filter((block) => block.date !== fsEditor.date)
+      .map((block) => block.text.trim());
+    const blocks = splitPastedBlocks([...others, els.fsArea.value].join('\n'))
+      .sort((a, b) => a.date.localeCompare(b.date));
+    els.rawInput.value = blocks.map((block) => block.text.trim()).join('\n');
+  } else {
+    els.rawInput.value = els.fsArea.value;
+  }
+
+  els.fsSave.classList.add('saved');
+  els.fsSave.textContent = 'Tersimpan ✓';
+  handleRawInput();
+  window.setTimeout(() => {
+    els.fsSave?.classList.remove('saved');
+    if (els.fsSave) els.fsSave.textContent = 'Simpan';
+    closeRawFullscreen();
+  }, 650);
+}
+
+
 function prepareJournalRowsForExport(documentState, mode = state.journalMode) {
   const roleMemo = [
     [/^(?:SETTLEMENT|SETORAN) EDC\b/i, 'SETORAN EDC'],
@@ -2074,6 +2177,23 @@ function bindEvents(signal) {
   els.docxInput.addEventListener('change', event => handleFiles(event.target.files));
   els.rawInput.addEventListener('input', handleRawInput);
   els.rawInput.addEventListener('paste', handleRawPaste);
+  els.fullscreenEdit.addEventListener('click', openRawFullscreen);
+  els.fsToggle.addEventListener('click', () => setFullscreenMode(!fsEditor?.showAll));
+  els.fsSave.addEventListener('click', saveRawFullscreen);
+  els.fsClose.addEventListener('click', closeRawFullscreen);
+  els.fsArea.addEventListener('input', updateFullscreenGutter);
+  els.fsArea.addEventListener('scroll', syncFullscreenScroll);
+  els.fullscreenDialog.addEventListener('close', () => {
+    document.body.style.overflow = '';
+    fsEditor = null;
+    els.rawInput?.focus();
+  });
+  els.fullscreenDialog.addEventListener('click', event => {
+    if (event.target === els.fullscreenDialog) closeRawFullscreen();
+  });
+  window.addEventListener('resize', () => {
+    if (els.fullscreenDialog?.open) updateFullscreenGutter();
+  }, { signal });
   els.rolePanel.addEventListener('click', handleRolePanelClick);
   els.rolePanel.addEventListener('focusin', event => {
     const input = event.target.closest('[data-combo-input]');
@@ -2461,6 +2581,14 @@ function pageMarkup() {
                 <span id="fileLabel" class="sr-only">Unggah</span>
                 <input id="docxInput" type="file" multiple accept=".docx,.csv,text/csv,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
               </label>
+              <button id="fullscreenEdit" class="btn-icon" type="button" title="Edit layar penuh" aria-label="Edit teks di layar penuh">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="15 3 21 3 21 9"></polyline>
+                  <polyline points="9 21 3 21 3 15"></polyline>
+                  <line x1="21" y1="3" x2="14" y2="10"></line>
+                  <line x1="3" y1="21" x2="10" y2="14"></line>
+                </svg>
+              </button>
               <button id="exportButton" class="btn-icon" type="button" title="Unduh template jurnal" aria-label="Unduh template jurnal" disabled>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -2553,6 +2681,30 @@ function pageMarkup() {
         </div>
       </section>
     </div>
+
+    <dialog id="fullscreenDialog" class="fs-edit-dialog" aria-labelledby="fsTitle">
+      <div class="fs-edit-panel">
+        <div class="fs-edit-head">
+          <span id="fsTitle" class="fs-edit-title">Edit teks</span>
+          <div class="fs-edit-head-actions">
+            <button id="fsToggle" class="fs-edit-toggle" type="button" hidden>Tampilkan semua</button>
+            <button id="fsClose" class="fs-edit-close" type="button" aria-label="Tutup editor">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div class="fs-edit-body">
+          <div id="fsGutter" class="fs-edit-gutter" aria-hidden="true"><div id="fsGutterInner" class="fs-edit-gutter-inner"></div></div>
+          <textarea id="fsArea" class="fs-edit-area" spellcheck="false" wrap="off"></textarea>
+        </div>
+        <div class="fs-edit-foot">
+          <button id="fsSave" class="fs-edit-save" type="button">Simpan</button>
+        </div>
+      </div>
+    </dialog>
   </div>`;
 }
 
@@ -2595,6 +2747,9 @@ export function disposeJournalPage() {
   uiController = null;
   coaToken += 1;
   closeManualDialog();
+  if (els.fullscreenDialog?.open) els.fullscreenDialog.close();
+  document.body.style.overflow = '';
+  fsEditor = null;
   unmountEls();
   state.branches = [];
   state.coa = null;

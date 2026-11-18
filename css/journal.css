@@ -1246,6 +1246,28 @@
     max-height: min(560px, calc(100vh - 20px));
     border-radius: var(--r-md);
   }
+
+  .journal .fs-edit-dialog {
+    width: calc(100vw - 16px);
+    height: calc(100vh - 16px);
+  }
+
+  .journal .fs-edit-head {
+    padding: 10px 12px;
+  }
+
+  .journal .fs-edit-area {
+    padding: 10px 12px;
+    font-size: 12px;
+  }
+
+  .journal .fs-edit-gutter-num {
+    font-size: 12px;
+  }
+
+  .journal .fs-edit-foot {
+    padding: 8px 12px;
+  }
 }
 
 @media (max-width: 420px) {
@@ -1263,6 +1285,192 @@
 
 .journal .transaction-manual-journal {
   color: var(--accent-color);
+}
+
+/* ---------- editor layar penuh ---------- */
+
+.journal .fs-edit-dialog {
+  width: min(1400px, calc(100vw - 48px));
+  max-width: none;
+  max-height: none;
+  height: 85vh;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.journal .fs-edit-dialog::backdrop {
+  background: rgba(27, 26, 22, .5);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.journal .fs-edit-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  color: var(--text-main);
+}
+
+.journal .fs-edit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.journal .fs-edit-title {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: .05em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.journal .fs-edit-head-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.journal .fs-edit-toggle,
+.journal .fs-edit-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--r-sm);
+  background: var(--surface-hover);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.journal .fs-edit-toggle {
+  padding: 0 12px;
+}
+
+.journal .fs-edit-toggle[hidden] {
+  display: none;
+}
+
+.journal .fs-edit-close {
+  width: 32px;
+  padding: 0;
+}
+
+.journal .fs-edit-toggle:hover,
+.journal .fs-edit-close:hover {
+  background: color-mix(in srgb, var(--surface-hover) 55%, var(--border-color));
+  color: var(--text-main);
+}
+
+.journal .fs-edit-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.journal .fs-edit-gutter {
+  flex: 0 0 auto;
+  overflow: hidden;
+  border-right: 1px solid var(--border-color);
+  background: var(--surface-hover);
+  user-select: none;
+}
+
+.journal .fs-edit-gutter-inner {
+  will-change: transform;
+}
+
+.journal .fs-edit-gutter-num {
+  padding-right: 9px;
+  text-align: right;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  opacity: .55;
+}
+
+.journal .fs-edit-area {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  padding: 16px 18px;
+  border: 0;
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--text-main);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.6;
+  resize: none;
+  white-space: pre;
+  overflow: auto;
+}
+
+.journal .fs-edit-area:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.journal .fs-edit-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 10px 18px;
+  border-top: 1px solid var(--border-color);
+}
+
+.journal .fs-edit-save {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 20px;
+  border: 1px solid var(--accent-color);
+  border-radius: var(--r-sm);
+  background: var(--accent-color);
+  color: var(--accent-contrast);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity var(--t-fast), transform var(--t-fast), box-shadow var(--t-fast);
+}
+
+.journal .fs-edit-save:hover {
+  opacity: .9;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px var(--accent-shadow);
+}
+
+.journal .fs-edit-save:active {
+  transform: scale(.97);
+}
+
+.journal .fs-edit-save.saved {
+  border-color: var(--copy-success-bg);
+  background: var(--copy-success-bg);
+  color: var(--copy-success-icon);
 }
 
 /* Export dropdown */
