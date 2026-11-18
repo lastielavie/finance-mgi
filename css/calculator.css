@@ -149,8 +149,6 @@
   resize: none;
 }
 
-.calc-input::placeholder { color: #9b9380; }
-
 .calc-input:focus-visible {
   outline: 2px solid var(--green);
   outline-offset: -1px;
