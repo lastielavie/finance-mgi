@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalkulator proporsi · Finance MGI</title>
+<meta name="description" content="Bagi biaya bersama ke beberapa cabang secara proporsional, seperti Calculator di Accurate Journal Pandora.">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/calculator.css">
+</head>
+<body class="calc-page">
+
+<header class="masthead">
+  <div class="wrap masthead__grid">
+    <div>
+      <a class="brand" href="index.html#/laporan/jurnal-bsi"><span class="brand__mark" aria-hidden="true">FM</span><span>Finance MGI</span></a>
+      <p class="brand__role">Kalkulator proporsi · bagi biaya bersama antar cabang</p>
+    </div>
+    <div class="masthead__side">
+      <p class="masthead__date" id="today"></p>
+      <button type="button" class="btn btn--quiet masthead__logout" id="closePage">Tutup</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap calc-main">
+  <div class="calc-intro">
+    <p class="calc-kicker">Alat bantu</p>
+    <h1 class="calc-title">Kalkulator proporsi</h1>
+    <p class="calc-lede">Tempel daftar biaya bersama, sebut jumlah cabang di mana saja (mis. <code>2 cabang</code>), lalu setiap baris dibagi rata. Baris terakhir menyerap selisih pembulatan supaya totalnya pas.</p>
+  </div>
+
+  <div id="calcBody" class="calc-body">
+    <section class="calc-panel calc-panel--input">
+      <div class="calc-panel__head">
+        <h2 class="calc-panel__title">1. Masukkan data</h2>
+        <button id="calcClear" class="calc-icon" type="button" title="Kosongkan data" aria-label="Kosongkan data">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+          </svg>
+        </button>
+      </div>
+      <label class="calc-label" for="calcInput">Tempel template di sini</label>
+      <textarea id="calcInput" class="calc-input" spellcheck="false" placeholder="2 cabang &gt;&gt; mmt bsi&#10;Sewa tempat 1.000.000&#10;Listrik 250.000&#10;&#10;Total 1.250.000"></textarea>
+    </section>
+
+    <section id="calcResultPanel" class="calc-panel calc-panel--result" hidden>
+      <div class="calc-panel__head">
+        <h2 class="calc-panel__title">2. Hasil perhitungan</h2>
+        <button id="calcCopyAll" class="calc-icon" type="button" data-copy-title="Salin semua biaya" title="Salin semua biaya" aria-label="Salin semua biaya"></button>
+      </div>
+      <div class="calc-summary">
+        <div class="calc-summary__box">
+          <p class="calc-summary__title">Total transaksi</p>
+          <div class="calc-summary__amount">
+            <span id="calcTotal">Rp 0</span>
+            <button id="calcCopyTotal" class="calc-copy" type="button" data-calc-copy="" data-copy-title="Salin total" title="Salin total" aria-label="Salin total"></button>
+          </div>
+        </div>
+        <div class="calc-summary__box">
+          <p class="calc-summary__title" id="calcPerBranchLabel">Biaya per cabang</p>
+          <div class="calc-summary__amount">
+            <span id="calcPerBranch">Rp 0</span>
+            <button id="calcCopyPerBranch" class="calc-copy" type="button" data-calc-copy="" data-copy-title="Salin biaya per cabang" title="Salin biaya per cabang" aria-label="Salin biaya per cabang"></button>
+          </div>
+        </div>
+      </div>
+      <div class="calc-table-wrap">
+        <table class="calc-table">
+          <thead>
+            <tr>
+              <th>Nama transaksi</th>
+              <th class="is-right">Proporsi</th>
+              <th class="is-right">Biaya/cabang</th>
+            </tr>
+          </thead>
+          <tbody id="calcRows"></tbody>
+          <tfoot id="calcFoot"></tfoot>
+        </table>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer__grid">
+    <p class="footer__mark">Finance MGI</p>
+  </div>
+</footer>
+
+<script type="module" src="js/calculator.js"></script>
+</body>
+</html>

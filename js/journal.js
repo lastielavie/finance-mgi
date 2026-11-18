@@ -10,9 +10,7 @@ import {
   amountsEqual,
   buildJournalRows,
   calculateSettlement,
-  classifyTransactions,
-  parseProportionInput,
-  proportionShares
+  classifyTransactions
 } from '../lib/journal-core.js';
 import {
   formatStatementAmount,
@@ -1512,104 +1510,6 @@ async function writeClipboard(text) {
   if (!ok) throw new Error('Clipboard tidak tersedia');
 }
 
-// ---------- kalkulator proporsi ----------
-//
-// Sama seperti alat Calculator di Pandora: tempel daftar biaya, tentukan
-// jumlah cabang, lalu tiap baris dibagi rata. Dipanggil dari tombol
-// kalkulator di toolbar, persis seperti di Accurate Journal Pandora.
-
-function formatProportionRupiah(value) {
-  const amount = Math.round(Number(value) || 0);
-  return `Rp ${formatStatementAmount(amount)}`;
-}
-
-function autoSizeCalculatorInput() {
-  const input = els.calcInput;
-  if (!input) return;
-  const minHeight = input.value.trim() ? 150 : 88;
-  const maxHeight = Math.max(240, Math.round(window.innerHeight * 0.5));
-  input.style.height = 'auto';
-  input.style.height = `${Math.min(Math.max(input.scrollHeight, minHeight), maxHeight)}px`;
-  input.style.overflowY = input.scrollHeight > maxHeight ? 'auto' : 'hidden';
-}
-
-function setCalculatorAmount(valueId, copyId, text) {
-  const value = els[valueId];
-  const copy = els[copyId];
-  if (value) value.textContent = text;
-  if (copy) copy.dataset.calcCopy = text;
-}
-
-function renderCalculator() {
-  if (!els.calcInput) return;
-  autoSizeCalculatorInput();
-  const { branches, items, total } = parseProportionInput(els.calcInput.value);
-  if (els.calcBody) els.calcBody.classList.toggle('has-result', items.length > 0);
-  if (!items.length) {
-    els.calcResultPanel.hidden = true;
-    els.calcRows.innerHTML = '';
-    els.calcFoot.innerHTML = '';
-    return;
-  }
-
-  const { perBranch, shares } = proportionShares(items, total, branches);
-  els.calcPerBranchLabel.textContent = `Biaya per cabang (${branches})`;
-  setCalculatorAmount('calcTotal', 'calcCopyTotal', formatProportionRupiah(total));
-  setCalculatorAmount('calcPerBranch', 'calcCopyPerBranch', formatProportionRupiah(perBranch));
-  els.calcRows.innerHTML = shares.map((share) => `
-    <tr>
-      <td>
-        <div class="calc-name">
-          <span>${escapeHtml(share.name)}</span>
-          <button class="calc-copy" type="button" data-calc-copy="${escapeHtml(share.name)}" data-copy-title="Salin nama" title="Salin nama" aria-label="Salin nama transaksi">${icons.copy()}</button>
-        </div>
-        <span class="calc-original">Asli: ${formatProportionRupiah(share.amount)}</span>
-      </td>
-      <td class="is-right calc-prop">${share.proportion.toFixed(2)}%</td>
-      <td class="is-right">
-        <div class="calc-share">
-          <strong>${formatProportionRupiah(share.share)}</strong>
-          <button class="calc-copy" type="button" data-calc-copy="${escapeHtml(formatProportionRupiah(share.share))}" data-copy-title="Salin biaya" title="Salin biaya" aria-label="Salin biaya per cabang">${icons.copy()}</button>
-        </div>
-      </td>
-    </tr>
-  `).join('');
-  els.calcFoot.innerHTML = `
-    <tr>
-      <td class="calc-foot-label">TOTAL</td>
-      <td class="is-right calc-prop">100%</td>
-      <td class="is-right"><strong>${formatProportionRupiah(perBranch)}</strong></td>
-    </tr>
-  `;
-  els.calcResultPanel.hidden = false;
-}
-
-function copyCalculatorShares() {
-  if (!els.calcInput) return;
-  const { branches, items, total } = parseProportionInput(els.calcInput.value);
-  if (!items.length) return;
-  const { shares } = proportionShares(items, total, branches);
-  copyWithFeedback(els.calcCopyAll, shares.map((share) => formatProportionRupiah(share.share)).join('\n'), 'Salin semua biaya');
-}
-
-function openCalculator() {
-  if (!els.calculatorDialog) return;
-  renderCalculator();
-  if (!els.calculatorDialog.open) els.calculatorDialog.showModal();
-  els.calcInput.focus();
-}
-
-function closeCalculator() {
-  if (els.calculatorDialog?.open) els.calculatorDialog.close();
-}
-
-function clearCalculator() {
-  if (!els.calcInput) return;
-  els.calcInput.value = '';
-  renderCalculator();
-  els.calcInput.focus();
-}
-
 function clearTransactionInput(button) {
   const input = button.closest('.transaction-field')?.querySelector('input, textarea');
   if (!input || input.readOnly || input.disabled) return;
@@ -2783,23 +2683,6 @@ els.showUnsavedTransactions.addEventListener('change', event => {
     ['showSavedTransactions', els.showSavedTransactions]);
 });
 els.manualActual.addEventListener('input', updateManualDialog);
-els.calculatorToggle.addEventListener('click', openCalculator);
-els.calcClose.addEventListener('click', closeCalculator);
-els.calcClear.addEventListener('click', clearCalculator);
-els.calcCopyAll.addEventListener('click', copyCalculatorShares);
-els.calcInput.addEventListener('input', renderCalculator);
-els.calculatorDialog.addEventListener('click', event => {
-  if (event.target === els.calculatorDialog) {
-    closeCalculator();
-    return;
-  }
-  const copy = event.target.closest('[data-calc-copy]');
-  if (copy) copyWithFeedback(copy, copy.dataset.calcCopy, copy.dataset.copyTitle || 'Salin');
-});
-els.calculatorDialog.addEventListener('close', () => els.calculatorToggle.focus({ preventScroll: true }));
-window.addEventListener('resize', () => {
-  if (els.calculatorDialog?.open) renderCalculator();
-}, { signal });
 els.manualSave.addEventListener('click', saveManualGross);
 els.manualIgnore.addEventListener('click', ignoreManualSettlement);
 els.manualCancel.addEventListener('click', closeManualDialog);
@@ -2889,13 +2772,13 @@ function pageMarkup() {
                   <line x1="12" y1="15" x2="12" y2="3"></line>
                 </svg>
               </button>
-              <button id="calculatorToggle" class="btn-icon" type="button" title="Kalkulator" aria-label="Buka kalkulator" aria-haspopup="dialog" aria-controls="calculatorDialog">
+              <a id="calculatorLink" class="btn-icon" href="calculator.html" target="_blank" rel="noopener" title="Kalkulator" aria-label="Buka kalkulator di halaman baru">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <rect x="4" y="3" width="16" height="18" rx="2"></rect>
                   <path d="M8 7h8"></path>
                   <path d="M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h.01M12 19h.01M16 19h.01"></path>
                 </svg>
-              </button>
+              </a>
               <span class="toolbar-separator" aria-hidden="true"></span>
               <button id="clearButton" class="btn-icon btn-delete" type="button" title="Bersihkan mutasi" aria-label="Bersihkan mutasi" disabled>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -2959,65 +2842,6 @@ function pageMarkup() {
       </div>
     </div>
 
-    <dialog id="calculatorDialog" class="calc-dialog" aria-labelledby="calcTitle">
-      <div class="calc-head">
-        <div>
-          <p class="calc-kicker">Bagi biaya</p>
-          <h2 id="calcTitle" class="calc-title">Kalkulator proporsi</h2>
-        </div>
-        <button id="calcClose" class="calc-close" type="button" aria-label="Tutup kalkulator">&times;</button>
-      </div>
-      <div id="calcBody" class="calc-body">
-        <section class="calc-panel calc-panel--input">
-          <div class="calc-panel__head">
-            <h3 class="calc-panel__title">1. Masukkan data</h3>
-            <button id="calcClear" class="calc-icon" type="button" title="Kosongkan data" aria-label="Kosongkan data">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="3 6 5 6 21 6"></polyline>
-                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-              </svg>
-            </button>
-          </div>
-          <label class="calc-label" for="calcInput">Tempel template di sini</label>
-          <textarea id="calcInput" class="calc-input" rows="3" spellcheck="false" placeholder="2 cabang &gt;&gt; mmt bsi&#10;Sewa tempat 1.000.000&#10;Listrik 250.000&#10;&#10;Total 1.250.000"></textarea>
-        </section>
-        <section id="calcResultPanel" class="calc-panel calc-panel--result" hidden>
-          <div class="calc-panel__head">
-            <h3 class="calc-panel__title">2. Hasil perhitungan</h3>
-            <button id="calcCopyAll" class="calc-icon" type="button" data-copy-title="Salin semua biaya" title="Salin semua biaya" aria-label="Salin semua biaya">${icons.copy()}</button>
-          </div>
-          <div class="calc-summary">
-            <div class="calc-summary__box">
-              <p class="calc-summary__title">Total transaksi</p>
-              <div class="calc-summary__amount">
-                <span id="calcTotal">Rp 0</span>
-                <button id="calcCopyTotal" class="calc-copy" type="button" data-calc-copy="" data-copy-title="Salin total" title="Salin total" aria-label="Salin total">${icons.copy()}</button>
-              </div>
-            </div>
-            <div class="calc-summary__box">
-              <p class="calc-summary__title" id="calcPerBranchLabel">Biaya per cabang</p>
-              <div class="calc-summary__amount">
-                <span id="calcPerBranch">Rp 0</span>
-                <button id="calcCopyPerBranch" class="calc-copy" type="button" data-calc-copy="" data-copy-title="Salin biaya per cabang" title="Salin biaya per cabang" aria-label="Salin biaya per cabang">${icons.copy()}</button>
-              </div>
-            </div>
-          </div>
-          <div class="calc-table-wrap">
-            <table class="calc-table">
-              <thead>
-                <tr>
-                  <th>Nama transaksi</th>
-                  <th class="is-right">Proporsi</th>
-                  <th class="is-right">Biaya/cabang</th>
-                </tr>
-              </thead>
-              <tbody id="calcRows"></tbody>
-              <tfoot id="calcFoot"></tfoot>
-            </table>
-          </div>
-        </section>
-      </div>
-    </dialog>
     <div id="manualDialog" class="manual-backdrop" hidden>
       <section class="manual-sheet" role="dialog" aria-modal="true" aria-labelledby="manualDialogTitle">
         <button id="manualCancel" class="manual-close" type="button" aria-label="Tutup koreksi">×</button>
@@ -3109,7 +2933,6 @@ export function disposeJournalPage() {
   uiController?.abort();
   uiController = null;
   coaToken += 1;
-  closeCalculator();
   closeManualDialog();
   if (els.fullscreenDialog?.open) els.fullscreenDialog.close();
   document.body.style.overflow = '';

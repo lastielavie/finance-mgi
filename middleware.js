@@ -9,7 +9,7 @@ import { next } from '@vercel/functions';
 import { isAuthenticated, isAuthEnabled } from './lib/auth.js';
 
 export const config = {
-  matcher: ['/', '/index.html', '/login.html', '/api/:path*']
+  matcher: ['/', '/index.html', '/login.html', '/calculator.html', '/api/:path*']
 };
 
 const json = (body, status) =>
