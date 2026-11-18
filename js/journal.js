@@ -338,7 +338,7 @@ function renderBranchDropdown(matches = matchingBranchChoices(els.branchSelect.v
   els.branchDropdown.querySelector('.branch-item--active')?.scrollIntoView({ block: 'nearest' });
 }
 
-async function loadBranch(branchId) {
+async function loadBranch(branchId, { refresh = false } = {}) {
   state.branch = branchId;
   if (!branchId) {
     state.accounts = null;
@@ -353,7 +353,7 @@ async function loadBranch(branchId) {
   state.roleNotice = null;
   render();
   try {
-    const data = await fetchCoa(branchId);
+    const data = await fetchCoa(branchId, { refresh });
     // Cabang bisa diganti saat tarikan masih jalan; jawaban lama dibuang.
     if (token !== coaToken) return;
     state.coa = data;
@@ -2144,7 +2144,9 @@ function handleRolePanelClick(event) {
     return;
   }
   if (action === 'reload' && state.branch) {
-    loadBranch(state.branch).then(recompute).catch(() => {});
+    // Tombol ini untuk akun yang baru ditambah di Accurate, jadi harus
+    // menembus cache TTL di server.
+    loadBranch(state.branch, { refresh: true }).then(recompute).catch(() => {});
   }
 }
 
