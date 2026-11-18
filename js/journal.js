@@ -1919,6 +1919,9 @@ function openRawFullscreen() {
 
 function closeRawFullscreen() {
   if (els.fullscreenDialog?.open) els.fullscreenDialog.close();
+  // Event "close" datang satu task kemudian; kunci gulir dilepas di sini juga
+  // supaya halaman tidak tertinggal terkunci kalau event itu tertunda.
+  document.body.style.overflow = '';
 }
 
 function saveRawFullscreen() {
@@ -2187,6 +2190,9 @@ function bindEvents(signal) {
     document.body.style.overflow = '';
     fsEditor = null;
     els.rawInput?.focus();
+  });
+  els.fullscreenDialog.addEventListener('cancel', () => {
+    document.body.style.overflow = '';
   });
   els.fullscreenDialog.addEventListener('click', event => {
     if (event.target === els.fullscreenDialog) closeRawFullscreen();
