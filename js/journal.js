@@ -1019,6 +1019,7 @@ function visibleTransactionRows() {
 
 const icons = {
   copy: () => '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h8"></path></svg>',
+  copyDone: () => '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 4.5 4.5L20 5.5"></path></svg>',
   check: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8 12 2.5 2.5L16 9"></path></svg>',
   hide: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>',
   remove: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>',
@@ -1354,10 +1355,53 @@ function toggleManualJournal(index, restore = false) {
 function copyTransactionAmount(button) {
   const text = button?.dataset.copyAmount || '';
   if (!text) return;
-  Promise.resolve(navigator.clipboard?.writeText(text)).then(
-    () => button.classList.add('is-copied'),
-    () => {}
-  ).then(() => window.setTimeout(() => button.classList.remove('is-copied'), 900));
+  const reset = () => {
+    window.clearTimeout(button.copyResetTimer);
+    button.copyResetTimer = window.setTimeout(() => {
+      button.classList.remove('is-copied', 'is-copy-failed');
+      button.innerHTML = icons.copy();
+      button.title = 'Salin nominal';
+      button.setAttribute('aria-label', 'Salin nominal');
+    }, 1100);
+  };
+  writeClipboard(text).then(
+    () => {
+      // Ganti ikon jadi centang dan isi tombol hijau supaya jelas tersalin.
+      button.classList.remove('is-copy-failed');
+      button.classList.add('is-copied');
+      button.innerHTML = icons.copyDone();
+      button.title = 'Tersalin';
+      button.setAttribute('aria-label', 'Nominal tersalin');
+      reset();
+    },
+    () => {
+      button.classList.add('is-copy-failed');
+      button.title = 'Gagal menyalin';
+      button.setAttribute('aria-label', 'Gagal menyalin nominal');
+      reset();
+    }
+  );
+}
+
+async function writeClipboard(text) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+  } catch {
+    // Izin clipboard bisa ditolak (mis. jendela tidak fokus); coba cara lama.
+  }
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.opacity = '0';
+  document.body.append(area);
+  area.select();
+  const ok = document.execCommand('copy');
+  area.remove();
+  if (!ok) throw new Error('Clipboard tidak tersedia');
 }
 
 function clearTransactionInput(button) {

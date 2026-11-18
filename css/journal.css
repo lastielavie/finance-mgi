@@ -1915,4 +1915,29 @@
   font-size: 12.5px;
 }
 
-.journal .transaction-copy.is-copied { color: var(--green); }
+/* Konfirmasi salin: ikon berganti centang dan tombol terisi hijau sejenak,
+   jadi kelihatan jelas nominal sudah masuk clipboard. */
+.journal .transaction-copy.is-copied {
+  border-color: var(--green);
+  background: var(--green);
+  color: var(--accent-contrast);
+  opacity: 1;
+  animation: journal-copy-pop 200ms ease;
+}
+
+.journal .transaction-copy.is-copy-failed {
+  border-color: color-mix(in srgb, var(--clay) 55%, var(--border-color));
+  background: color-mix(in srgb, var(--clay) 12%, var(--surface));
+  color: var(--clay);
+  opacity: 1;
+}
+
+@keyframes journal-copy-pop {
+  from { transform: scale(0.7); }
+  60% { transform: scale(1.14); }
+  to { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .journal .transaction-copy.is-copied { animation: none; }
+}
