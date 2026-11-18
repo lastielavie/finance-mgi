@@ -587,6 +587,19 @@ function roleMeta(role) {
   return state.coa?.roles?.[role] ?? null;
 }
 
+// Cabang khusus Jurnal BSI hanya perlu dua peran. null berarti cabang biasa.
+function journalOnlyRoleScope() {
+  const fromCoa = state.coa?.panelRoles;
+  if (Array.isArray(fromCoa) && fromCoa.length) return fromCoa;
+  const branch = state.branches.find((item) => item.id === state.branch);
+  if (Array.isArray(branch?.panelRoles) && branch.panelRoles.length) return branch.panelRoles;
+  return null;
+}
+
+function panelRolesForBranch() {
+  return journalOnlyRoleScope() ?? PANEL_ROLES;
+}
+
 function roleStatusMarkup(role) {
   const meta = roleMeta(role);
   if (!meta) return '';
@@ -619,7 +632,8 @@ function rolePanelMarkup() {
   }
   if (!state.coa) return '';
 
-  const cards = PANEL_ROLES.map((role) => {
+  const panelRoles = panelRolesForBranch();
+  const cards = panelRoles.map((role) => {
     const meta = roleMeta(role);
     const code = state.selectedRoles[role] ?? meta?.code ?? '';
     const hint = meta?.status === 'ambiguous'
@@ -637,8 +651,8 @@ function rolePanelMarkup() {
     </div>`;
   }).join('');
 
-  const pending = (state.coa.needsConfirmation ?? []).filter((role) => PANEL_ROLES.includes(role));
-  const guesses = PANEL_ROLES.filter((role) => roleMeta(role)?.status === 'detected');
+  const pending = (state.coa.needsConfirmation ?? []).filter((role) => panelRoles.includes(role));
+  const guesses = panelRoles.filter((role) => roleMeta(role)?.status === 'detected');
   const badge = pending.length
     ? `<span class="jbadge jbadge--alert">${pending.length} perlu dikonfirmasi</span>`
     : guesses.length
@@ -665,8 +679,9 @@ function renderRolePanel() {
   const markup = rolePanelMarkup();
   els.rolePanel.hidden = !markup;
   els.rolePanel.innerHTML = markup;
-  const pending = (state.coa?.needsConfirmation ?? []).filter((role) => PANEL_ROLES.includes(role)).length;
-  const guesses = PANEL_ROLES.filter((role) => roleMeta(role)?.status === 'detected').length;
+  const panelRoles = panelRolesForBranch();
+  const pending = (state.coa?.needsConfirmation ?? []).filter((role) => panelRoles.includes(role)).length;
+  const guesses = panelRoles.filter((role) => roleMeta(role)?.status === 'detected').length;
   if (pending || guesses) els.rolePanel.open = true;
 }
 
@@ -676,7 +691,11 @@ async function saveRoles() {
   state.roleNotice = null;
   render();
   try {
-    const data = await saveCoaRoles(state.branch, state.selectedRoles);
+    const scope = journalOnlyRoleScope();
+    const payload = scope
+      ? Object.fromEntries(Object.entries(state.selectedRoles).filter(([role]) => scope.includes(role)))
+      : state.selectedRoles;
+    const data = await saveCoaRoles(state.branch, payload);
     rememberCoa(state.branch, data);
     state.coa = data;
     state.coaStatus = 'ready';
@@ -2927,7 +2946,7 @@ export async function renderJournalPage(container) {
 }
 
 async function loadBranches() {
-  const branches = await fetchBranches();
+  const branches = await fetchBranches({ scope: 'jurnal' });
   state.branches = branches.map((branch) => ({
     ...branch,
     label: branch.name || branch.id

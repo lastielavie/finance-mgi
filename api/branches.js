@@ -11,12 +11,15 @@ export default async function handler(req, res) {
     return;
   }
 
-  const branches = listBranches();
+  const scope = String(req.query.scope ?? '').trim().toLowerCase();
+  const branches = listBranches({ includeJournalOnly: scope === 'jurnal' });
   res.status(200).json({
     branches,
     detail:
       branches.length === 0
         ? 'ACCURATE_BRANCHES belum diisi di environment Vercel.'
-        : 'configured hanya menandai kredensial lengkap, bukan tes koneksi.'
+        : scope === 'jurnal'
+          ? 'Termasuk cabang yang hanya dipakai Jurnal BSI.'
+          : 'Cabang khusus Jurnal BSI tidak ikut ditampilkan di sini.'
   });
 }

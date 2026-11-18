@@ -63,7 +63,7 @@ npx vercel dev
 | `api/sync.js` | `POST /api/sync`, endpoint tulis cache dengan proteksi `SYNC_SECRET` |
 | `api/autosync.js` | `POST /api/autosync`, sinkron ringan saat web dibuka (sesi login, kunci 5 menit per cabang) |
 | `scripts/sync-backfill.mjs` | Backfill dan sync dari terminal tanpa batas durasi serverless |
-| `api/branches.js` | `GET /api/branches`, daftar cabang tanpa kredensial |
+| `api/branches.js` | `GET /api/branches[?scope=jurnal]`, daftar cabang tanpa kredensial; `scope=jurnal` ikut menampilkan cabang khusus Jurnal BSI |
 | `api/report.js` | `GET /api/report?branch=&branches=&report=`, satu-satunya pintu data, termasuk `branch=*` |
 | `api/invoice.js` | `GET /api/invoice?branch=&number=`, rincian item satu faktur |
 | `api/invoices.js` | `POST /api/invoices` dengan `{ branch, numbers }`, rincian hingga 50 faktur sekali jalan |
@@ -86,8 +86,13 @@ Satu cabang sama dengan satu database Accurate. Tiga hal yang perlu dipisahkan:
 
 1. **Daftar cabang** ada di `ACCURATE_BRANCHES`, format `slug:Nama,slug:Nama`.
    Slug dipakai di URL dan nama variabel environment.
-2. **Kredensial per cabang** ada di variabel `ACCURATE_BRANCH_<SLUG>_*`.
-3. **Pemetaan laporan** ada di `lib/mapping.js`, berlaku untuk semua cabang.
+2. **Cabang khusus Jurnal BSI** didaftarkan di
+   `ACCURATE_JOURNAL_ONLY_BRANCHES` (slug dipisah koma). Cabang itu tidak
+   muncul di pemilih laporan Invoice/Daily/Rekap dan tidak ikut sync, tetapi
+   tetap ada di pemilih Jurnal BSI lewat `/api/branches?scope=jurnal`. Panel
+   COA-nya hanya meminta `BSI_OPS` dan `ADMIN_BANK`.
+3. **Kredensial per cabang** ada di variabel `ACCURATE_BRANCH_<SLUG>_*`.
+4. **Pemetaan laporan** ada di `lib/mapping.js`, berlaku untuk semua cabang.
 
 Otentikasi memakai API Token, bukan OAuth. Aplikasi developer cukup satu untuk
 semua cabang: `ACCURATE_APP_KEY` dan `ACCURATE_SIGNATURE_SECRET` diisi sekali.
@@ -697,7 +702,10 @@ Alurnya:
 2. Konfirmasi **peran akun** sekali per cabang: `BSI_OPS`, `KAS`, `EDC`,
    `QRIS`, `BELANJA`, `ADMIN_BANK`, `OV`, `AR`. Akun induk ditolak; tebakan
    ganda dikembalikan sebagai kandidat dan tidak dipilih diam-diam. Pilihan
-   disimpan di `coa_roles` dan dipakai juga oleh laporan Daily.
+   disimpan di `coa_roles` dan dipakai juga oleh laporan Daily. Untuk cabang
+   khusus jurnal (`ACCURATE_JOURNAL_ONLY_BRANCHES`, mis. MGI LIMA, MFLASH
+   CARE, MFLASH SCRAP), panelnya cukup `BSI_OPS` dan `ADMIN_BANK`; peran lain
+   tetap diselesaikan otomatis dari COA bila transaksinya muncul.
 3. Masukkan mutasi: tempel dari internet banking, atau pilih/seret file DOCX
    BSI maupun CSV ekspor. Format yang dikenali: kolom `date`, `description`,
    `amount`, `db`, `cr`. DOCX yang memuat beberapa hari hanya diambil hari

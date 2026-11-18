@@ -51,11 +51,12 @@ function toLogin() {
   location.replace(target);
 }
 
-export async function fetchBranches() {
+export async function fetchBranches({ scope = '' } = {}) {
   if (!connection.configured || !connection.baseUrl) return [];
 
   try {
-    const response = await fetch(`${connection.baseUrl}/branches`, {
+    const query = scope ? `?scope=${encodeURIComponent(scope)}` : '';
+    const response = await fetch(`${connection.baseUrl}/branches${query}`, {
       headers: { Accept: 'application/json' }
     });
     if (!response.ok) return [];
