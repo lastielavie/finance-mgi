@@ -201,6 +201,11 @@ let uiController = null;
 const inlineAccountDropdown = document.createElement('div');
 inlineAccountDropdown.className = 'inline-account-dropdown hidden-state';
 inlineAccountDropdown.dataset.accountDropdown = 'inline-global';
+// Jurnal manual butuh dropdown sendiri: markup dan gayanya sama dengan
+// dropdown COA tabel mutasi, tapi daftarnya tidak boleh saling menimpa.
+const journalAccountDropdown = document.createElement('div');
+journalAccountDropdown.className = 'inline-account-dropdown hidden-state';
+journalAccountDropdown.dataset.accountDropdown = 'journal-global';
 const exportDropdown = document.createElement('div');
 exportDropdown.className = 'export-dropdown hidden-state';
 
@@ -208,12 +213,13 @@ function mountEls(container) {
   root = container;
   els = {};
   for (const node of container.querySelectorAll('[id]')) els[node.id] = node;
-  document.body.append(els.branchDropdown, inlineAccountDropdown, exportDropdown);
+  document.body.append(els.branchDropdown, inlineAccountDropdown, journalAccountDropdown, exportDropdown);
 }
 
 function unmountEls() {
   els.branchDropdown?.remove();
   inlineAccountDropdown.remove();
+  journalAccountDropdown.remove();
   exportDropdown.remove();
   els = {};
   root = null;
@@ -514,6 +520,7 @@ function clearBranchSelection({ focus = true } = {}) {
   els.branchSelect.value = '';
   hideBranchDropdown();
   hideAllInlineAccountDropdowns();
+  hideJournalAccountDropdown();
   if (focus) els.branchSelect.focus();
   recompute();
 }
@@ -1080,6 +1087,114 @@ function handleInlineAccountKeydown(event, input) {
   }
 }
 
+// ---------- dropdown akun jurnal manual ----------
+
+let journalAccountActive = 0;
+
+function journalAccountInputs() {
+  return [...(els.journalLines?.querySelectorAll('.journal-line__account') || [])];
+}
+
+function journalAccountInputIndex(input) {
+  return journalAccountInputs().indexOf(input);
+}
+
+function activeJournalAccountInput() {
+  const index = Number(journalAccountDropdown.dataset.activeInput);
+  return Number.isInteger(index) ? journalAccountInputs()[index] || null : null;
+}
+
+function hideJournalAccountDropdown() {
+  journalAccountDropdown.innerHTML = '';
+  journalAccountDropdown.classList.add('hidden-state');
+  delete journalAccountDropdown.dataset.activeInput;
+}
+
+function positionJournalAccountDropdown(input) {
+  const rect = input.getBoundingClientRect();
+  const preferredHeight = 260;
+  const contentHeight = journalAccountDropdown.scrollHeight || preferredHeight;
+  const spaceBelow = window.innerHeight - rect.bottom - 8;
+  const spaceAbove = rect.top - 8;
+  const openUp = spaceBelow < Math.min(preferredHeight, contentHeight) && spaceAbove > spaceBelow;
+  const maxHeight = Math.min(preferredHeight, Math.max(80, openUp ? spaceAbove : spaceBelow));
+  const dropdownHeight = Math.min(maxHeight, contentHeight);
+  journalAccountDropdown.style.setProperty('--inline-account-left', `${rect.left}px`);
+  journalAccountDropdown.style.setProperty('--inline-account-top', `${openUp ? Math.max(8, rect.top - dropdownHeight - 5) : rect.bottom + 5}px`);
+  journalAccountDropdown.style.setProperty('--inline-account-width', `${rect.width}px`);
+  journalAccountDropdown.style.setProperty('--inline-account-max-height', `${maxHeight}px`);
+}
+
+function renderJournalAccountDropdown(input) {
+  if (!input) return;
+
+  const matches = matchingAccounts(input.value);
+  if (!matches.length) {
+    hideJournalAccountDropdown();
+    return;
+  }
+
+  journalAccountActive = Math.max(0, Math.min(journalAccountActive, matches.length - 1));
+  journalAccountDropdown.dataset.activeInput = String(journalAccountInputIndex(input));
+  journalAccountDropdown.innerHTML = matches.map((account, index) => `
+    <button class="inline-account-item ${index === journalAccountActive ? 'inline-account-item--active' : ''}" type="button" tabindex="-1" data-journal-account-code="${escapeHtml(account.code)}" aria-selected="${index === journalAccountActive}">
+      <strong>${escapeHtml(account.code)}</strong>
+      <span>${escapeHtml(account.name)}</span>
+    </button>
+  `).join('');
+  journalAccountDropdown.classList.remove('hidden-state');
+  positionJournalAccountDropdown(input);
+  journalAccountDropdown.querySelector('.inline-account-item--active')?.scrollIntoView({ block: 'nearest' });
+}
+
+function selectJournalAccount(account) {
+  const input = activeJournalAccountInput();
+  if (!input || !account) {
+    hideJournalAccountDropdown();
+    return;
+  }
+
+  input.value = accountLabel(account);
+  hideJournalAccountDropdown();
+  updateJournalTotals();
+  // Sama seperti mutasi: setelah akun dipilih, fokus pindah ke kolom berikutnya.
+  input.closest('.journal-line')?.querySelector('.journal-line__amount')?.focus();
+}
+
+function handleJournalAccountKeydown(event, input) {
+  const matches = matchingAccounts(input.value);
+  if (!matches.length) return;
+
+  if (event.key === 'ArrowDown' || event.key === 'PageDown') {
+    event.preventDefault();
+    const step = event.key === 'PageDown' ? 5 : 1;
+    journalAccountActive = Math.min(matches.length - 1, journalAccountActive + step);
+    renderJournalAccountDropdown(input);
+    return;
+  }
+
+  if (event.key === 'ArrowUp' || event.key === 'PageUp') {
+    event.preventDefault();
+    const step = event.key === 'PageUp' ? 5 : 1;
+    journalAccountActive = Math.max(0, journalAccountActive - step);
+    renderJournalAccountDropdown(input);
+    return;
+  }
+
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    selectJournalAccount(matches[journalAccountActive] || matches[0]);
+    return;
+  }
+
+  if (event.key === 'Escape') {
+    // Jangan diteruskan ke dialog: Escape di sini hanya menutup daftar akun.
+    event.preventDefault();
+    event.stopPropagation();
+    hideJournalAccountDropdown();
+  }
+}
+
 function roleRows() {
   return roleGroups.flatMap(([kind, label, role]) =>
     state.classified[kind].map((row, index) => ({
@@ -1359,15 +1474,6 @@ function renderManualJournals() {
     </ul>`;
 }
 
-function fillJournalAccountOptions() {
-  if (!els.journalAccountOptions) return;
-  const accounts = state.accounts?.accounts ?? [];
-  els.journalAccountOptions.innerHTML = accounts
-    .filter(account => !account.isParent && !isKepalaAkun(account))
-    .map(account => `<option value="${escapeHtml(accountLabel(account))}"></option>`)
-    .join('');
-}
-
 function readJournalLinesFromEditor() {
   return [...els.journalLines.querySelectorAll('.journal-line')].map(row => {
     const account = selectedAccountFromValue(row.querySelector('.journal-line__account').value);
@@ -1399,9 +1505,10 @@ function updateJournalTotals() {
 }
 
 function renderJournalLines(lines) {
+  hideJournalAccountDropdown();
   els.journalLines.innerHTML = lines.map((line, index) => `
     <div class="journal-line">
-      <input class="journal-line__account" list="journalAccountOptions" autocomplete="off"
+      <input class="journal-line__account" autocomplete="off"
         value="${escapeHtml(line.value ?? '')}" placeholder="Kode atau nama akun"
         aria-label="Akun baris ${index + 1}">
       <select class="journal-line__side" aria-label="Tipe baris ${index + 1}">
@@ -1444,7 +1551,7 @@ function removeJournalLine(index) {
 function openJournalDialog(entry = null) {
   if (!state.accounts) return;
   state.journalEditId = entry?.id ?? null;
-  fillJournalAccountOptions();
+  journalAccountActive = 0;
 
   els.journalDialogTitle.textContent = entry ? 'Ubah jurnal manual' : 'Jurnal manual';
   els.journalDate.value = entry?.date || currentDocument()?.date || todayIsoDate();
@@ -1467,6 +1574,7 @@ function openJournalDialog(entry = null) {
 
 function closeJournalDialog() {
   if (!els.journalDialog) return;
+  hideJournalAccountDropdown();
   els.journalDialog.hidden = true;
   state.journalEditId = null;
   if (els.journalError) {
@@ -1663,6 +1771,7 @@ function clearMutasi() {
   els.branchSelect.value = '';
   hideBranchDropdown();
   hideAllInlineAccountDropdowns();
+  hideJournalAccountDropdown();
   hideExportDropdown();
   els.docxInput.value = '';
   els.rawInput.value = '';
@@ -2554,6 +2663,11 @@ function repositionOpenDropdowns() {
   const key = inlineAccountDropdown.dataset.activeKey;
   const input = key ? els.transactionList.querySelector(`[data-account-key="${key}"]`) : null;
   if (input && !inlineAccountDropdown.classList.contains('hidden-state')) positionInlineAccountDropdown(input);
+  if (!journalAccountDropdown.classList.contains('hidden-state')) {
+    const journalInput = activeJournalAccountInput();
+    if (journalInput) positionJournalAccountDropdown(journalInput);
+    else hideJournalAccountDropdown();
+  }
   if (!exportDropdown.classList.contains('hidden-state')) hideExportDropdown();
 }
 
@@ -2943,6 +3057,7 @@ els.transactionList.addEventListener('focusin', event => {
 });
 document.addEventListener('click', event => {
   if (!event.target.closest('[data-account-key]') && !event.target.closest('.inline-account-dropdown')) hideAllInlineAccountDropdowns();
+  if (!event.target.closest('.journal-line__account') && !event.target.closest('[data-account-dropdown="journal-global"]')) hideJournalAccountDropdown();
 }, { signal });
 els.showAllTransactions.addEventListener('change', event => {
   handleTransactionViewToggle(event, 'showAllTransactions',
@@ -2967,8 +3082,36 @@ els.manualDialog.addEventListener('click', event => {
   if (event.target === els.manualDialog) closeManualDialog();
 });
 els.manualJournalButton.addEventListener('click', () => openJournalDialog());
-els.journalLines.addEventListener('input', updateJournalTotals);
+els.journalLines.addEventListener('input', event => {
+  updateJournalTotals();
+  const input = event.target.closest('.journal-line__account');
+  if (!input) return;
+  journalAccountActive = 0;
+  renderJournalAccountDropdown(input);
+});
 els.journalLines.addEventListener('change', updateJournalTotals);
+els.journalLines.addEventListener('focusin', event => {
+  const input = event.target.closest('.journal-line__account');
+  if (!input || !input.value.trim()) return;
+  journalAccountActive = 0;
+  renderJournalAccountDropdown(input);
+});
+els.journalLines.addEventListener('keydown', event => {
+  const input = event.target.closest('.journal-line__account');
+  if (!input) return;
+  const dropdownOpen = !journalAccountDropdown.classList.contains('hidden-state');
+  if (!dropdownOpen) {
+    // Escape diteruskan ke dialog; Enter tanpa daftar pindah ke kolom tipe,
+    // sama seperti tabel mutasi.
+    if (event.key === 'Escape') return;
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      input.closest('.journal-line')?.querySelector('.journal-line__side')?.focus();
+      return;
+    }
+  }
+  handleJournalAccountKeydown(event, input);
+});
 els.journalLines.addEventListener('click', event => {
   const remove = event.target.closest('[data-remove-journal-line]');
   if (remove) removeJournalLine(Number(remove.dataset.removeJournalLine));
@@ -3022,6 +3165,14 @@ inlineAccountDropdown.addEventListener('mousedown', event => {
   event.preventDefault();
   const account = state.accounts?.accounts?.find(item => item.code === button.dataset.accountCode);
   selectInlineAccount(button.dataset.inlineAccountKey, account);
+});
+
+journalAccountDropdown.addEventListener('mousedown', event => {
+  const button = event.target.closest('[data-journal-account-code]');
+  if (!button) return;
+  event.preventDefault();
+  const account = state.accounts?.accounts?.find(item => item.code === button.dataset.journalAccountCode);
+  selectJournalAccount(account);
 });
 
 exportDropdown.addEventListener('click', event => {
@@ -3207,7 +3358,6 @@ function pageMarkup() {
         </div>
       </section>
     </div>
-    <datalist id="journalAccountOptions"></datalist>
 
     <dialog id="fullscreenDialog" class="fs-edit-dialog" aria-labelledby="fsTitle">
       <div class="fs-edit-panel">

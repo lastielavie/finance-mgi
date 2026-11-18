@@ -726,7 +726,9 @@ Alurnya:
 5. **Jurnal manual** untuk transaksi yang tidak berasal dari mutasi bank
    (penyesuaian, akrual, koreksi). Tombol dokumen bersilang di toolbar membuka
    form: tanggal, keterangan, lalu baris akun debit/kredit bebas dengan total
-   yang harus seimbang. Entri tersimpan per tanggal, tampil di panel **Jurnal
+   yang harus seimbang. Kolom akun memakai daftar pencarian yang sama dengan
+   kolom **COA** tabel mutasi (ketik untuk menyaring, panah/Enter untuk
+   memilih). Entri tersimpan per tanggal, tampil di panel **Jurnal
    manual**, bisa diubah/dihapus, dan ikut ke file XLSX pada tanggalnya. Entri
    ini tidak dihitung sebagai mutasi, jadi tidak memengaruhi kecocokan saldo
    bank.
