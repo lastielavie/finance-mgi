@@ -36,6 +36,9 @@ const roleGroups = [
 const settlementKinds = ['edc', 'qris', 'belanja', 'setoranTunai', 'biayaAdmin'];
 
 const ROLE_ORDER = ['BSI_OPS', 'KAS', 'EDC', 'QRIS', 'BELANJA', 'ADMIN_BANK', 'OV', 'AR'];
+// OV/AR hanya dipakai laporan daily, bukan jurnal BSI, jadi tidak ditampilkan
+// di panel ini. Akunnya tetap diselesaikan lewat ROLE_ORDER untuk laporan lain.
+const PANEL_ROLES = ['BSI_OPS', 'KAS', 'EDC', 'QRIS', 'BELANJA', 'ADMIN_BANK'];
 const ROLE_HELP = {
   BSI_OPS: 'Akun bank BSI operasional. Wajib: lawan semua baris jurnal.',
   KAS: 'Kas di Kasir. Dipakai untuk setoran tunai dan kolom kas di laporan daily.',
@@ -490,26 +493,30 @@ function roleStatusMarkup(role) {
   return `<span class="jbadge jbadge--alert">${escapeHtml(label)}</span>`;
 }
 
+function reloadButtonMarkup() {
+  return `<button type="button" class="jroles__reload" data-role-action="reload"${state.busy === 'coa' ? ' disabled' : ''}>Muat ulang COA</button>`;
+}
+
 function rolePanelMarkup() {
+  const title = '<span>COA Pilihan Tersimpan</span>';
   if (!state.branch) {
-    return `<summary><span>Peran akun cabang</span><span class="jbadge">pilih cabang dulu</span></summary>`;
+    return `<summary>${title}<span class="jbadge">pilih cabang dulu</span></summary>`;
   }
   if (state.coaStatus === 'loading') {
-    return `<summary><span>Peran akun cabang</span><span class="jbadge">memuat COA…</span></summary>`;
+    return `<summary>${title}<span class="jbadge">memuat COA…</span></summary>`;
   }
   if (state.coaStatus === 'error') {
     const detail = state.coaError?.detail ?? state.coaError?.message ?? 'Tidak diketahui';
-    return `<summary><span>Peran akun cabang</span><span class="jbadge jbadge--alert">COA gagal dimuat</span></summary>
+    return `<summary>${title}<span class="jbadge jbadge--alert">COA gagal dimuat</span>${reloadButtonMarkup()}</summary>
       <div class="jroles__body">
         <div class="jnote jnote--error">
           <p>${escapeHtml(detail)}</p>
-          <button type="button" class="btn btn--small" data-role-action="reload">Coba lagi</button>
         </div>
       </div>`;
   }
   if (!state.coa) return '';
 
-  const cards = ROLE_ORDER.map((role) => {
+  const cards = PANEL_ROLES.map((role) => {
     const meta = roleMeta(role);
     const code = state.selectedRoles[role] ?? meta?.code ?? '';
     const hint = meta?.status === 'ambiguous'
@@ -527,8 +534,8 @@ function rolePanelMarkup() {
     </div>`;
   }).join('');
 
-  const pending = state.coa.needsConfirmation ?? [];
-  const guesses = ROLE_ORDER.filter((role) => roleMeta(role)?.status === 'detected');
+  const pending = (state.coa.needsConfirmation ?? []).filter((role) => PANEL_ROLES.includes(role));
+  const guesses = PANEL_ROLES.filter((role) => roleMeta(role)?.status === 'detected');
   const badge = pending.length
     ? `<span class="jbadge jbadge--alert">${pending.length} perlu dikonfirmasi</span>`
     : guesses.length
@@ -537,7 +544,7 @@ function rolePanelMarkup() {
   const notice = state.roleNotice
     ? `<p class="jnote${state.roleNotice.kind === 'error' ? ' jnote--error' : ''}">${escapeHtml(state.roleNotice.text)}</p>`
     : '';
-  return `<summary><span>Peran akun cabang</span>${badge}</summary>
+  return `<summary>${title}${badge}${reloadButtonMarkup()}</summary>
     <div class="jroles__body">
       <p class="jroles__hint">Dipilih sekali per cabang, lalu dipakai jurnal dan laporan daily. Akun induk ditolak.</p>
       ${notice}
@@ -546,7 +553,6 @@ function rolePanelMarkup() {
         <button type="button" class="btn" data-role-action="save"${state.busy === 'save-roles' ? ' disabled' : ''}>
           ${state.busy === 'save-roles' ? 'Menyimpan…' : 'Simpan peran'}
         </button>
-        <button type="button" class="btn btn--quiet btn--small" data-role-action="reload"${state.busy === 'coa' ? ' disabled' : ''}>Muat ulang COA</button>
       </div>
     </div>`;
 }
@@ -556,8 +562,8 @@ function renderRolePanel() {
   const markup = rolePanelMarkup();
   els.rolePanel.hidden = !markup;
   els.rolePanel.innerHTML = markup;
-  const pending = (state.coa?.needsConfirmation ?? []).length;
-  const guesses = ROLE_ORDER.filter((role) => roleMeta(role)?.status === 'detected').length;
+  const pending = (state.coa?.needsConfirmation ?? []).filter((role) => PANEL_ROLES.includes(role)).length;
+  const guesses = PANEL_ROLES.filter((role) => roleMeta(role)?.status === 'detected').length;
   if (pending || guesses) els.rolePanel.open = true;
 }
 
@@ -2148,7 +2154,11 @@ function handleRolePanelClick(event) {
     saveRoles();
     return;
   }
-  if (action === 'reload' && state.branch) {
+  if (action === 'reload') {
+    // Tombol duduk di dalam <summary>; tanpa ini kliknya ikut membuka panel.
+    event.preventDefault();
+    event.stopPropagation();
+    if (!state.branch) return;
     // Tombol ini untuk akun yang baru ditambah di Accurate, jadi harus
     // menembus cache TTL di server.
     loadBranch(state.branch, { refresh: true }).then(recompute).catch(() => {});

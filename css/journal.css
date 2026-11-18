@@ -1685,6 +1685,7 @@
 .journal .jroles > summary {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 5px 10px;
   border: 1px solid var(--rule);
@@ -1723,6 +1724,35 @@
 .journal .jroles:not(:has(.jroles__body)) > summary::after { content: ""; }
 
 .journal .jroles[open] > summary::after { transform: rotate(180deg); }
+
+/* Muat ulang COA duduk di baris ringkasan, di sebelah badge status. */
+.journal .jroles__reload {
+  padding: 1px 7px;
+  border: 1px solid var(--rule-strong);
+  background: transparent;
+  color: var(--green);
+  font: 700 10.5px/1.6 var(--sans);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
+}
+
+.journal .jroles__reload:hover {
+  border-color: var(--green);
+  background: var(--green);
+  color: var(--accent-contrast);
+}
+
+.journal .jroles__reload:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.journal .jroles__reload:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
 
 .journal .jroles__body {
   margin-top: 10px;
