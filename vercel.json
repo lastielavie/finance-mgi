@@ -1,7 +1,7 @@
 {
   "functions": {
     "api/report.js": {
-      "maxDuration": 30
+      "maxDuration": 60
     },
     "api/invoices.js": {
       "maxDuration": 30
@@ -11,9 +11,6 @@
     },
     "api/daily.js": {
       "maxDuration": 30
-    },
-    "api/purchase.js": {
-      "maxDuration": 60
     },
     "api/sync.js": {
       "maxDuration": 60

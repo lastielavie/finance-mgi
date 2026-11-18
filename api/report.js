@@ -2,9 +2,11 @@ import { getSession, listBranches, ApiError } from '../lib/accurate.js';
 import { REPORT_SOURCES } from '../lib/mapping.js';
 import { mapWithConcurrency } from '../lib/fanout.js';
 import { readCachedReport } from '../lib/cache.js';
+import { fetchPurchaseInvoiceRows } from '../lib/purchase.js';
 import { requireSession } from '../lib/auth.js';
 
 const FANOUT_LIMIT = 4;
+const MAX_PURCHASE_RANGE_DAYS = 92;
 
 function describeError(error) {
   return {
@@ -63,6 +65,80 @@ function parseIsoDate(value) {
   return text;
 }
 
+// Rincian faktur pembelian menumpang /api/report supaya jumlah Serverless
+// Function tetap di bawah batas paket Hobby Vercel (12 fungsi).
+async function handlePurchase(req, res) {
+  const from = parseIsoDate(req.query.from);
+  const to = parseIsoDate(req.query.to);
+
+  if (!from || !to) {
+    res.status(400).json({
+      error: 'DATE_INVALID',
+      detail: 'Parameter from dan to harus tanggal YYYY-MM-DD yang valid.'
+    });
+    return;
+  }
+
+  if (from > to) {
+    res.status(400).json({ error: 'DATE_ORDER', detail: 'Tanggal awal tidak boleh melewati tanggal akhir.' });
+    return;
+  }
+
+  const rangeDays = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000) + 1;
+  if (rangeDays > MAX_PURCHASE_RANGE_DAYS) {
+    res.status(400).json({
+      error: 'DATE_RANGE_TOO_LARGE',
+      detail: `Maksimal ${MAX_PURCHASE_RANGE_DAYS} hari per permintaan.`
+    });
+    return;
+  }
+
+  const requested = String(req.query.branch ?? '').trim();
+  if (!requested) {
+    res.status(400).json({ error: 'BRANCH_REQUIRED', detail: 'Sertakan parameter branch.' });
+    return;
+  }
+
+  const branch = listBranches().find((item) => item.id === requested);
+  if (!branch) {
+    res.status(404).json({
+      error: 'BRANCH_NOT_FOUND',
+      detail: `Cabang "${requested}" tidak ada di ACCURATE_BRANCHES.`
+    });
+    return;
+  }
+
+  if (!branch.configured) {
+    res.status(409).json({
+      error: 'BRANCH_NOT_CONFIGURED',
+      detail: `Cabang "${branch.name}" belum punya kredensial lengkap di environment.`
+    });
+    return;
+  }
+
+  try {
+    const session = await getSession(branch.id);
+    const result = await fetchPurchaseInvoiceRows(session, { from, to });
+
+    res.status(200).json({
+      branch: { id: branch.id, name: branch.name },
+      from,
+      to,
+      rows: result.rows,
+      summary: {
+        invoices: result.invoices.length,
+        items: result.rows.length,
+        problems: result.problems.length
+      },
+      problems: result.problems
+    });
+  } catch (error) {
+    const status = error instanceof ApiError && error.code === 'BRANCH_NOT_CONFIGURED' ? 409 : 502;
+    const { code, message, detail } = describeError(error);
+    res.status(status).json({ error: code, message, detail });
+  }
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
 
@@ -70,6 +146,12 @@ export default async function handler(req, res) {
 
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'METHOD_NOT_ALLOWED', detail: 'Gunakan GET.' });
+    return;
+  }
+
+  // Faktur pembelian punya bentuk balasan sendiri, jadi ditangani terpisah.
+  if (String(req.query.report ?? '').trim() === 'purchase') {
+    await handlePurchase(req, res);
     return;
   }
 

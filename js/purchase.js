@@ -534,6 +534,9 @@ export async function renderPurchasePage(container) {
   bindEvents(container, uiController.signal);
   paintOutput();
 
+  // Cabang dimuat setelah halaman tampil; tahan tombol tarik sampai daftarnya siap.
+  els.run.disabled = true;
+
   try {
     state.branches = await fetchBranches();
   } catch {
@@ -543,6 +546,7 @@ export async function renderPurchasePage(container) {
   if (!els.branches) return;
 
   els.branches.innerHTML = branchOptionsMarkup();
+  els.run.disabled = state.branches.length === 0;
   if (!state.branches.length) {
     setStatus('Daftar cabang tidak tersedia. Periksa ACCURATE_BRANCHES di server.', 'error');
   }

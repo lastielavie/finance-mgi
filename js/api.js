@@ -226,13 +226,13 @@ export async function fetchPurchase(branchId, from, to) {
     throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
   }
 
-  const params = new URLSearchParams({ branch: branchId, from, to });
+  const params = new URLSearchParams({ report: 'purchase', branch: branchId, from, to });
 
   // Satu cabang bisa berisi puluhan faktur dan tiap faktur perlu satu detail,
   // jadi beri waktu lebih panjang daripada laporan biasa.
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const response = await fetch(`${connection.baseUrl}/purchase?${params}`, {
+      const response = await fetch(`${connection.baseUrl}/report?${params}`, {
         headers: { Accept: 'application/json' },
         signal: AbortSignal.timeout(75_000)
       });
