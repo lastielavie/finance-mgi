@@ -1084,7 +1084,7 @@ const formatQuantity = (value) => {
 
 async function logout() {
   try {
-    await fetch('/api/logout', { method: 'POST' });
+    await fetch('/api/session', { method: 'POST' });
   } finally {
     location.replace('/login.html');
   }

@@ -150,7 +150,7 @@ Cara kerjanya:
    pengguna harus masuk lagi. Selain itu ada batas keras 12 jam
    (`AUTH_SESSION_HOURS`, maksimal 72) untuk jaga-jaga kalau Chrome memulihkan
    tab yang masih terbuka.
-4. Tombol **Keluar** di masthead memanggil `/api/logout` yang menghapus cookie.
+4. Tombol **Keluar** di masthead memanggil `POST /api/session` yang menghapus cookie.
 
 Setelan:
 
@@ -164,7 +164,7 @@ Catatan:
 - Kalau `AUTH_PASSWORD` kosong, gerbang login mati dan aplikasi berjalan seperti
   sebelumnya. Ini mencegah terkunci saat pertama deploy; isi variabelnya lalu
   deploy ulang untuk mengaktifkan.
-- `/api/login`, `/api/logout`, dan `/api/sync` sengaja tidak melewati gerbang.
+- `/api/login`, `/api/session`, dan `/api/sync` sengaja tidak melewati gerbang.
   `/api/sync` tetap dilindungi `SYNC_SECRET`/`CRON_SECRET` miliknya sendiri,
   jadi cron Vercel tidak ikut terblokir. `/api/session` hanya menjawab apakah
   login aktif dan sesi ini sah, tanpa data laporan; tombol **Keluar** dan

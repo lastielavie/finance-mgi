@@ -26,8 +26,9 @@ export default async function middleware(request) {
   // setelah environment diisi dan di-deploy ulang.
   if (!isAuthEnabled()) return next();
 
-  // Endpoint yang memang harus bisa dipanggil tanpa sesi: login/logout,
-  // status sesi, dan /api/sync yang punya rahasia sendiri (SYNC_SECRET/CRON_SECRET).
+  // Endpoint yang memang harus bisa dipanggil tanpa sesi: login, status sesi,
+  // logout (POST /api/session), dan /api/sync yang punya rahasia sendiri
+  // (SYNC_SECRET/CRON_SECRET). /api/logout lama tetap dibuka untuk rewrite.
   if (path === '/api/login' || path === '/api/logout' || path === '/api/session' || path === '/api/sync') {
     return next();
   }
