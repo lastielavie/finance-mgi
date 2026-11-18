@@ -1714,16 +1714,17 @@
 }
 
 .journal .jroles > summary::after {
-  content: "▾";
-  font-size: 10px;
-  line-height: 1;
-  transition: transform var(--t-fast);
+  content: "Buka";
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: var(--green);
 }
 
-/* Status tanpa isi (belum pilih cabang / COA dimuat) tidak perlu panah. */
+/* Status tanpa isi (belum pilih cabang / COA dimuat) tidak perlu tombol teks. */
 .journal .jroles:not(:has(.jroles__body)) > summary::after { content: ""; }
 
-.journal .jroles[open] > summary::after { transform: rotate(180deg); }
+.journal .jroles[open] > summary::after { content: "Tutup"; }
 
 /* Muat ulang COA duduk di baris ringkasan, di sebelah badge status. */
 .journal .jroles__reload {
@@ -1767,10 +1768,19 @@
   font-size: 12.5px;
 }
 
+/* Enam peran: tiga kolom supaya dua baris terisi penuh, bukan 4 + 2 kosong. */
 .journal .jroles__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 10px 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 18px;
+}
+
+@media (max-width: 860px) {
+  .journal .jroles__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 560px) {
+  .journal .jroles__grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 .journal .jrole__head {
