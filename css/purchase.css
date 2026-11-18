@@ -1,0 +1,228 @@
+/* Halaman Faktur Pembelian.
+   Tema tetap krem/hijau/clay, sudut kotak, angka tabular. */
+
+.purchase {
+  padding-bottom: 24px;
+}
+
+.purchase__form {
+  margin-bottom: 18px;
+}
+
+.purchase .filters {
+  margin-bottom: 0;
+  border-bottom: 0;
+  padding: 0;
+}
+
+.purchase__shortcuts {
+  flex: 0 0 auto;
+  padding-bottom: 6px;
+}
+
+.purchase__status {
+  font-size: 13px;
+  color: var(--ink-soft);
+  align-self: center;
+}
+.purchase__status[data-tone='error'] { color: var(--clay); }
+
+/* Ringkasan hasil */
+.purchase__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 10px;
+  padding: 14px 0;
+  border-top: 1px solid var(--rule-strong);
+  border-bottom: 1px solid var(--rule);
+}
+
+.purchase__stat {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 130px;
+  padding: 8px 14px;
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--green);
+}
+
+.purchase__stat-label {
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  color: var(--ink-soft);
+}
+
+.purchase__stat-value {
+  font-family: var(--mono);
+  font-size: 18px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.purchase__download { margin-left: auto; align-self: center; }
+
+/* Status per cabang */
+.purchase__branches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.purchase__branch {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 10px;
+  border: 1px solid var(--rule);
+  background: var(--paper-2);
+  font-size: 12.5px;
+}
+
+.purchase__branch-name {
+  font-weight: 600;
+}
+
+.purchase__branch-state {
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.purchase__branch--ok { border-color: var(--green); }
+.purchase__branch--ok .purchase__branch-state { color: var(--green); }
+
+.purchase__branch--error { border-color: var(--clay); background: #fbeee8; }
+.purchase__branch--error .purchase__branch-state { color: var(--clay); }
+
+.purchase__branch--skipped { border-style: dashed; }
+.purchase__branch--skipped .purchase__branch-state { color: var(--clay); }
+
+.purchase__branch--pending { opacity: 0.7; }
+
+.purchase__branch-note {
+  font-size: 11.5px;
+  color: var(--clay);
+}
+
+.purchase__loading { padding-top: 6px; }
+
+/* Catatan dan masalah */
+.purchase__note {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--rule-strong);
+  background: #fffdf7;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.purchase__note--error {
+  border-color: var(--clay);
+  background: #fbeee8;
+  color: var(--ink);
+}
+
+.purchase__problems {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--rule-strong);
+  background: #fffdf7;
+  font-size: 13px;
+}
+.purchase__problems summary { cursor: pointer; color: var(--clay); }
+.purchase__problems ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  max-height: 180px;
+  overflow: auto;
+}
+
+/* Tabel */
+.purchase__table-wrap {
+  max-height: 70vh;
+  overflow: auto;
+  border: 1px solid var(--rule);
+  background: var(--paper-2);
+}
+
+.purchase__table {
+  min-width: 980px;
+}
+
+.purchase__table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 9px 10px;
+  background: var(--green);
+  color: #fbfaf4;
+  border-bottom: 1px solid var(--green);
+  white-space: nowrap;
+}
+
+.purchase__table tbody td {
+  padding: 6px 10px;
+  vertical-align: top;
+}
+
+.purchase__table tbody tr:nth-child(even) { background: #faf7ec; }
+.purchase__table tbody tr:hover { background: var(--green-wash); }
+
+.purchase__table .purchase__num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.purchase__table .purchase__mono {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.purchase__table .purchase__name {
+  white-space: normal;
+  min-width: 260px;
+  max-width: 460px;
+}
+
+.purchase__branch-cell {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.purchase__pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid var(--rule-strong);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.purchase__pill--paid {
+  border-color: var(--green);
+  color: var(--green);
+  background: var(--green-wash);
+}
+.purchase__pill--open {
+  border-color: var(--clay);
+  color: var(--clay);
+  background: #fbeee8;
+}
+
+.purchase__more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+.purchase__more .field__hint { margin: 0; }
+
+@media (max-width: 860px) {
+  .purchase__download { margin-left: 0; }
+  .purchase__table { min-width: 760px; }
+  .purchase__table .purchase__name { min-width: 200px; }
+}

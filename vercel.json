@@ -12,6 +12,9 @@
     "api/daily.js": {
       "maxDuration": 30
     },
+    "api/purchase.js": {
+      "maxDuration": 60
+    },
     "api/sync.js": {
       "maxDuration": 60
     },

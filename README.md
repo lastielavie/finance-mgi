@@ -5,9 +5,10 @@ dashboard dipakai untuk semua cabang, dan setiap cabang punya API token
 Accurate.id sendiri yang disimpan di server. Frontend tidak pernah memegang API
 token, Signature Secret, atau App Key.
 
-Saat ini dua laporan penjualan sudah dipetakan ke Accurate.id: Faktur penjualan
-dan Faktur penjualan belum lunas. Laporan lain di luar daftar itu sudah
-dihapus dari dashboard.
+Saat ini laporan penjualan (Faktur penjualan dan Faktur penjualan belum lunas),
+Faktur pembelian, Daily Kas & Bank, dan Jurnal BSI sudah dipetakan ke
+Accurate.id. Faktur pembelian menarik rincian item per cabang dan bisa digabung
+dari beberapa cabang dalam satu file XLSX.
 
 ## Menjalankan
 
@@ -38,10 +39,11 @@ npx vercel dev
 | `login.html` | Halaman masuk satu password, tampil sebelum aplikasi terbuka |
 | `middleware.js` | Gerbang login di Vercel: halaman dialihkan ke `/login.html`, API tanpa sesi dijawab 401 |
 | `css/app.css` | Seluruh tampilan, termasuk breakpoint 860px dan 620px |
-| `js/data.js` | 5 laporan dalam 3 kelompok: judul, modul, ringkasan, kolom, frekuensi |
-| `js/api.js` | Panggilan `/branches`, `/report`, `/invoice`, `/invoices`, `/daily`, `/item-recap`, `/autosync`, dan `/coa`, termasuk pesan error |
+| `js/data.js` | 6 laporan dalam 4 kelompok: judul, modul, ringkasan, kolom, frekuensi |
+| `js/api.js` | Panggilan `/branches`, `/report`, `/invoice`, `/invoices`, `/daily`, `/purchase`, `/item-recap`, `/autosync`, dan `/coa`, termasuk pesan error |
 | `js/app.js` | Routing hash, filter kelompok, pencarian, pemilih cabang, filter tanggal, unduh XLSX, modal rincian faktur |
 | `js/journal.js` | Halaman Jurnal BSI: pilih cabang, peran akun, input DOCX/CSV/paste, review, ekspor template Accurate |
+| `js/purchase.js` | Halaman Faktur Pembelian: pilih cabang dan rentang tanggal, gabung hasil beberapa cabang, unduh XLSX |
 | `lib/accurate.js` | Tanda tangan request, penemuan host, dan helper baca data per cabang |
 | `lib/fanout.js` | Pembatas konkurensi untuk menarik beberapa cabang sekaligus |
 | `lib/mapping.js` | Pemetaan laporan ke endpoint Accurate, saat ini dua laporan faktur penjualan |
@@ -49,6 +51,8 @@ npx vercel dev
 | `lib/xlsx.js` | Generator XLSX minimal tanpa dependensi: multi-sheet, header berwarna, border, angka |
 | `lib/ar-export.js` | Penyusun workbook AR: sheet Dashboard AR + satu sheet per cabang |
 | `lib/invoice-export.js` | Workbook Faktur Penjualan + rincian item, satu sheet per cabang |
+| `lib/purchase.js` | Tarik daftar faktur pembelian, detail item per faktur, dan peta kategori barang per cabang |
+| `lib/purchase-export.js` | Workbook Faktur Pembelian: kolom sama seperti laporan Accurate, tanggal dd/mm/yyyy |
 | `lib/coa-map.js` | Mapping COA Kas & Bank lama; hanya jaring pengaman Daily sampai `coa_roles` terisi |
 | `lib/coa.js` | Tarik COA live per cabang, cache Postgres, deteksi dan simpan peran akun |
 | `lib/journal-core.js` | Klasifikasi mutasi, hitungan settlement, penyusunan baris jurnal, validasi akun |
@@ -68,9 +72,11 @@ npx vercel dev
 | `api/invoice.js` | `GET /api/invoice?branch=&number=`, rincian item satu faktur |
 | `api/invoices.js` | `POST /api/invoices` dengan `{ branch, numbers }`, rincian hingga 50 faktur sekali jalan |
 | `api/daily.js` | `GET /api/daily?from=&to=&branches=`, uang masuk Kas & Bank per cabang per tanggal |
+| `api/purchase.js` | `GET /api/purchase?branch=&from=&to=`, rincian item faktur pembelian satu cabang (dipanggil sekali per cabang) |
 | `api/coa.js` | `GET /api/coa?branch=`, COA live + peran akun; `POST /api/coa` menyimpan peran |
 | `scripts/coa-seed.mjs` | Isi `coa_roles` dari `lib/coa-map.js` sekali, supaya angka Daily tidak bergerak |
 | `scripts/test-journal.mjs` | Tes logika jurnal, parser statement, dan export (`node --test scripts/test-journal.mjs`) |
+| `scripts/test-purchase.mjs` | Tes pemetaan kolom, serial tanggal, nama file, dan workbook Faktur Pembelian |
 | `scripts/check-accurate.mjs` | Uji API token, host database, dan satu endpoint dari terminal |
 | `serve.mjs` | Server pengujian lokal tanpa dependensi yang menjalankan frontend dan fungsi `/api` |
 

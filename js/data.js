@@ -2,6 +2,7 @@
 // yang akan tampil, supaya integrasi Accurate.id punya target jelas.
 export const GROUPS = [
   { id: 'penjualan', title: 'Penjualan' },
+  { id: 'pembelian', title: 'Pembelian' },
   { id: 'kas-bank', title: 'Kas & Bank' },
   { id: 'jurnal', title: 'Jurnal' }
 ];
@@ -33,6 +34,29 @@ export const REPORTS = [
     itemDetail: false,
     xlsx: true,
     invoiceDetail: true,
+    branchPicker: true
+  },
+  {
+    id: 'faktur-pembelian',
+    title: 'Faktur pembelian',
+    group: 'pembelian',
+    module: 'Pembelian',
+    summary: 'Rincian item faktur pembelian per cabang, bisa satu cabang atau digabung, lengkap dengan unduhan XLSX.',
+    columns: [
+      'Cabang',
+      'Tanggal',
+      'Nomor faktur',
+      'Kategori barang',
+      'Kode barang',
+      'Nama barang',
+      'Kuantitas',
+      '@Harga',
+      'Pemasok',
+      'Status pembayaran'
+    ],
+    cadence: 'Harian',
+    dateType: 'range',
+    custom: 'purchase',
     branchPicker: true
   },
   {

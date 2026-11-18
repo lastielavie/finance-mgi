@@ -37,6 +37,7 @@ async function getApiHandlers() {
       const sync = (await import('./api/sync.js')).default;
       const autosync = (await import('./api/autosync.js')).default;
       const coa = (await import('./api/coa.js')).default;
+      const purchase = (await import('./api/purchase.js')).default;
       const login = (await import('./api/login.js')).default;
       const session = (await import('./api/session.js')).default;
       apiHandlers = {
@@ -49,6 +50,7 @@ async function getApiHandlers() {
         '/api/sync': sync,
         '/api/autosync': autosync,
         '/api/coa': coa,
+        '/api/purchase': purchase,
         '/api/login': login,
         '/api/logout': session,
         '/api/session': session

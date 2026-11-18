@@ -13,6 +13,7 @@ import { arDateLabel, buildArWorkbook } from '../lib/ar-export.js';
 import { buildDailyWorkbook } from '../lib/daily-export.js';
 import { buildInvoiceDetailWorkbook } from '../lib/invoice-export.js';
 import { disposeJournalPage, renderJournalPage } from './journal.js';
+import { disposePurchasePage, renderPurchasePage } from './purchase.js';
 
 const main = document.getElementById('main');
 const dialog = document.getElementById('connect-dialog');
@@ -1035,6 +1036,11 @@ function renderDetail(id) {
     return;
   }
 
+  if (report.custom === 'purchase') {
+    renderPurchasePage(main);
+    return;
+  }
+
   main.innerHTML = `<div class="detail">
     <div class="detail__head">
       <a class="btn btn--quiet detail__back" href="${listHash()}"><span aria-hidden="true">&larr;</span> Kembali ke daftar laporan</a>
@@ -1061,6 +1067,10 @@ function render() {
 
   if (!(route.view === 'detail' && reportById(route.id)?.custom === 'journal')) {
     disposeJournalPage();
+  }
+
+  if (!(route.view === 'detail' && reportById(route.id)?.custom === 'purchase')) {
+    disposePurchasePage();
   }
 
   if (route.view === 'detail') {
