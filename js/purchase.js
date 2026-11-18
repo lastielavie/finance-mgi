@@ -445,22 +445,33 @@ async function pull() {
   }
 }
 
-function download() {
+async function download() {
   const rows = allRows();
   if (!rows.length) return;
 
-  const bytes = buildPurchaseWorkbook(rows);
-  const blob = new Blob([bytes], {
-    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-  });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = purchaseFileName({ branches: state.pulledIds, from: state.from, to: state.to });
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const label = els.export.textContent;
+  els.export.disabled = true;
+  els.export.textContent = 'Menyiapkan...';
+
+  try {
+    const bytes = await buildPurchaseWorkbook(rows);
+    const blob = new Blob([bytes], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = purchaseFileName({ branches: state.pulledIds, from: state.from, to: state.to });
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (error) {
+    setStatus(error?.message || 'Gagal membuat file XLSX.', 'error');
+  } finally {
+    els.export.textContent = label;
+    updateExportButton();
+  }
 }
 
 function bindEvents(container, signal) {

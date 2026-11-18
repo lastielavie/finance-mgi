@@ -3,6 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { inflateRawSync } from 'node:zlib';
 
 import { isoFromAccurate, toPurchaseRows } from '../lib/purchase.js';
 import {
@@ -10,6 +11,30 @@ import {
   excelSerialFromIsoDate,
   purchaseFileName
 } from '../lib/purchase-export.js';
+
+// Baca isi ZIP hasil ekspor (tersimpan tanpa kompresi atau DEFLATE).
+function readZip(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const files = new Map();
+  const decoder = new TextDecoder();
+  let offset = 0;
+
+  while (offset + 30 <= bytes.length && view.getUint32(offset, true) === 0x04034b50) {
+    const method = view.getUint16(offset + 8, true);
+    const compressedSize = view.getUint32(offset + 18, true);
+    const nameLength = view.getUint16(offset + 26, true);
+    const extraLength = view.getUint16(offset + 28, true);
+    const name = decoder.decode(bytes.subarray(offset + 30, offset + 30 + nameLength));
+    const start = offset + 30 + nameLength + extraLength;
+    const payload = bytes.subarray(start, start + compressedSize);
+    const data = method === 8 ? inflateRawSync(payload) : payload;
+
+    files.set(name, { text: decoder.decode(data), method });
+    offset = start + compressedSize;
+  }
+
+  return files;
+}
 
 const categories = new Map([
   ['154', 'SPAREPART'],
@@ -89,29 +114,36 @@ test('nama file membedakan satu cabang dan gabungan', () => {
   );
 });
 
-test('workbook berisi header dan baris', () => {
-  const bytes = buildPurchaseWorkbook(toPurchaseRows(invoice, categories).map((row) => ({ ...row, branch: 'CIMANGGIS' })));
+test('workbook berisi header dan baris', async () => {
+  const bytes = await buildPurchaseWorkbook(
+    toPurchaseRows(invoice, categories).map((row) => ({ ...row, branch: 'CIMANGGIS' }))
+  );
   assert.ok(bytes instanceof Uint8Array);
   assert.equal(String.fromCharCode(bytes[0], bytes[1]), 'PK');
 
-  const xml = new TextDecoder().decode(bytes);
-  assert.match(xml, /name="Database"/);
-  assert.match(xml, /showGridLines="0"/);
-  assert.match(xml, /Nama Kategori Barang/);
-  assert.match(xml, /PI\.2026\.11\.00031/);
-  assert.match(xml, /CIMANGGIS/);
+  const files = readZip(bytes);
+  const sheet = files.get('xl/worksheets/sheet1.xml').text;
+  const strings = files.get('xl/sharedStrings.xml').text;
+
+  assert.match(files.get('xl/workbook.xml').text, /name="Database"/);
+  assert.match(sheet, /showGridLines="0"/);
+  assert.match(strings, /Nama Kategori Barang/);
+  assert.match(strings, /PI\.2026\.11\.00031/);
+  assert.match(strings, /CIMANGGIS/);
 });
 
-test('workbook memakai format tanggal dan shared strings seperti file contoh', () => {
-  const bytes = buildPurchaseWorkbook(
+test('workbook memakai format tanggal dan shared strings seperti file contoh', async () => {
+  const bytes = await buildPurchaseWorkbook(
     toPurchaseRows(invoice, categories).map((row, index) => ({ ...row, branch: index ? 'CEGER' : 'CIMANGGIS' }))
   );
-  const xml = new TextDecoder().decode(bytes);
+  const files = readZip(bytes);
+  const sheet = files.get('xl/worksheets/sheet1.xml');
 
-  assert.match(xml, /PartName="\/xl\/sharedStrings\.xml"/);
-  assert.match(xml, /formatCode="dd mmm yyyy"/);
-  assert.match(xml, /formatCode="d mmm yyyy"/);
-  assert.match(xml, /<c r="B2" s="5"><v>46343<\/v><\/c>/);
-  assert.match(xml, /<autoFilter ref="\$A\$1:\$J\$3"\/>/);
-  assert.doesNotMatch(xml, /inlineStr/);
+  assert.match(files.get('[Content_Types].xml').text, /PartName="\/xl\/sharedStrings\.xml"/);
+  assert.match(files.get('xl/styles.xml').text, /formatCode="dd mmm yyyy"/);
+  assert.match(files.get('xl/styles.xml').text, /formatCode="d mmm yyyy"/);
+  assert.match(sheet.text, /<c r="B2" s="5"><v>46343<\/v><\/c>/);
+  assert.match(sheet.text, /<autoFilter ref="\$A\$1:\$J\$3"\/>/);
+  assert.doesNotMatch(sheet.text, /inlineStr/);
+  assert.equal(sheet.method, 8);
 });
