@@ -11,6 +11,8 @@ import {
   buildJournalRows,
   calculateSettlement,
   classifyTransactions,
+  manualJournalToRows,
+  manualJournalTotals,
   selectFirstDate
 } from '../lib/journal-core.js';
 import {
@@ -93,6 +95,8 @@ const state = {
   accounts: null,
   documents: [],
   activeDocumentIndex: -1,
+  manualJournals: [],
+  journalEditId: null,
   manualTarget: '',
   inlineAccountActive: {},
   branchActiveIndex: 0,
@@ -1286,6 +1290,229 @@ function renderTransactionList() {
   `;
 }
 
+// ---------- jurnal manual (bukan dari mutasi bank) ----------
+
+function todayIsoDate() {
+  const now = new Date();
+  const pad = value => String(value).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+function accountDisplayText(code) {
+  const account = state.accounts?.accounts?.find(item => item.code === code);
+  return account ? accountLabel(account) : String(code || '');
+}
+
+function ensureDocumentForDate(date) {
+  const existing = state.documents.find(documentState => documentState.date === date);
+  if (existing) return existing;
+  const created = createDocumentState({ date });
+  created.manualOnly = true;
+  state.documents.push(created);
+  return created;
+}
+
+function pruneManualOnlyDocuments() {
+  const active = currentDocument();
+  state.documents = state.documents.filter(documentState =>
+    !documentState.manualOnly
+      || state.manualJournals.some(entry => entry.date === documentState.date)
+  );
+  if (!state.documents.length) {
+    state.activeDocumentIndex = -1;
+    return;
+  }
+  const index = state.documents.indexOf(active);
+  state.activeDocumentIndex = index >= 0 ? index : state.documents.length - 1;
+}
+
+function renderManualJournals() {
+  if (!els.manualJournalPanel) return;
+  const entries = [...state.manualJournals]
+    .sort((left, right) => String(left.date).localeCompare(String(right.date)));
+  els.manualJournalPanel.hidden = entries.length === 0;
+  if (!entries.length) {
+    els.manualJournalPanel.innerHTML = '';
+    return;
+  }
+
+  els.manualJournalPanel.innerHTML = `
+    <div class="jmanual__head">
+      <span>Jurnal manual</span>
+      <small>${entries.length} entri, ikut diekspor</small>
+    </div>
+    <ul class="jmanual__list">
+      ${entries.map(entry => {
+        const totals = manualJournalTotals(entry.lines);
+        return `<li class="jmanual__item">
+          <div class="jmanual__meta">
+            <span class="jmanual__date">${escapeHtml(displayDate(entry.date))}</span>
+            <span class="jmanual__memo">${escapeHtml(entry.memo || 'Jurnal manual')}</span>
+            <span class="jmanual__amount">${escapeHtml(formatRupiah(totals.debit))}</span>
+          </div>
+          <div class="jmanual__actions">
+            <button type="button" data-journal-edit="${escapeHtml(entry.id)}">Ubah</button>
+            <button type="button" class="jmanual__delete" data-journal-delete="${escapeHtml(entry.id)}">Hapus</button>
+          </div>
+        </li>`;
+      }).join('')}
+    </ul>`;
+}
+
+function fillJournalAccountOptions() {
+  if (!els.journalAccountOptions) return;
+  const accounts = state.accounts?.accounts ?? [];
+  els.journalAccountOptions.innerHTML = accounts
+    .filter(account => !account.isParent && !isKepalaAkun(account))
+    .map(account => `<option value="${escapeHtml(accountLabel(account))}"></option>`)
+    .join('');
+}
+
+function readJournalLinesFromEditor() {
+  return [...els.journalLines.querySelectorAll('.journal-line')].map(row => {
+    const account = selectedAccountFromValue(row.querySelector('.journal-line__account').value);
+    return {
+      accountCode: account?.code ?? '',
+      side: row.querySelector('.journal-line__side').value,
+      amount: parseManual(row.querySelector('.journal-line__amount').value)
+    };
+  });
+}
+
+function updateJournalTotals() {
+  if (!els.journalDebit) return;
+  const totals = manualJournalTotals(readJournalLinesFromEditor());
+  els.journalDebit.textContent = formatRupiah(totals.debit);
+  els.journalCredit.textContent = formatRupiah(totals.credit);
+
+  const difference = Math.round((totals.debit - totals.credit) * 100) / 100;
+  els.journalBalance.className = 'journal-balance';
+  if (totals.balanced) {
+    els.journalBalance.textContent = 'Seimbang';
+    els.journalBalance.classList.add('journal-balance--ok');
+  } else if (!totals.debit && !totals.credit) {
+    els.journalBalance.textContent = 'Isi nominal';
+  } else {
+    els.journalBalance.textContent = `Selisih ${formatRupiah(Math.abs(difference))}`;
+    els.journalBalance.classList.add('journal-balance--warn');
+  }
+}
+
+function renderJournalLines(lines) {
+  els.journalLines.innerHTML = lines.map((line, index) => `
+    <div class="journal-line">
+      <input class="journal-line__account" list="journalAccountOptions" autocomplete="off"
+        value="${escapeHtml(line.value ?? '')}" placeholder="Kode atau nama akun"
+        aria-label="Akun baris ${index + 1}">
+      <select class="journal-line__side" aria-label="Tipe baris ${index + 1}">
+        <option value="DB"${line.side === 'CR' ? '' : ' selected'}>Debit</option>
+        <option value="CR"${line.side === 'CR' ? ' selected' : ''}>Kredit</option>
+      </select>
+      <input class="journal-line__amount" inputmode="decimal" autocomplete="off"
+        value="${escapeHtml(line.amount ?? '')}" placeholder="0"
+        aria-label="Nominal baris ${index + 1}">
+      <button class="journal-line__remove" type="button" data-remove-journal-line="${index}"
+        aria-label="Hapus baris ${index + 1}"${lines.length <= 2 ? ' disabled' : ''}>×</button>
+    </div>
+  `).join('');
+  updateJournalTotals();
+}
+
+function journalEditorLines() {
+  return readJournalLinesFromEditor().map(line => ({
+    value: accountDisplayText(line.accountCode),
+    side: line.side,
+    amount: formatCopyAmount(line.amount)
+  }));
+}
+
+function addJournalLine() {
+  const lines = journalEditorLines();
+  const lastSide = lines.at(-1)?.side === 'DB' ? 'CR' : 'DB';
+  lines.push({ value: '', side: lastSide, amount: '' });
+  renderJournalLines(lines);
+  els.journalLines.querySelector('.journal-line:last-child .journal-line__account')?.focus();
+}
+
+function removeJournalLine(index) {
+  const lines = journalEditorLines();
+  if (lines.length <= 2) return;
+  lines.splice(index, 1);
+  renderJournalLines(lines);
+}
+
+function openJournalDialog(entry = null) {
+  if (!state.accounts) return;
+  state.journalEditId = entry?.id ?? null;
+  fillJournalAccountOptions();
+
+  els.journalDialogTitle.textContent = entry ? 'Ubah jurnal manual' : 'Jurnal manual';
+  els.journalDate.value = entry?.date || currentDocument()?.date || todayIsoDate();
+  els.journalMemo.value = entry?.memo || '';
+  els.journalError.hidden = true;
+  els.journalError.textContent = '';
+
+  const lines = entry?.lines?.length
+    ? entry.lines.map(line => ({
+        value: accountDisplayText(line.accountCode),
+        side: line.side,
+        amount: formatCopyAmount(line.amount)
+      }))
+    : [{ value: '', side: 'DB', amount: '' }, { value: '', side: 'CR', amount: '' }];
+
+  renderJournalLines(lines);
+  els.journalDialog.hidden = false;
+  els.journalDate.focus();
+}
+
+function closeJournalDialog() {
+  if (!els.journalDialog) return;
+  els.journalDialog.hidden = true;
+  state.journalEditId = null;
+  if (els.journalError) {
+    els.journalError.hidden = true;
+    els.journalError.textContent = '';
+  }
+}
+
+function saveJournalEntry() {
+  if (!state.accounts) return;
+  const lines = readJournalLinesFromEditor();
+  const entry = {
+    id: state.journalEditId || `jm-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    date: els.journalDate.value,
+    memo: els.journalMemo.value.trim(),
+    lines
+  };
+
+  try {
+    // Validasi memakai jalur yang sama dengan ekspor, jadi yang tampil di
+    // layar pasti yang akan masuk file.
+    manualJournalToRows(entry, state.accounts);
+  } catch (error) {
+    els.journalError.textContent = error.message;
+    els.journalError.hidden = false;
+    return;
+  }
+
+  const index = state.manualJournals.findIndex(item => item.id === entry.id);
+  if (index >= 0) state.manualJournals[index] = entry;
+  else state.manualJournals.push(entry);
+
+  ensureDocumentForDate(entry.date);
+  state.activeDocumentIndex = state.documents.findIndex(documentState => documentState.date === entry.date);
+  closeJournalDialog();
+  recompute();
+}
+
+function deleteManualJournal(id) {
+  const before = state.manualJournals.length;
+  state.manualJournals = state.manualJournals.filter(entry => entry.id !== id);
+  if (state.manualJournals.length === before) return;
+  pruneManualOnlyDocuments();
+  recompute();
+}
+
 function computeDocument(documentState) {
   const errors = [];
   for (const kind of settlementKinds) {
@@ -1297,15 +1524,29 @@ function computeDocument(documentState) {
     }
   }
 
+  const manualRows = [];
+  try {
+    if (state.accounts) {
+      for (const entry of state.manualJournals) {
+        if (entry.date !== documentState.date) continue;
+        manualRows.push(...manualJournalToRows(entry, state.accounts));
+      }
+    }
+  } catch (error) {
+    documentState.journalRows = [];
+    errors.push(error.message);
+    return errors;
+  }
+
   try {
     const ignored = new Set(documentState.ignoredSettlements || []);
     const settlements = settlementKinds.map(kind => ignored.has(kind) ? null : documentState.settlements[kind]).filter(Boolean);
     const pendingSettlements = settlements.filter(settlement => settlement.needsManualGross || settlement.gross === null || settlement.admin === null);
     errors.push(...pendingSettlements.map(settlement => `${settlement.kind.toUpperCase()} settlement is not valid yet.`));
-    documentState.journalRows = state.accounts && documentState.date
-      && !pendingSettlements.length
+    const statementRows = state.accounts && documentState.date && !pendingSettlements.length
       ? buildJournalRows({ date: documentState.date, accounts: state.accounts, settlements, manualEntries: documentState.manualEntries })
       : [];
+    documentState.journalRows = [...statementRows, ...manualRows];
   } catch (error) {
     documentState.journalRows = [];
     errors.push(error.message);
@@ -1337,7 +1578,13 @@ function render() {
   renderReviewLine('biayaAdmin', 'BIAYA ADMIN', els.biayaAdminReview);
   renderSaldoAkhir();
   renderTransactionList();
+  renderManualJournals();
   renderRolePanel();
+
+  els.manualJournalButton.disabled = !state.accounts;
+  els.manualJournalButton.title = state.accounts
+    ? 'Tambah jurnal manual'
+    : 'Pilih cabang dulu untuk memuat COA';
 
   const pendingManual = activeDocument ? documentHasPendingManual(activeDocument) : false;
 
@@ -1402,6 +1649,12 @@ function resetDocumentState() {
 
 function clearMutasi() {
   resetDocumentState();
+  // Jurnal manual bukan mutasi, jadi tidak ikut terhapus. Dokumen kosongnya
+  // dibuat ulang supaya tab tanggal dan ekspor tetap mengenali tanggal itu.
+  for (const date of new Set(state.manualJournals.map(entry => entry.date))) {
+    ensureDocumentForDate(date);
+  }
+  if (state.documents.length) state.activeDocumentIndex = 0;
   state.manualTarget = '';
   state.branch = '';
   state.accounts = null;
@@ -2713,6 +2966,33 @@ els.manualCancel.addEventListener('click', closeManualDialog);
 els.manualDialog.addEventListener('click', event => {
   if (event.target === els.manualDialog) closeManualDialog();
 });
+els.manualJournalButton.addEventListener('click', () => openJournalDialog());
+els.journalLines.addEventListener('input', updateJournalTotals);
+els.journalLines.addEventListener('change', updateJournalTotals);
+els.journalLines.addEventListener('click', event => {
+  const remove = event.target.closest('[data-remove-journal-line]');
+  if (remove) removeJournalLine(Number(remove.dataset.removeJournalLine));
+});
+els.journalAddLine.addEventListener('click', addJournalLine);
+els.journalSave.addEventListener('click', saveJournalEntry);
+els.journalCancel.addEventListener('click', closeJournalDialog);
+els.journalClose.addEventListener('click', closeJournalDialog);
+els.journalDialog.addEventListener('click', event => {
+  if (event.target === els.journalDialog) closeJournalDialog();
+});
+els.journalDialog.addEventListener('keydown', event => {
+  if (event.key === 'Escape') closeJournalDialog();
+});
+els.manualJournalPanel.addEventListener('click', event => {
+  const edit = event.target.closest('[data-journal-edit]');
+  if (edit) {
+    const entry = state.manualJournals.find(item => item.id === edit.dataset.journalEdit);
+    if (entry) openJournalDialog(entry);
+    return;
+  }
+  const remove = event.target.closest('[data-journal-delete]');
+  if (remove) deleteManualJournal(remove.dataset.journalDelete);
+});
 els.exportButton.addEventListener('click', handleExport);
 els.clearButton.addEventListener('click', clearMutasi);
 els.exportButton.addEventListener('pointerenter', prefetchExportLibrary);
@@ -2764,7 +3044,7 @@ function pageMarkup() {
       <a class="btn btn--quiet detail__back" href="#/"><span aria-hidden="true">&larr;</span> Kembali ke daftar laporan</a>
       <p class="detail__group">Kelompok ${escapeHtml(GROUPS.find(group => group.id === 'jurnal')?.title ?? 'Jurnal')}</p>
       <h1 class="detail__title" tabindex="-1">Jurnal BSI</h1>
-      <p class="detail__lede">Susun jurnal umum dari mutasi bank BSI, lalu unduh template impor Accurate. Statement tetap di browser.</p>
+      <p class="detail__lede">Susun jurnal umum dari mutasi bank BSI atau entri manual, lalu unduh template impor Accurate. Statement tetap di browser.</p>
     </div>
     <div class="detail__body">
       <div class="layout">
@@ -2803,6 +3083,14 @@ function pageMarkup() {
                   <path d="M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h.01M12 19h.01M16 19h.01"></path>
                 </svg>
               </a>
+              <button id="manualJournalButton" class="btn-icon" type="button" title="Tambah jurnal manual" aria-label="Tambah jurnal manual" disabled>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="12" y1="18" x2="12" y2="12"></line>
+                  <line x1="9" y1="15" x2="15" y2="15"></line>
+                </svg>
+              </button>
               <span class="toolbar-separator" aria-hidden="true"></span>
               <button id="clearButton" class="btn-icon btn-delete" type="button" title="Bersihkan mutasi" aria-label="Bersihkan mutasi" disabled>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -2862,6 +3150,7 @@ function pageMarkup() {
             </div>
             <div id="transactionList" class="transaction-list"></div>
           </div>
+          <div id="manualJournalPanel" class="jmanual" hidden></div>
         </section>
       </div>
     </div>
@@ -2888,6 +3177,37 @@ function pageMarkup() {
         </div>
       </section>
     </div>
+
+    <div id="journalDialog" class="manual-backdrop" hidden>
+      <section class="manual-sheet journal-sheet" role="dialog" aria-modal="true" aria-labelledby="journalDialogTitle">
+        <button id="journalClose" class="manual-close" type="button" aria-label="Tutup jurnal manual">×</button>
+        <h2 id="journalDialogTitle">Jurnal manual</h2>
+        <p class="journal-hint">Tidak berasal dari mutasi bank. Debit dan kredit harus seimbang.</p>
+        <div class="journal-head">
+          <label>
+            <span>Tanggal</span>
+            <input id="journalDate" type="date">
+          </label>
+          <label>
+            <span>Keterangan</span>
+            <input id="journalMemo" type="text" maxlength="120" placeholder="Contoh: Penyesuaian biaya listrik">
+          </label>
+        </div>
+        <div id="journalLines" class="journal-lines"></div>
+        <button id="journalAddLine" class="journal-add" type="button">Tambah baris</button>
+        <div class="journal-total">
+          <span>Debit <strong id="journalDebit">Rp 0</strong></span>
+          <span>Kredit <strong id="journalCredit">Rp 0</strong></span>
+          <span id="journalBalance" class="journal-balance">Isi nominal</span>
+        </div>
+        <p id="journalError" class="journal-error" hidden></p>
+        <div class="manual-actions">
+          <button id="journalCancel" class="btn-secondary" type="button">Batal</button>
+          <button id="journalSave" class="btn-primary" type="button">Simpan</button>
+        </div>
+      </section>
+    </div>
+    <datalist id="journalAccountOptions"></datalist>
 
     <dialog id="fullscreenDialog" class="fs-edit-dialog" aria-labelledby="fsTitle">
       <div class="fs-edit-panel">
@@ -2958,6 +3278,7 @@ export function disposeJournalPage() {
   uiController = null;
   coaToken += 1;
   closeManualDialog();
+  closeJournalDialog();
   if (els.fullscreenDialog?.open) els.fullscreenDialog.close();
   document.body.style.overflow = '';
   fsEditor = null;
@@ -2969,5 +3290,7 @@ export function disposeJournalPage() {
   state.accounts = null;
   state.documents = [];
   state.activeDocumentIndex = -1;
+  state.manualJournals = [];
+  state.journalEditId = null;
 }
 

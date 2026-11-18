@@ -723,7 +723,14 @@ Alurnya:
    **Abaikan** = nominal masuk dipakai apa adanya, biaya admin 0). Baris lain
    dijurnal manual; akunnya bisa dicari langsung di kolom **COA & memo** tanpa
    membuka dialog, atau dipecah beberapa akun lewat tombol **Jurnal…**.
-5. Unduh XLSX. Dua bentuk: **pisah header per kategori** (default) dan
+5. **Jurnal manual** untuk transaksi yang tidak berasal dari mutasi bank
+   (penyesuaian, akrual, koreksi). Tombol dokumen bersilang di toolbar membuka
+   form: tanggal, keterangan, lalu baris akun debit/kredit bebas dengan total
+   yang harus seimbang. Entri tersimpan per tanggal, tampil di panel **Jurnal
+   manual**, bisa diubah/dihapus, dan ikut ke file XLSX pada tanggalnya. Entri
+   ini tidak dihitung sebagai mutasi, jadi tidak memengaruhi kecocokan saldo
+   bank.
+6. Unduh XLSX. Dua bentuk: **pisah header per kategori** (default) dan
    **gabung satu header per tanggal**. File memakai sheet `Template Jurnal
    Umum` dengan tanggal serial Excel dan format `dd/mm/yyyy`, siap diimpor ke
    Accurate.

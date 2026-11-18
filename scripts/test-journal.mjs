@@ -17,6 +17,8 @@ import {
   classifyTransactions,
   groupTransactionsByDate,
   journalTotals,
+  manualJournalToRows,
+  manualJournalTotals,
   parseProportionInput,
   prepareExportRows,
   proportionShares,
@@ -335,6 +337,85 @@ test('split manual harus sama totalnya', () => {
       }]
     }),
     /Total split/i
+  );
+});
+
+test('jurnal manual bebas: baris debit dan kredit dari akun mana pun', () => {
+  const accounts = resolveAccounts({ branch: 'jatimulya', accounts: ACCOUNTS, roles: ROLES });
+  const rows = manualJournalToRows({
+    date: '2026-11-16',
+    memo: 'Penyesuaian listrik',
+    lines: [
+      { accountCode: '11010101', side: 'DB', amount: 250000 },
+      { accountCode: '11010203', side: 'CR', amount: 250000 }
+    ]
+  }, accounts);
+
+  assert.equal(rows[0][0], 'HEADER');
+  assert.equal(rows[0][2], '16/11/2026');
+  assert.equal(rows[0][4], 'Penyesuaian listrik');
+  assert.deepEqual(
+    rows.slice(1).map((row) => [row[1], row[3], row[4]]),
+    [['11010101', 'DEBIT', 250000], ['11010203', 'CREDIT', 250000]]
+  );
+  assert.equal(journalTotals(rows).balanced, true);
+});
+
+test('jurnal manual tanpa keterangan memakai memo bawaan', () => {
+  const accounts = resolveAccounts({ branch: 'jatimulya', accounts: ACCOUNTS, roles: ROLES });
+  const rows = manualJournalToRows({
+    date: '2026-11-16',
+    lines: [
+      { accountCode: '11010204', side: 'DB', amount: 1000 },
+      { accountCode: '11010203', side: 'CR', amount: 1000 }
+    ]
+  }, accounts);
+  assert.equal(rows[0][4], 'JURNAL MANUAL');
+});
+
+test('jurnal manual wajib seimbang', () => {
+  const accounts = resolveAccounts({ branch: 'jatimulya', accounts: ACCOUNTS, roles: ROLES });
+  assert.throws(
+    () => manualJournalToRows({
+      date: '2026-11-16',
+      lines: [
+        { accountCode: '11010101', side: 'DB', amount: 300000 },
+        { accountCode: '11010203', side: 'CR', amount: 200000 }
+      ]
+    }, accounts),
+    /tidak balance/i
+  );
+
+  const totals = manualJournalTotals([
+    { side: 'DB', amount: 300000 },
+    { side: 'CR', amount: 200000 }
+  ]);
+  assert.equal(totals.balanced, false);
+  assert.equal(totals.debit, 300000);
+  assert.equal(totals.credit, 200000);
+});
+
+test('jurnal manual menolak akun induk dan akun di luar COA', () => {
+  const accounts = resolveAccounts({ branch: 'jatimulya', accounts: ACCOUNTS, roles: ROLES });
+  assert.throws(
+    () => manualJournalToRows({
+      date: '2026-11-16',
+      lines: [
+        { accountCode: '110102', side: 'DB', amount: 1000 },
+        { accountCode: '11010203', side: 'CR', amount: 1000 }
+      ]
+    }, accounts),
+    /akun induk/i
+  );
+  assert.throws(
+    () => manualJournalToRows({
+      date: '2026-11-16',
+      lines: [
+        { accountCode: '999999', side: 'DB', amount: 1000 },
+        { accountCode: '11010203', side: 'CR', amount: 1000 }
+      ]
+    }, accounts),
+    /tidak ada di COA/i
   );
 });
 
