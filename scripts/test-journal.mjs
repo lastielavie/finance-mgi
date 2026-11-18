@@ -17,7 +17,9 @@ import {
   classifyTransactions,
   groupTransactionsByDate,
   journalTotals,
+  parseProportionInput,
   prepareExportRows,
+  proportionShares,
   resolveAccounts,
   settlementSummary,
   statementNet
@@ -359,4 +361,38 @@ test('deteksi peran: dua QRIS setara jadi ambigu', () => {
   assert.equal(detected.QRIS.code, null);
   assert.equal(detected.QRIS.confidence, 'low');
   assert.equal(detected.QRIS.candidates.length, 2);
+});
+
+// ---------- kalkulator proporsi (alat Calculator Pandora) ----------
+
+test('proporsi: baca tempelan bebas dan lewati judul serta total', () => {
+  const parsed = parseProportionInput(`*2 cabang >> mmt bsi*
+*xxxxx* per cabang
+
+Sewa tempat 1.000.000
+Listrik: 250.000
+Total 1.250.000`);
+  assert.equal(parsed.branches, 2);
+  assert.deepEqual(parsed.items.map((item) => item.name), ['Sewa tempat', 'Listrik']);
+  assert.equal(parsed.total, 1_250_000);
+});
+
+test('proporsi: baris terakhir menyerap pembulatan', () => {
+  const parsed = parseProportionInput(`3 cabang
+A 100.000
+B 100.000
+C 100.001`);
+  const { perBranch, shares } = proportionShares(parsed.items, parsed.total, parsed.branches);
+  assert.equal(perBranch, 100_001);
+  assert.deepEqual(shares.map((share) => share.share), [33_333, 33_333, 33_335]);
+  assert.equal(shares.reduce((sum, share) => sum + share.share, 0), perBranch);
+  assert.equal(shares[0].proportion.toFixed(2), '33.33');
+});
+
+test('proporsi: tanpa angka cabang dibagi satu', () => {
+  const parsed = parseProportionInput('Iklan 500.000');
+  assert.equal(parsed.branches, 1);
+  const { perBranch, shares } = proportionShares(parsed.items, parsed.total, parsed.branches);
+  assert.equal(perBranch, 500_000);
+  assert.equal(shares[0].share, 500_000);
 });

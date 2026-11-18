@@ -719,6 +719,12 @@ Setiap tanggal menampilkan penanda `balance`, `cocok mutasi` (perubahan bersih
 akun BSI Ops sama dengan mutasi), atau selisihnya. Baris yang belum dijurnal
 tidak ikut ke file sampai dijurnal manual atau dilewati.
 
+Tombol **kalkulator** di toolbar membuka alat bagi biaya bersama, sama seperti
+Calculator di Pandora: tempel daftar biaya (mis. `Sewa tempat 1.000.000`), tulis
+jumlah cabang di mana saja (`2 cabang`), lalu tiap baris dibagi rata. Baris
+terakhir menyerap selisih pembulatan supaya totalnya pas; nama dan nominal
+per cabang bisa disalin satu-satu atau sekaligus.
+
 Perintah yang menyertainya:
 
 ```powershell

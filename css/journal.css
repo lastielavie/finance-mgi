@@ -1951,3 +1951,347 @@
 @media (prefers-reduced-motion: reduce) {
   .journal .transaction-copy.is-copied { animation: none; }
 }
+
+/* ---------- kalkulator proporsi ----------
+   Alat bagi biaya bersama ke beberapa cabang, sama seperti Calculator di
+   Pandora. Dibuka dari tombol kalkulator di toolbar jurnal. */
+
+.journal .calc-dialog {
+  width: min(940px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(780px, calc(100vh - 40px));
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--green);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--text-main);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.journal .calc-dialog:not([open]) { display: none; }
+
+.journal .calc-dialog::backdrop { background: rgba(27, 26, 22, 0.42); }
+
+.journal .calc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 12px 10px 14px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.journal .calc-kicker {
+  margin: 0 0 2px;
+  color: var(--ink-soft);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.journal .calc-title {
+  margin: 0;
+  font-size: 1rem;
+  letter-spacing: -.03em;
+}
+
+.journal .calc-close {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.journal .calc-close:hover { background: var(--surface-hover); color: var(--ink); }
+
+.journal .calc-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 10px;
+  max-height: calc(100vh - 140px);
+  padding: 10px;
+  overflow: auto;
+}
+
+.journal .calc-body:not(.has-result) { grid-template-columns: minmax(0, 1fr); }
+
+.journal .calc-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 10px 11px 11px;
+  border: 1px solid var(--border-color);
+  border-radius: 0;
+  background: var(--surface);
+}
+
+.journal .calc-panel--result[hidden] { display: none; }
+
+.journal .calc-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 9px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.journal .calc-panel__title {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+
+.journal .calc-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.journal .calc-icon:hover { background: var(--surface-hover); color: var(--ink); }
+
+.journal .calc-icon.is-copied {
+  border-color: var(--green);
+  background: var(--green);
+  color: var(--accent-contrast);
+}
+
+.journal .calc-icon.is-copy-failed {
+  border-color: color-mix(in srgb, var(--clay) 55%, var(--border-color));
+  background: color-mix(in srgb, var(--clay) 12%, var(--surface));
+  color: var(--clay);
+}
+
+.journal .calc-label {
+  margin-bottom: 5px;
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.journal .calc-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 88px;
+  max-height: 50vh;
+  padding: 8px 10px;
+  overflow-y: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: 0;
+  background: var(--input-bg);
+  color: var(--text-main);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.55;
+  resize: none;
+  transition: height .15s ease;
+}
+
+.journal .calc-input::placeholder { color: color-mix(in srgb, var(--ink-soft) 70%, transparent); }
+
+.journal .calc-input:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: -1px;
+}
+
+.journal .calc-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 9px;
+}
+
+.journal .calc-summary__box {
+  padding: 8px 10px;
+  border: 1px solid var(--border-color);
+  background: var(--surface-hover);
+}
+
+.journal .calc-summary__title {
+  margin: 0 0 4px;
+  color: var(--ink-soft);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.journal .calc-summary__amount {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.journal .calc-summary__amount > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.journal .calc-copy {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--ink-soft);
+  cursor: pointer;
+  opacity: .8;
+}
+
+.journal .calc-copy:hover {
+  border-color: var(--green);
+  color: var(--green);
+  opacity: 1;
+}
+
+.journal .calc-copy.is-copied {
+  border-color: var(--green);
+  background: var(--green);
+  color: var(--accent-contrast);
+  opacity: 1;
+  animation: journal-copy-pop 200ms ease;
+}
+
+.journal .calc-copy.is-copy-failed {
+  border-color: color-mix(in srgb, var(--clay) 55%, var(--border-color));
+  background: color-mix(in srgb, var(--clay) 12%, var(--surface));
+  color: var(--clay);
+  opacity: 1;
+}
+
+.journal .calc-table-wrap {
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--border-color);
+}
+
+.journal .calc-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.journal .calc-table th {
+  padding: 7px 9px;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--surface-hover);
+  color: var(--ink-soft);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: .07em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.journal .calc-table td {
+  padding: 7px 9px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border-color) 55%, transparent);
+  font-size: 12px;
+  vertical-align: top;
+}
+
+.journal .calc-table tbody tr:last-child td { border-bottom: 0; }
+
+.journal .calc-table .is-right { text-align: right; }
+
+.journal .calc-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.journal .calc-name > span {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.journal .calc-original {
+  display: block;
+  margin-top: 1px;
+  color: var(--ink-soft);
+  font-size: 10.5px;
+}
+
+.journal .calc-prop {
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.journal .calc-share {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.journal .calc-share strong {
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.journal .calc-table tfoot td {
+  border-top: 2px solid var(--border-color);
+  border-bottom: 0;
+  background: var(--surface-hover);
+  font-weight: 800;
+}
+
+.journal .calc-foot-label {
+  font-size: 10px;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+
+.journal .calc-table tfoot strong {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .journal .calc-dialog {
+    width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+  }
+
+  .journal .calc-body { grid-template-columns: minmax(0, 1fr); }
+
+  .journal .calc-summary { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .journal .calc-copy.is-copied { animation: none; }
+}
