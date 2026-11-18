@@ -99,6 +99,18 @@ test('klasifikasi 16 Nov memisahkan QRIS, EDC, belanja, setoran, admin', () => {
   assert.equal(classified.belanja.reduce((sum, row) => sum + row.amount, 0), 7266500);
 });
 
+test('transfer masuk bertanggal tidak terbaca sebagai setoran EDC', () => {
+  const rows = parsePastedStatement([
+    '2026-11-17 02:21:00\tFT26321AAAA\t71702380614263204141310\tIDR\t356,400.00\t\tCR\t71,000,000.00',
+    '2026-11-17 15:40:00\tFT26321BBBB\t20261117W2U5MA2NA - TRF Dari - MFLASH BINTARA\tIDR\t2,160,000.00\t\tCR\t73,160,000.00'
+  ].join('\n'));
+  const classified = classifyTransactions(rows);
+  assert.equal(classified.edc.length, 1);
+  assert.equal(classified.edc[0].description, '71702380614263204141310');
+  assert.equal(classified.ignored.length, 1);
+  assert.equal(classified.ignored[0].description, '20261117W2U5MA2NA - TRF Dari - MFLASH BINTARA');
+});
+
 test('nominal gross dari statement BSI: EDC 1.345.000, QRIS 5.820.000', () => {
   const [, second] = groupTransactionsByDate(parsePastedStatement(PASTE));
   const classified = classifyTransactions(second.rows);
