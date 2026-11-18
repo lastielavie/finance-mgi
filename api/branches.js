@@ -1,4 +1,4 @@
-import { listBranches } from '../lib/accurate.js';
+import { listBranches, journalOnlySlugs } from '../lib/accurate.js';
 import { requireSession } from '../lib/auth.js';
 
 export default async function handler(req, res) {
@@ -15,6 +15,9 @@ export default async function handler(req, res) {
   const branches = listBranches({ includeJournalOnly: scope === 'jurnal' });
   res.status(200).json({
     branches,
+    // Apa yang benar-benar dibaca server dari ACCURATE_JOURNAL_ONLY_BRANCHES.
+    // Berguna saat env di Vercel salah tulis dan semua cabang jadi biasa.
+    journalOnlySlugs: [...journalOnlySlugs()],
     detail:
       branches.length === 0
         ? 'ACCURATE_BRANCHES belum diisi di environment Vercel.'

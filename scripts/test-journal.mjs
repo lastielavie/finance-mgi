@@ -30,7 +30,7 @@ import { parseBsiDocx } from '../lib/docx.js';
 import { buildJournalWorkbook, excelSerialFromDisplayDate, journalFileName } from '../lib/journal-export.js';
 import { readZipText } from '../lib/docx.js';
 import { detectRoles, findBranch, markParents } from '../lib/coa.js';
-import { listBranches } from '../lib/accurate.js';
+import { journalOnlySlugs, listBranches } from '../lib/accurate.js';
 
 const PASTE = `2026-11-15 02:38:00\tFT2631910FTB\\BNK\t71813163232263183813046\tIDR\t495,000.00\t\tCR\t71,168,443.71
 2026-11-15 11:00:00\tFT263196MPY9\\BNK\tTRF Dari - 009 - - NETZME KREASI INDONESIA TBK\tIDR\t6,387,606.00\t\tCR\t77,556,049.71
@@ -118,13 +118,15 @@ test('cabang khusus jurnal disembunyikan dari daftar umum', () => {
     journal: process.env.ACCURATE_JOURNAL_ONLY_BRANCHES
   };
   process.env.ACCURATE_BRANCHES =
-    'cimanggis:MFlash Cimanggis,mgi-lima:MGI LIMA,mflash-care:MFLASH CARE';
-  process.env.ACCURATE_JOURNAL_ONLY_BRANCHES = 'MGI-LIMA, mflash-care';
+    'cimanggis:MFlash Cimanggis,mgi-lima:MGI LIMA,mflash-care:MFLASH CARE,mflash-scrap:MFLASH SCRAP';
+  // Campur format: koma, titik koma, spasi, dan bagian ":Nama".
+  process.env.ACCURATE_JOURNAL_ONLY_BRANCHES = 'MGI-LIMA, mflash-care;mflash-scrap:MFLASH SCRAP';
   try {
+    assert.deepEqual([...journalOnlySlugs()], ['mgi-lima', 'mflash-care', 'mflash-scrap']);
     assert.deepEqual(listBranches().map((branch) => branch.id), ['cimanggis']);
 
     const all = listBranches({ includeJournalOnly: true });
-    assert.deepEqual(all.map((branch) => branch.id), ['cimanggis', 'mgi-lima', 'mflash-care']);
+    assert.deepEqual(all.map((branch) => branch.id), ['cimanggis', 'mgi-lima', 'mflash-care', 'mflash-scrap']);
     assert.equal(all[0].journalOnly, false);
     assert.equal(all[0].panelRoles, null);
     assert.equal(all[1].journalOnly, true);
@@ -132,6 +134,25 @@ test('cabang khusus jurnal disembunyikan dari daftar umum', () => {
     assert.equal(all[1].name, 'MGI LIMA');
     assert.equal(findBranch('mgi-lima')?.id, 'mgi-lima');
     assert.equal(findBranch('tidak-ada'), null);
+  } finally {
+    if (before.branches === undefined) delete process.env.ACCURATE_BRANCHES;
+    else process.env.ACCURATE_BRANCHES = before.branches;
+    if (before.journal === undefined) delete process.env.ACCURATE_JOURNAL_ONLY_BRANCHES;
+    else process.env.ACCURATE_JOURNAL_ONLY_BRANCHES = before.journal;
+  }
+});
+
+test('journal-only cocok lewat nama cabang juga', () => {
+  const before = {
+    branches: process.env.ACCURATE_BRANCHES,
+    journal: process.env.ACCURATE_JOURNAL_ONLY_BRANCHES
+  };
+  process.env.ACCURATE_BRANCHES = 'cimanggis:MFlash Cimanggis,mgi-lima:MGI LIMA';
+  process.env.ACCURATE_JOURNAL_ONLY_BRANCHES = 'MGI LIMA';
+  try {
+    const branches = listBranches({ includeJournalOnly: true });
+    assert.equal(branches.find((branch) => branch.id === 'mgi-lima').journalOnly, true);
+    assert.equal(branches.find((branch) => branch.id === 'cimanggis').journalOnly, false);
   } finally {
     if (before.branches === undefined) delete process.env.ACCURATE_BRANCHES;
     else process.env.ACCURATE_BRANCHES = before.branches;

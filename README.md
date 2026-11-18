@@ -87,7 +87,8 @@ Satu cabang sama dengan satu database Accurate. Tiga hal yang perlu dipisahkan:
 1. **Daftar cabang** ada di `ACCURATE_BRANCHES`, format `slug:Nama,slug:Nama`.
    Slug dipakai di URL dan nama variabel environment.
 2. **Cabang khusus Jurnal BSI** didaftarkan di
-   `ACCURATE_JOURNAL_ONLY_BRANCHES` (slug dipisah koma). Cabang itu tidak
+   `ACCURATE_JOURNAL_ONLY_BRANCHES` (slug dipisah koma; nama cabang juga
+   diterima). Cabang itu tidak
    muncul di pemilih laporan Invoice/Daily/Rekap dan tidak ikut sync, tetapi
    tetap ada di pemilih Jurnal BSI lewat `/api/branches?scope=jurnal`. Panel
    COA-nya hanya meminta `BSI_OPS` dan `ADMIN_BANK`.
