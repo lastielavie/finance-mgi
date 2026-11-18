@@ -22,6 +22,7 @@ import {
 import { parseBsiDocx } from '../lib/docx.js';
 import { buildJournalWorkbook } from '../lib/journal-export.js';
 import { ApiError, fetchBranches, fetchCoa, saveCoaRoles } from './api.js';
+import { GROUPS } from './data.js';
 
 const labels = { edc: 'EDC', qris: 'QRIS', belanja: 'BELANJA', setoranTunai: 'SETORAN TUNAI', biayaAdmin: 'BIAYA ADMIN' };
 const roleGroups = [
@@ -2571,12 +2572,14 @@ exportDropdown.addEventListener('click', event => {
 
 function pageMarkup() {
   return `<div class="journal">
-    <div class="jcard">
+    <div class="detail__head">
       <a class="btn btn--quiet detail__back" href="#/"><span aria-hidden="true">&larr;</span> Kembali ke daftar laporan</a>
-      <div class="jcard__head">
-        <h1 class="jcard__title" tabindex="-1">Jurnal BSI</h1>
-      </div>
-      <main class="layout">
+      <p class="detail__group">Kelompok ${escapeHtml(GROUPS.find(group => group.id === 'jurnal')?.title ?? 'Jurnal')}</p>
+      <h1 class="detail__title" tabindex="-1">Jurnal BSI</h1>
+      <p class="detail__lede">Susun jurnal umum dari mutasi bank BSI, lalu unduh template impor Accurate. Statement tetap di browser.</p>
+    </div>
+    <div class="detail__body">
+      <div class="layout">
         <section class="panel start-panel">
           <textarea id="rawInput" class="raw-input" spellcheck="false" placeholder="Tempel data mutasi bank di sini…"></textarea>
           <div class="upload-row">
@@ -2665,7 +2668,7 @@ function pageMarkup() {
             <div id="transactionList" class="transaction-list"></div>
           </div>
         </section>
-      </main>
+      </div>
     </div>
 
     <div id="manualDialog" class="manual-backdrop" hidden>
