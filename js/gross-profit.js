@@ -149,9 +149,11 @@ function pageMarkup() {
 
   return `<div class="gross-profit detail">
     <div class="detail__head">
-      <a class="btn btn--quiet detail__back" href="#/"><span aria-hidden="true">&larr;</span> Kembali ke daftar laporan</a>
       <p class="detail__group">Kelompok ${esc(groupTitle())}</p>
-      <h1 class="detail__title" tabindex="-1">Gross Profit</h1>
+      <div class="detail__topline">
+        <a class="detail__arrow" href="#/" aria-label="Kembali ke daftar laporan">&larr;</a>
+        <h1 class="detail__title" tabindex="-1">Gross Profit</h1>
+      </div>
       <p class="detail__lede">Jumlah Pendapatan (Gross) dan Laba Kotor (Profit) per cabang dari laporan Laba Rugi Accurate. Pilih rentang tanggal dan cabang, lalu unduh hasilnya sebagai XLSX dengan rekap terpisah per tanggal.</p>
     </div>
     <div class="detail__body">

@@ -102,9 +102,11 @@ function pageMarkup() {
 
   return `<div class="purchase detail">
     <div class="detail__head">
-      <a class="btn btn--quiet detail__back" href="#/"><span aria-hidden="true">&larr;</span> Kembali ke daftar laporan</a>
       <p class="detail__group">Kelompok ${esc(groupTitle())}</p>
-      <h1 class="detail__title" tabindex="-1">Faktur pembelian</h1>
+      <div class="detail__topline">
+        <a class="detail__arrow" href="#/" aria-label="Kembali ke daftar laporan">&larr;</a>
+        <h1 class="detail__title" tabindex="-1">Faktur pembelian</h1>
+      </div>
       <p class="detail__lede">Rincian item faktur pembelian dari Accurate. Pilih satu cabang atau beberapa cabang sekaligus; hasilnya bisa diunduh sebagai XLSX dengan kolom yang sama seperti laporan Accurate.</p>
     </div>
     <div class="detail__body">

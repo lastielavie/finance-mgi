@@ -531,6 +531,40 @@ button[disabled], .btn[disabled] { cursor: not-allowed; }
   margin-bottom: 14px;
 }
 
+/* Back arrow inline with title */
+.detail__topline {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-bottom: 2px;
+}
+
+.detail__arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-sm);
+  background: var(--paper-2);
+  color: var(--ink);
+  font-size: 16px;
+  text-decoration: none;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+  position: relative;
+  top: 2px;
+}
+.detail__arrow:hover {
+  border-color: var(--green);
+  color: var(--green);
+  background: var(--green-wash);
+}
+
+/* Hide masthead when inside a detail page */
+body.in-detail .masthead { display: none; }
+
 .detail__group {
   margin: 6px 0 4px;
   font-size: 12.5px;

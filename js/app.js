@@ -1049,9 +1049,11 @@ function renderDetail(id) {
 
   main.innerHTML = `<div class="detail">
     <div class="detail__head">
-      <a class="btn btn--quiet detail__back" href="${listHash()}"><span aria-hidden="true">&larr;</span> Kembali ke daftar laporan</a>
       <p class="detail__group">Kelompok ${esc(groupTitle(report.group))}</p>
-      <h1 class="detail__title" tabindex="-1">${esc(report.title)}</h1>
+      <div class="detail__topline">
+        <a class="detail__arrow" href="${listHash()}" aria-label="Kembali ke daftar laporan">&larr;</a>
+        <h1 class="detail__title" tabindex="-1">${esc(report.title)}</h1>
+      </div>
       <p class="detail__lede">${esc(report.summary)}</p>
     </div>
     <div class="detail__body">
@@ -1084,10 +1086,12 @@ function render() {
   }
 
   if (route.view === 'detail') {
+    document.body.classList.add('in-detail');
     const report = reportById(route.id);
     document.title = report ? `${report.title} · Finance MGI` : 'Laporan tidak ditemukan · Finance MGI';
     renderDetail(route.id);
   } else {
+    document.body.classList.remove('in-detail');
     document.title = 'Finance MGI · Daftar laporan';
     renderList();
   }
