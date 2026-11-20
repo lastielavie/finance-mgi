@@ -4,7 +4,8 @@ export const GROUPS = [
   { id: 'penjualan', title: 'Penjualan' },
   { id: 'pembelian', title: 'Pembelian' },
   { id: 'kas-bank', title: 'Kas & Bank' },
-  { id: 'jurnal', title: 'Jurnal' }
+  { id: 'jurnal', title: 'Jurnal' },
+  { id: 'laba-rugi', title: 'Laba Rugi' }
 ];
 
 export const REPORTS = [
@@ -81,6 +82,18 @@ export const REPORTS = [
     cadence: 'Harian',
     dateType: 'none',
     custom: 'journal',
+    branchPicker: true
+  },
+  {
+    id: 'gross-profit',
+    title: 'Gross Profit',
+    group: 'laba-rugi',
+    module: 'Laba Rugi',
+    summary: 'Pendapatan dan laba kotor per cabang dari laporan Laba Rugi Accurate, bisa diunduh sebagai XLSX.',
+    columns: ['Cabang', 'Gross', 'Profit'],
+    cadence: 'Harian',
+    dateType: 'range',
+    custom: 'gross-profit',
     branchPicker: true
   }
 ];

@@ -1,0 +1,178 @@
+/* Halaman Gross Profit.
+   Tema tetap krem/hijau/clay, sudut kotak, angka tabular. */
+
+.gross-profit {
+  padding-bottom: 24px;
+}
+
+.gross-profit__form {
+  margin-bottom: 18px;
+}
+
+.gross-profit .filters {
+  margin-bottom: 0;
+  border-bottom: 0;
+  padding: 0;
+}
+
+.gross-profit__shortcuts {
+  flex: 0 0 auto;
+  padding-bottom: 6px;
+}
+
+.gross-profit__status {
+  font-size: 13px;
+  color: var(--ink-soft);
+  align-self: center;
+}
+.gross-profit__status[data-tone='error'] { color: var(--clay); }
+
+/* Ringkasan hasil */
+.gross-profit__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 10px;
+  padding: 14px 0;
+  border-top: 1px solid var(--rule-strong);
+  border-bottom: 1px solid var(--rule);
+}
+
+.gross-profit__stat {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 150px;
+  padding: 8px 14px;
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--green);
+}
+
+.gross-profit__stat-label {
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  color: var(--ink-soft);
+}
+
+.gross-profit__stat-value {
+  font-family: var(--mono);
+  font-size: 18px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.gross-profit__download { margin-left: auto; align-self: center; }
+
+/* Status per cabang */
+.gross-profit__branches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gross-profit__branch {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 10px;
+  border: 1px solid var(--rule);
+  background: var(--paper-2);
+  font-size: 12.5px;
+}
+
+.gross-profit__branch-name {
+  font-weight: 600;
+}
+
+.gross-profit__branch-state {
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.gross-profit__branch--ok { border-color: var(--green); }
+.gross-profit__branch--ok .gross-profit__branch-state { color: var(--green); }
+
+.gross-profit__branch--error { border-color: var(--clay); background: #fbeee8; }
+.gross-profit__branch--error .gross-profit__branch-state { color: var(--clay); }
+
+.gross-profit__branch--skipped { border-style: dashed; }
+.gross-profit__branch--skipped .gross-profit__branch-state { color: var(--clay); }
+
+.gross-profit__branch--pending { opacity: 0.7; }
+
+.gross-profit__branch-note {
+  font-size: 11.5px;
+  color: var(--clay);
+}
+
+.gross-profit__loading { padding-top: 6px; }
+
+/* Catatan dan masalah */
+.gross-profit__note {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--rule-strong);
+  background: #fffdf7;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.gross-profit__note--error {
+  border-color: var(--clay);
+  background: #fbeee8;
+  color: var(--ink);
+}
+
+/* Tabel */
+.gross-profit__table-wrap {
+  margin-top: 12px;
+  overflow: auto;
+  border: 1px solid var(--rule);
+  background: var(--paper-2);
+}
+
+.gross-profit__table {
+  min-width: 560px;
+}
+
+.gross-profit__table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 9px 10px;
+  background: var(--green);
+  color: #fbfaf4;
+  border-bottom: 1px solid var(--green);
+  white-space: nowrap;
+}
+
+.gross-profit__table tbody td {
+  padding: 7px 10px;
+  vertical-align: top;
+}
+
+.gross-profit__table tbody tr:nth-child(even) { background: #faf7ec; }
+.gross-profit__table tbody tr:hover { background: var(--green-wash); }
+
+.gross-profit__table .gross-profit__num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-family: var(--mono);
+  white-space: nowrap;
+}
+
+.gross-profit__table .gross-profit__num--negative { color: var(--clay); }
+
+.gross-profit__branch-cell {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (max-width: 860px) {
+  .gross-profit__download { margin-left: 0; }
+  .gross-profit__table { min-width: 420px; }
+}

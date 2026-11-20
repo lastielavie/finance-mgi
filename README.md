@@ -6,9 +6,9 @@ Accurate.id sendiri yang disimpan di server. Frontend tidak pernah memegang API
 token, Signature Secret, atau App Key.
 
 Saat ini laporan penjualan (Faktur penjualan dan Faktur penjualan belum lunas),
-Faktur pembelian, Daily Kas & Bank, dan Jurnal BSI sudah dipetakan ke
-Accurate.id. Faktur pembelian menarik rincian item per cabang dan bisa digabung
-dari beberapa cabang dalam satu file XLSX.
+Faktur pembelian, Gross Profit, Daily Kas & Bank, dan Jurnal BSI sudah dipetakan
+ke Accurate.id. Faktur pembelian menarik rincian item per cabang dan bisa
+digabung dari beberapa cabang dalam satu file XLSX.
 
 ## Menjalankan
 
@@ -39,11 +39,12 @@ npx vercel dev
 | `login.html` | Halaman masuk satu password, tampil sebelum aplikasi terbuka |
 | `middleware.js` | Gerbang login di Vercel: halaman dialihkan ke `/login.html`, API tanpa sesi dijawab 401 |
 | `css/app.css` | Seluruh tampilan, termasuk breakpoint 860px dan 620px |
-| `js/data.js` | 6 laporan dalam 4 kelompok: judul, modul, ringkasan, kolom, frekuensi |
-| `js/api.js` | Panggilan `/branches`, `/report` (termasuk `report=purchase`), `/invoice`, `/invoices`, `/daily`, `/item-recap`, `/autosync`, dan `/coa`, termasuk pesan error |
+| `js/data.js` | 6 laporan dalam 5 kelompok: judul, modul, ringkasan, kolom, frekuensi |
+| `js/api.js` | Panggilan `/branches`, `/report` (termasuk `report=purchase` dan `report=gross-profit`), `/invoice`, `/invoices`, `/daily`, `/item-recap`, `/autosync`, dan `/coa`, termasuk pesan error |
 | `js/app.js` | Routing hash, filter kelompok, pencarian, pemilih cabang, filter tanggal, unduh XLSX, modal rincian faktur |
 | `js/journal.js` | Halaman Jurnal BSI: pilih cabang, peran akun, input DOCX/CSV/paste, review, ekspor template Accurate |
 | `js/purchase.js` | Halaman Faktur Pembelian: pilih cabang dan rentang tanggal, gabung hasil beberapa cabang, muat ulang cabang/faktur yang gagal, unduh XLSX |
+| `js/gross-profit.js` | Halaman Gross Profit: pilih cabang dan rentang tanggal, gabung Gross/Profit per cabang, unduh XLSX |
 | `lib/accurate.js` | Tanda tangan request, penemuan host, dan helper baca data per cabang |
 | `lib/fanout.js` | Pembatas konkurensi untuk menarik beberapa cabang sekaligus |
 | `lib/mapping.js` | Pemetaan laporan ke endpoint Accurate, saat ini dua laporan faktur penjualan |
@@ -53,6 +54,8 @@ npx vercel dev
 | `lib/invoice-export.js` | Workbook Faktur Penjualan + rincian item, satu sheet per cabang |
 | `lib/purchase.js` | Tarik daftar faktur pembelian, detail item per faktur (termasuk muat ulang per id), dan peta kategori barang per cabang |
 | `lib/purchase-export.js` | Workbook Faktur Pembelian format file Accurate: sheet `Database`, shared strings, lebar kolom tetap, tanggal dd mmm yyyy, autofilter, ZIP DEFLATE |
+| `lib/gross-profit.js` | Tarik laporan laba rugi per cabang, jumlahkan hanya akun anak: Gross (REVENUE) dan Profit (REVENUE - COST_OF_GOOD_SOLD) |
+| `lib/gross-profit-export.js` | Workbook Gross Profit: sheet `Gross Profit`, kolom Cabang/Gross/Profit, nominal dua desimal |
 | `lib/coa-map.js` | Mapping COA Kas & Bank lama; hanya jaring pengaman Daily sampai `coa_roles` terisi |
 | `lib/coa.js` | Tarik COA live per cabang, cache Postgres, deteksi dan simpan peran akun |
 | `lib/journal-core.js` | Klasifikasi mutasi, hitungan settlement, penyusunan baris jurnal, validasi akun |
@@ -68,7 +71,7 @@ npx vercel dev
 | `api/autosync.js` | `POST /api/autosync`, sinkron ringan saat web dibuka (sesi login, kunci 5 menit per cabang) |
 | `scripts/sync-backfill.mjs` | Backfill dan sync dari terminal tanpa batas durasi serverless |
 | `api/branches.js` | `GET /api/branches[?scope=jurnal]`, daftar cabang tanpa kredensial; `scope=jurnal` ikut menampilkan cabang khusus Jurnal BSI |
-| `api/report.js` | `GET /api/report?branch=&branches=&report=`, satu-satunya pintu data, termasuk `branch=*` dan `report=purchase` untuk rincian faktur pembelian (`ids=` memuat ulang faktur tertentu) |
+| `api/report.js` | `GET /api/report?branch=&branches=&report=`, satu-satunya pintu data, termasuk `branch=*`, `report=purchase` untuk rincian faktur pembelian (`ids=` memuat ulang faktur tertentu), dan `report=gross-profit` |
 | `api/invoice.js` | `GET /api/invoice?branch=&number=`, rincian item satu faktur |
 | `api/invoices.js` | `POST /api/invoices` dengan `{ branch, numbers }`, rincian hingga 50 faktur sekali jalan |
 | `api/daily.js` | `GET /api/daily?from=&to=&branches=`, uang masuk Kas & Bank per cabang per tanggal |
@@ -76,6 +79,7 @@ npx vercel dev
 | `scripts/coa-seed.mjs` | Isi `coa_roles` dari `lib/coa-map.js` sekali, supaya angka Daily tidak bergerak |
 | `scripts/test-journal.mjs` | Tes logika jurnal, parser statement, dan export (`node --test scripts/test-journal.mjs`) |
 | `scripts/test-purchase.mjs` | Tes pemetaan kolom, serial tanggal, nama file, dan workbook Faktur Pembelian |
+| `scripts/test-gross-profit.mjs` | Tes penjumlahan akun anak, nama file, dan workbook Gross Profit |
 | `scripts/check-accurate.mjs` | Uji API token, host database, dan satu endpoint dari terminal |
 | `serve.mjs` | Server pengujian lokal tanpa dependensi yang menjalankan frontend dan fungsi `/api` |
 
@@ -689,6 +693,24 @@ menampilkan:
 
 Berlaku untuk satu cabang maupun **Semua cabang**; cabang mengikuti blok tempat
 nomor faktur berada.
+
+## Gross Profit
+
+Laporan `gross-profit` (kelompok **Laba Rugi**) menarik
+`glaccount/get-pl-account-amount.do` per cabang untuk rentang tanggal yang
+dipilih. Hanya akun anak (`isParent: false`) yang dijumlahkan:
+
+- **Gross** = jumlah akun `REVENUE` (Jumlah Pendapatan).
+- **Profit** = Gross - jumlah akun `COST_OF_GOOD_SOLD` (LABA KOTOR).
+
+Akun induk tidak ikut dijumlahkan karena nilainya sudah mencakup anaknya.
+`EXPENSE`, `OTHER_EXPENSE`, dan `OTHER_INCOME` tidak dipakai karena bukan
+bagian laba kotor.
+
+Halaman memanggil `GET /api/report?report=gross-profit&branch=&from=&to=` per
+cabang, menggabungkan hasilnya menjadi tabel `Cabang | Gross | Profit`, lalu
+mengunduh XLSX dengan tiga kolom yang sama dan nominal dua desimal
+(`#,##0.00`). Cabang tanpa kredensial dilewati dan dicatat di halaman.
 
 ## Jurnal BSI
 

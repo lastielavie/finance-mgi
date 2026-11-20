@@ -8,6 +8,7 @@ import {
   parseInvoiceIdsParam,
   MAX_RETRY_INVOICE_IDS
 } from '../lib/purchase.js';
+import { fetchGrossProfit } from '../lib/gross-profit.js';
 import { requireSession } from '../lib/auth.js';
 
 const FANOUT_LIMIT = 4;
@@ -164,6 +165,65 @@ async function handlePurchase(req, res) {
   }
 }
 
+// Gross Profit menarik satu laporan laba rugi per cabang. Cabang khusus Jurnal
+// BSI tetap punya database Accurate, jadi ikut dicari di sini.
+async function handleGrossProfit(req, res) {
+  const from = parseIsoDate(req.query.from);
+  const to = parseIsoDate(req.query.to);
+
+  if (!from || !to) {
+    res.status(400).json({
+      error: 'DATE_INVALID',
+      detail: 'Parameter from dan to harus tanggal YYYY-MM-DD yang valid.'
+    });
+    return;
+  }
+
+  if (from > to) {
+    res.status(400).json({ error: 'DATE_ORDER', detail: 'Tanggal awal tidak boleh melewati tanggal akhir.' });
+    return;
+  }
+
+  const requested = String(req.query.branch ?? '').trim();
+  if (!requested) {
+    res.status(400).json({ error: 'BRANCH_REQUIRED', detail: 'Sertakan parameter branch.' });
+    return;
+  }
+
+  const branch = listBranches({ includeJournalOnly: true }).find((item) => item.id === requested);
+  if (!branch) {
+    res.status(404).json({
+      error: 'BRANCH_NOT_FOUND',
+      detail: `Cabang "${requested}" tidak ada di ACCURATE_BRANCHES.`
+    });
+    return;
+  }
+
+  if (!branch.configured) {
+    res.status(409).json({
+      error: 'BRANCH_NOT_CONFIGURED',
+      detail: `Cabang "${branch.name}" belum punya kredensial lengkap di environment.`
+    });
+    return;
+  }
+
+  try {
+    const session = await getSession(branch.id);
+    const summary = await fetchGrossProfit(session, { from, to });
+
+    res.status(200).json({
+      branch: { id: branch.id, name: branch.name },
+      from,
+      to,
+      ...summary
+    });
+  } catch (error) {
+    const status = error instanceof ApiError && error.code === 'BRANCH_NOT_CONFIGURED' ? 409 : 502;
+    const { code, message, detail } = describeError(error);
+    res.status(status).json({ error: code, message, detail });
+  }
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
 
@@ -177,6 +237,11 @@ export default async function handler(req, res) {
   // Faktur pembelian punya bentuk balasan sendiri, jadi ditangani terpisah.
   if (String(req.query.report ?? '').trim() === 'purchase') {
     await handlePurchase(req, res);
+    return;
+  }
+
+  if (String(req.query.report ?? '').trim() === 'gross-profit') {
+    await handleGrossProfit(req, res);
     return;
   }
 

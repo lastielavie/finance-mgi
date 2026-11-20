@@ -260,6 +260,40 @@ export async function fetchPurchase(branchId, from, to, { ids = [] } = {}) {
   throw new ApiError('ACCURATE_UNKNOWN', 'Gagal menarik faktur pembelian.', 'Percobaan ulang habis.');
 }
 
+export async function fetchGrossProfit(branchId, from, to) {
+  if (!connection.configured || !connection.baseUrl) {
+    throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
+  }
+
+  const params = new URLSearchParams({ report: 'gross-profit', branch: branchId, from, to });
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const response = await fetch(`${connection.baseUrl}/report?${params}`, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(45_000)
+      });
+
+      if (!response.ok) throw await readError(response);
+
+      const payload = await response.json();
+      return {
+        branch: payload.branch ?? { id: branchId, name: branchId },
+        from: payload.from ?? from,
+        to: payload.to ?? to,
+        gross: Number(payload.gross ?? 0),
+        cogs: Number(payload.cogs ?? 0),
+        profit: Number(payload.profit ?? 0)
+      };
+    } catch (error) {
+      if (!isTransient(error) || attempt === 1) throw error;
+      await sleep(500);
+    }
+  }
+
+  throw new ApiError('ACCURATE_UNKNOWN', 'Gagal menarik Gross Profit.', 'Percobaan ulang habis.');
+}
+
 export async function fetchCoa(branchId, { refresh = false } = {}) {
   if (!connection.configured || !connection.baseUrl) {
     throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
