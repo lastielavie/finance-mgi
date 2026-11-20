@@ -10,11 +10,13 @@ import { GROUPS } from './data.js';
 import { buildGrossProfitWorkbook, grossProfitFileName } from '../lib/gross-profit-export.js';
 
 const BRANCH_CONCURRENCY = 6;
+// Kunci yang sama dengan halaman laporan lain, supaya pilihan cabang yang
+// disimpan di Gross Profit bisa dimuat di halaman mana pun.
+const BRANCHES_PREF_KEY = 'finance-mgi.branches';
 
 const state = {
   branches: [],
-  from: '',
-  to: '',
+  date: '',
   status: 'idle',
   statusText: '',
   groups: [],
@@ -23,6 +25,35 @@ const state = {
 
 let els = {};
 let uiController = null;
+
+function readStoredBranches() {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(BRANCHES_PREF_KEY) ?? 'null');
+    return Array.isArray(parsed) ? parsed.map(String) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveStoredBranches(ids) {
+  const unique = [...new Set((ids ?? []).map(String))];
+  try {
+    if (unique.length) window.localStorage.setItem(BRANCHES_PREF_KEY, JSON.stringify(unique));
+    else window.localStorage.removeItem(BRANCHES_PREF_KEY);
+  } catch {
+    // localStorage diblokir: pilihan tetap jalan untuk sesi ini.
+  }
+}
+
+function flashButton(button, text) {
+  if (!button) return;
+  if (!button.dataset.originalText) button.dataset.originalText = button.textContent;
+  button.textContent = text;
+  clearTimeout(button._flashTimer);
+  button._flashTimer = setTimeout(() => {
+    button.textContent = button.dataset.originalText;
+  }, 1500);
+}
 
 const esc = (value) =>
   String(value ?? '')
@@ -46,10 +77,8 @@ const formatMoney = (value) => {
   }).format(number);
 };
 
-function defaultRange() {
-  const today = new Date();
-  const first = new Date(today.getFullYear(), today.getMonth(), 1);
-  return { from: isoLocal(first), to: isoLocal(today) };
+function defaultDate() {
+  return isoLocal(new Date());
 }
 
 async function runLimited(items, limit, worker) {
@@ -88,31 +117,25 @@ function branchOptionsMarkup() {
 }
 
 function pageMarkup() {
-  const range = defaultRange();
-  state.from = range.from;
-  state.to = range.to;
+  const date = defaultDate();
+  state.date = date;
 
   return `<div class="gross-profit detail">
     <div class="detail__head">
       <a class="btn btn--quiet detail__back" href="#/"><span aria-hidden="true">&larr;</span> Kembali ke daftar laporan</a>
       <p class="detail__group">Kelompok ${esc(groupTitle())}</p>
       <h1 class="detail__title" tabindex="-1">Gross Profit</h1>
-      <p class="detail__lede">Jumlah Pendapatan (Gross) dan Laba Kotor (Profit) per cabang dari laporan Laba Rugi Accurate. Pilih rentang tanggal dan cabang, lalu unduh hasilnya sebagai XLSX.</p>
+      <p class="detail__lede">Jumlah Pendapatan (Gross) dan Laba Kotor (Profit) per cabang dari laporan Laba Rugi Accurate. Pilih satu tanggal dan cabang, lalu unduh hasilnya sebagai XLSX.</p>
     </div>
     <div class="detail__body">
       <form class="panel gross-profit__form" id="gross-profit-form" novalidate>
         <div class="filters">
           <div class="field field--date">
-            <label class="field__label" for="gross-profit-from">Dari tanggal</label>
-            <input class="field__input" type="date" id="gross-profit-from" name="from" value="${esc(range.from)}">
-          </div>
-          <div class="field field--date">
-            <label class="field__label" for="gross-profit-to">Sampai tanggal</label>
-            <input class="field__input" type="date" id="gross-profit-to" name="to" value="${esc(range.to)}">
+            <label class="field__label" for="gross-profit-date">Per tanggal</label>
+            <input class="field__input" type="date" id="gross-profit-date" name="date" value="${esc(date)}">
           </div>
           <div class="filters__actions gross-profit__shortcuts">
             <button type="button" class="btn btn--quiet btn--small" data-action="today">Hari ini</button>
-            <button type="button" class="btn btn--quiet btn--small" data-action="month">Bulan ini</button>
           </div>
           <div class="field field--wide">
             <span class="field__label">Cabang</span>
@@ -120,12 +143,14 @@ function pageMarkup() {
             <div class="branch-picker__actions">
               <button type="button" class="btn btn--quiet btn--small" data-action="select-all">Pilih semua</button>
               <button type="button" class="btn btn--quiet btn--small" data-action="clear">Kosongkan</button>
+              <button type="button" class="btn btn--quiet btn--small" data-action="save-branches">Simpan</button>
+              <button type="button" class="btn btn--quiet btn--small" data-action="load-branches">Muat tersimpan</button>
             </div>
           </div>
           <div class="filters__actions">
             <button type="submit" class="btn" id="gross-profit-run">Tarik data</button>
             <button type="button" class="btn btn--quiet" id="gross-profit-export" disabled>Unduh XLSX</button>
-            <span class="gross-profit__status" id="gross-profit-status" role="status" aria-live="polite">Pilih cabang dan tanggal, lalu tarik data.</span>
+            <span class="gross-profit__status" id="gross-profit-status" role="status" aria-live="polite">Pilih tanggal dan cabang, lalu tarik data.</span>
           </div>
         </div>
       </form>
@@ -236,7 +261,7 @@ function summaryMarkup() {
 function tableMarkup() {
   const rows = allRows();
   if (!rows.length) {
-    return `<div class="state"><p class="state__title">Tidak ada data</p><p class="state__text">Tidak ada cabang yang berhasil ditarik pada rentang tanggal ini.</p></div>`;
+    return `<div class="state"><p class="state__title">Tidak ada data</p><p class="state__text">Tidak ada cabang yang berhasil ditarik pada tanggal ini.</p></div>`;
   }
 
   const body = rows
@@ -261,7 +286,7 @@ function tableMarkup() {
 
 function outputMarkup() {
   if (state.status === 'idle') {
-    return `<div class="state"><p class="state__title">Belum ada data</p><p class="state__text">Pilih rentang tanggal dan cabang, lalu tekan Tarik data. Gross adalah Jumlah Pendapatan, Profit adalah Laba Kotor.</p></div>`;
+    return `<div class="state"><p class="state__title">Belum ada data</p><p class="state__text">Pilih tanggal dan cabang, lalu tekan Tarik data. Gross adalah Jumlah Pendapatan, Profit adalah Laba Kotor.</p></div>`;
   }
 
   if (state.status === 'loading') {
@@ -298,26 +323,20 @@ function paintProgress() {
 
 function readForm() {
   return {
-    from: els.from.value,
-    to: els.to.value,
+    date: els.date.value,
     branches: selectedIds()
   };
 }
 
-function setRange(from, to) {
-  els.from.value = from;
-  els.to.value = to;
+function setDate(date) {
+  els.date.value = date;
 }
 
 async function pull() {
-  const { from, to, branches } = readForm();
+  const { date, branches } = readForm();
 
-  if (!from || !to) {
-    setStatus('Lengkapi tanggal dari dan sampai.', 'error');
-    return;
-  }
-  if (from > to) {
-    setStatus('Tanggal awal tidak boleh melewati tanggal akhir.', 'error');
+  if (!date) {
+    setStatus('Lengkapi tanggal laporan.', 'error');
     return;
   }
   if (!branches.length) {
@@ -326,8 +345,7 @@ async function pull() {
   }
 
   const runId = ++state.runId;
-  state.from = from;
-  state.to = to;
+  state.date = date;
   state.status = 'loading';
   state.groups = state.branches
     .filter((branch) => branches.includes(branch.id))
@@ -362,7 +380,7 @@ async function pull() {
       paintProgress();
 
       try {
-        const data = await fetchGrossProfit(group.id, from, to);
+        const data = await fetchGrossProfit(group.id, date, date);
         if (runId !== state.runId) return;
         group.status = 'ok';
         group.gross = data.gross;
@@ -420,8 +438,8 @@ async function download() {
     // cabang yang dicentang (cabang tanpa kredensial dilewati).
     link.download = grossProfitFileName({
       branches: state.groups.filter((group) => group.status === 'ok').map((group) => group.id),
-      from: state.from,
-      to: state.to
+      from: state.date,
+      to: state.date
     });
     document.body.appendChild(link);
     link.click();
@@ -448,15 +466,34 @@ function bindEvents(container, signal) {
       const action = trigger.dataset.action;
 
       if (action === 'today') {
-        const today = isoLocal(new Date());
-        setRange(today, today);
-      }
-      if (action === 'month') {
-        const range = defaultRange();
-        setRange(range.from, range.to);
+        setDate(defaultDate());
       }
       if (action === 'select-all') setAll(true);
       if (action === 'clear') setAll(false);
+      if (action === 'save-branches') {
+        const selected = selectedIds();
+        if (!selected.length) {
+          alert('Pilih minimal satu cabang sebelum disimpan.');
+          return;
+        }
+        saveStoredBranches(selected);
+        flashButton(trigger, 'Tersimpan');
+      }
+      if (action === 'load-branches') {
+        const saved = readStoredBranches();
+        const inputs = [...els.branches.querySelectorAll('input[name="branches"]')];
+        const valid = new Set((saved ?? []).filter((id) => inputs.some((input) => input.value === id)));
+
+        if (!valid.size) {
+          alert('Belum ada pilihan cabang tersimpan yang cocok.');
+          return;
+        }
+
+        inputs.forEach((input) => {
+          input.checked = valid.has(input.value);
+        });
+        flashButton(trigger, 'Dimuat');
+      }
       if (action === 'download') download();
     },
     { signal }
@@ -477,8 +514,7 @@ function bindEvents(container, signal) {
 function mountEls(container) {
   els = {
     form: container.querySelector('#gross-profit-form'),
-    from: container.querySelector('#gross-profit-from'),
-    to: container.querySelector('#gross-profit-to'),
+    date: container.querySelector('#gross-profit-date'),
     branches: container.querySelector('#gross-profit-branches'),
     status: container.querySelector('#gross-profit-status'),
     run: container.querySelector('#gross-profit-run'),
@@ -526,6 +562,7 @@ export function disposeGrossProfitPage() {
   els = {};
   state.branches = [];
   state.groups = [];
+  state.date = '';
   state.status = 'idle';
   state.statusText = '';
 }

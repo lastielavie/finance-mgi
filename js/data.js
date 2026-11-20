@@ -89,10 +89,10 @@ export const REPORTS = [
     title: 'Gross Profit',
     group: 'laba-rugi',
     module: 'Laba Rugi',
-    summary: 'Pendapatan dan laba kotor per cabang dari laporan Laba Rugi Accurate, bisa diunduh sebagai XLSX.',
+    summary: 'Pendapatan dan laba kotor per cabang pada satu tanggal dari laporan Laba Rugi Accurate, bisa diunduh sebagai XLSX.',
     columns: ['Cabang', 'Gross', 'Profit'],
     cadence: 'Harian',
-    dateType: 'range',
+    dateType: 'single',
     custom: 'gross-profit',
     branchPicker: true
   }

@@ -44,7 +44,7 @@ npx vercel dev
 | `js/app.js` | Routing hash, filter kelompok, pencarian, pemilih cabang, filter tanggal, unduh XLSX, modal rincian faktur |
 | `js/journal.js` | Halaman Jurnal BSI: pilih cabang, peran akun, input DOCX/CSV/paste, review, ekspor template Accurate |
 | `js/purchase.js` | Halaman Faktur Pembelian: pilih cabang dan rentang tanggal, gabung hasil beberapa cabang, muat ulang cabang/faktur yang gagal, unduh XLSX |
-| `js/gross-profit.js` | Halaman Gross Profit: pilih cabang dan rentang tanggal, gabung Gross/Profit per cabang, unduh XLSX |
+| `js/gross-profit.js` | Halaman Gross Profit: pilih satu tanggal dan cabang (bisa disimpan/dimuat), gabung Gross/Profit per cabang, unduh XLSX |
 | `lib/accurate.js` | Tanda tangan request, penemuan host, dan helper baca data per cabang |
 | `lib/fanout.js` | Pembatas konkurensi untuk menarik beberapa cabang sekaligus |
 | `lib/mapping.js` | Pemetaan laporan ke endpoint Accurate, saat ini dua laporan faktur penjualan |
@@ -697,7 +697,7 @@ nomor faktur berada.
 ## Gross Profit
 
 Laporan `gross-profit` (kelompok **Laba Rugi**) menarik
-`glaccount/get-pl-account-amount.do` per cabang untuk rentang tanggal yang
+`glaccount/get-pl-account-amount.do` per cabang untuk satu tanggal yang
 dipilih. Hanya akun anak (`isParent: false`) yang dijumlahkan:
 
 - **Gross** = jumlah akun `REVENUE` (Jumlah Pendapatan).
@@ -708,9 +708,11 @@ Akun induk tidak ikut dijumlahkan karena nilainya sudah mencakup anaknya.
 bagian laba kotor.
 
 Halaman memanggil `GET /api/report?report=gross-profit&branch=&from=&to=` per
-cabang, menggabungkan hasilnya menjadi tabel `Cabang | Gross | Profit`, lalu
-mengunduh XLSX dengan tiga kolom yang sama dan nominal dua desimal
-(`#,##0.00`). Cabang tanpa kredensial dilewati dan dicatat di halaman.
+cabang dengan tanggal yang sama untuk `from` dan `to`, menggabungkan hasilnya
+menjadi tabel `Cabang | Gross | Profit`, lalu mengunduh XLSX dengan tiga kolom
+yang sama dan nominal dua desimal (`#,##0.00`). Pilihan cabang bisa disimpan
+dan dimuat kembali lewat tombol **Simpan** / **Muat tersimpan**, sama seperti
+laporan lain. Cabang tanpa kredensial dilewati dan dicatat di halaman.
 
 ## Jurnal BSI
 
