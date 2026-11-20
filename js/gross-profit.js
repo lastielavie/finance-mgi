@@ -1,6 +1,6 @@
 // Halaman Gross Profit: tarik Jumlah Pendapatan dan Laba Kotor per cabang dari
-// laporan Laba Rugi Accurate, tampilkan sebagai Cabang | Gross | Profit, lalu
-// unduh XLSX dengan bentuk yang sama.
+// laporan Laba Rugi Accurate, tampilkan rekap terpisah per tanggal sebagai
+// Cabang | Gross | Profit, lalu unduh XLSX dengan satu sheet per tanggal.
 //
 // Penarikan dilakukan per cabang, lalu hasilnya digabung di browser. Cabang
 // tanpa kredensial dilewati, bukan menggagalkan seluruh tarikan.
@@ -10,13 +10,31 @@ import { GROUPS } from './data.js';
 import { buildGrossProfitWorkbook, grossProfitFileName } from '../lib/gross-profit-export.js';
 
 const BRANCH_CONCURRENCY = 6;
+// Sama dengan lib/gross-profit.js: satu tanggal = satu panggilan Accurate.
+const MAX_RANGE_DAYS = 31;
 // Kunci yang sama dengan halaman laporan lain, supaya pilihan cabang yang
 // disimpan di Gross Profit bisa dimuat di halaman mana pun.
 const BRANCHES_PREF_KEY = 'finance-mgi.branches';
 
+const MONTHS = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember'
+];
+
 const state = {
   branches: [],
-  date: '',
+  from: '',
+  to: '',
   status: 'idle',
   statusText: '',
   groups: [],
@@ -77,8 +95,16 @@ const formatMoney = (value) => {
   }).format(number);
 };
 
-function defaultDate() {
-  return isoLocal(new Date());
+function formatDate(iso) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? ''));
+  if (!match) return String(iso ?? '');
+  return `${Number(match[3])} ${MONTHS[Number(match[2]) - 1] ?? ''} ${match[1]}`;
+}
+
+function defaultRange() {
+  const today = new Date();
+  const first = new Date(today.getFullYear(), today.getMonth(), 1);
+  return { from: isoLocal(first), to: isoLocal(today) };
 }
 
 async function runLimited(items, limit, worker) {
@@ -117,25 +143,31 @@ function branchOptionsMarkup() {
 }
 
 function pageMarkup() {
-  const date = defaultDate();
-  state.date = date;
+  const range = defaultRange();
+  state.from = range.from;
+  state.to = range.to;
 
   return `<div class="gross-profit detail">
     <div class="detail__head">
       <a class="btn btn--quiet detail__back" href="#/"><span aria-hidden="true">&larr;</span> Kembali ke daftar laporan</a>
       <p class="detail__group">Kelompok ${esc(groupTitle())}</p>
       <h1 class="detail__title" tabindex="-1">Gross Profit</h1>
-      <p class="detail__lede">Jumlah Pendapatan (Gross) dan Laba Kotor (Profit) per cabang dari laporan Laba Rugi Accurate. Pilih satu tanggal dan cabang, lalu unduh hasilnya sebagai XLSX.</p>
+      <p class="detail__lede">Jumlah Pendapatan (Gross) dan Laba Kotor (Profit) per cabang dari laporan Laba Rugi Accurate. Pilih rentang tanggal dan cabang, lalu unduh hasilnya sebagai XLSX dengan rekap terpisah per tanggal.</p>
     </div>
     <div class="detail__body">
       <form class="panel gross-profit__form" id="gross-profit-form" novalidate>
         <div class="filters">
           <div class="field field--date">
-            <label class="field__label" for="gross-profit-date">Per tanggal</label>
-            <input class="field__input" type="date" id="gross-profit-date" name="date" value="${esc(date)}">
+            <label class="field__label" for="gross-profit-from">Dari tanggal</label>
+            <input class="field__input" type="date" id="gross-profit-from" name="from" value="${esc(range.from)}">
+          </div>
+          <div class="field field--date">
+            <label class="field__label" for="gross-profit-to">Sampai tanggal</label>
+            <input class="field__input" type="date" id="gross-profit-to" name="to" value="${esc(range.to)}">
           </div>
           <div class="filters__actions gross-profit__shortcuts">
             <button type="button" class="btn btn--quiet btn--small" data-action="today">Hari ini</button>
+            <button type="button" class="btn btn--quiet btn--small" data-action="month">Bulan ini</button>
           </div>
           <div class="field field--wide">
             <span class="field__label">Cabang</span>
@@ -150,7 +182,7 @@ function pageMarkup() {
           <div class="filters__actions">
             <button type="submit" class="btn" id="gross-profit-run">Tarik data</button>
             <button type="button" class="btn btn--quiet" id="gross-profit-export" disabled>Unduh XLSX</button>
-            <span class="gross-profit__status" id="gross-profit-status" role="status" aria-live="polite">Pilih tanggal dan cabang, lalu tarik data.</span>
+            <span class="gross-profit__status" id="gross-profit-status" role="status" aria-live="polite">Pilih rentang tanggal dan cabang, lalu tarik data.</span>
           </div>
         </div>
       </form>
@@ -159,19 +191,49 @@ function pageMarkup() {
   </div>`;
 }
 
-function allRows() {
-  return state.groups
-    .filter((group) => group.status === 'ok')
-    .map((group) => ({
-      branch: group.name,
-      gross: group.gross,
-      profit: group.profit,
-      cogs: group.cogs
-    }));
-}
-
 function selectedIds() {
   return [...els.branches.querySelectorAll('input[name="branches"]:checked')].map((input) => input.value);
+}
+
+// Rekap terpisah per tanggal: satu bagian untuk tiap tanggal yang punya angka,
+// berisi baris semua cabang yang berhasil ditarik.
+function daySections() {
+  const dates = enumerateDates(state.from, state.to);
+  const ok = state.groups.filter((group) => group.status === 'ok');
+
+  return dates
+    .map((date) => {
+      const rows = ok
+        .map((group) => {
+          const day = (group.days ?? []).find((item) => item.date === date);
+          return {
+            branch: group.name,
+            gross: Number(day?.gross ?? 0),
+            cogs: Number(day?.cogs ?? 0),
+            profit: Number(day?.profit ?? 0)
+          };
+        })
+        .filter((row) => row.gross !== 0 || row.cogs !== 0 || row.profit !== 0);
+
+      return { date, rows };
+    })
+    .filter((section) => section.rows.length);
+}
+
+function enumerateDates(from, to) {
+  const start = Date.parse(`${from}T00:00:00Z`);
+  const end = Date.parse(`${to}T00:00:00Z`);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start > end) return [];
+
+  const dates = [];
+  for (let time = start; time <= end; time += 86_400_000) {
+    dates.push(new Date(time).toISOString().slice(0, 10));
+  }
+  return dates;
+}
+
+function rangeDays(from, to) {
+  return enumerateDates(from, to).length;
 }
 
 function setStatus(text, tone = '') {
@@ -182,7 +244,7 @@ function setStatus(text, tone = '') {
 }
 
 function updateExportButton() {
-  const hasRows = state.status === 'done' && allRows().length > 0;
+  const hasRows = state.status === 'done' && daySections().length > 0;
   els.export.disabled = !hasRows;
 }
 
@@ -218,15 +280,16 @@ function branchChipMarkup() {
 }
 
 function summaryMarkup() {
-  const rows = allRows();
   const ok = state.groups.filter((group) => group.status === 'ok');
   const skipped = state.groups.filter((group) => group.status === 'skipped');
   const failed = state.groups.filter((group) => group.status === 'error');
-  const totalGross = round2(rows.reduce((sum, row) => sum + row.gross, 0));
-  const totalProfit = round2(rows.reduce((sum, row) => sum + row.profit, 0));
+  const sections = daySections();
+  const totalGross = round2(ok.reduce((sum, group) => sum + Number(group.gross ?? 0), 0));
+  const totalProfit = round2(ok.reduce((sum, group) => sum + Number(group.profit ?? 0), 0));
 
   const stats = [
     ['Cabang berhasil', `${ok.length} / ${state.groups.length}`],
+    ['Tanggal berisi data', `${sections.length} / ${rangeDays(state.from, state.to)}`],
     ['Total Gross', formatMoney(totalGross)],
     ['Total Profit', formatMoney(totalProfit)]
   ];
@@ -239,7 +302,7 @@ function summaryMarkup() {
       )
       .join('')}
     <button type="button" class="btn btn--quiet btn--small gross-profit__download" data-action="download" ${
-      rows.length ? '' : 'disabled'
+      sections.length ? '' : 'disabled'
     }>Unduh XLSX</button>
   </div>
   ${
@@ -258,13 +321,8 @@ function summaryMarkup() {
   }`;
 }
 
-function tableMarkup() {
-  const rows = allRows();
-  if (!rows.length) {
-    return `<div class="state"><p class="state__title">Tidak ada data</p><p class="state__text">Tidak ada cabang yang berhasil ditarik pada tanggal ini.</p></div>`;
-  }
-
-  const body = rows
+function dayTableMarkup(section) {
+  const body = section.rows
     .map(
       (row) => `<tr>
         <td class="gross-profit__branch-cell">${esc(row.branch)}</td>
@@ -276,17 +334,29 @@ function tableMarkup() {
     )
     .join('');
 
-  return `<div class="table-wrap gross-profit__table-wrap">
-      <table class="data-table gross-profit__table">
-        <thead><tr><th scope="col">Cabang</th><th scope="col">Gross</th><th scope="col">Profit</th></tr></thead>
-        <tbody>${body}</tbody>
-      </table>
-    </div>`;
+  return `<section class="gross-profit__day" aria-label="Rekap ${esc(section.date)}">
+      <h3 class="gross-profit__day-title">${esc(formatDate(section.date))}</h3>
+      <div class="table-wrap gross-profit__table-wrap">
+        <table class="data-table gross-profit__table">
+          <thead><tr><th scope="col">Cabang</th><th scope="col">Gross</th><th scope="col">Profit</th></tr></thead>
+          <tbody>${body}</tbody>
+        </table>
+      </div>
+    </section>`;
+}
+
+function tableMarkup() {
+  const sections = daySections();
+  if (!sections.length) {
+    return `<div class="state"><p class="state__title">Tidak ada data</p><p class="state__text">Tidak ada cabang yang berhasil ditarik pada rentang tanggal ini.</p></div>`;
+  }
+
+  return `<div class="gross-profit__days">${sections.map(dayTableMarkup).join('')}</div>`;
 }
 
 function outputMarkup() {
   if (state.status === 'idle') {
-    return `<div class="state"><p class="state__title">Belum ada data</p><p class="state__text">Pilih tanggal dan cabang, lalu tekan Tarik data. Gross adalah Jumlah Pendapatan, Profit adalah Laba Kotor.</p></div>`;
+    return `<div class="state"><p class="state__title">Belum ada data</p><p class="state__text">Pilih rentang tanggal dan cabang, lalu tekan Tarik data. Gross adalah Jumlah Pendapatan, Profit adalah Laba Kotor.</p></div>`;
   }
 
   if (state.status === 'loading') {
@@ -323,20 +393,30 @@ function paintProgress() {
 
 function readForm() {
   return {
-    date: els.date.value,
+    from: els.from.value,
+    to: els.to.value,
     branches: selectedIds()
   };
 }
 
-function setDate(date) {
-  els.date.value = date;
+function setRange(from, to) {
+  els.from.value = from;
+  els.to.value = to;
 }
 
 async function pull() {
-  const { date, branches } = readForm();
+  const { from, to, branches } = readForm();
 
-  if (!date) {
-    setStatus('Lengkapi tanggal laporan.', 'error');
+  if (!from || !to) {
+    setStatus('Lengkapi tanggal dari dan sampai.', 'error');
+    return;
+  }
+  if (from > to) {
+    setStatus('Tanggal awal tidak boleh melewati tanggal akhir.', 'error');
+    return;
+  }
+  if (rangeDays(from, to) > MAX_RANGE_DAYS) {
+    setStatus(`Maksimal ${MAX_RANGE_DAYS} tanggal per tarikan. Persempit rentangnya.`, 'error');
     return;
   }
   if (!branches.length) {
@@ -345,7 +425,8 @@ async function pull() {
   }
 
   const runId = ++state.runId;
-  state.date = date;
+  state.from = from;
+  state.to = to;
   state.status = 'loading';
   state.groups = state.branches
     .filter((branch) => branches.includes(branch.id))
@@ -354,6 +435,7 @@ async function pull() {
       name: branch.name,
       status: branch.configured === false ? 'skipped' : 'pending',
       message: branch.configured === false ? 'Kredensial cabang ini belum diisi di server.' : '',
+      days: [],
       gross: 0,
       cogs: 0,
       profit: 0
@@ -380,9 +462,10 @@ async function pull() {
       paintProgress();
 
       try {
-        const data = await fetchGrossProfit(group.id, date, date);
+        const data = await fetchGrossProfit(group.id, from, to);
         if (runId !== state.runId) return;
         group.status = 'ok';
+        group.days = data.days ?? [];
         group.gross = data.gross;
         group.cogs = data.cogs;
         group.profit = data.profit;
@@ -399,12 +482,16 @@ async function pull() {
     if (runId !== state.runId) return;
 
     state.status = 'done';
-    const rows = allRows();
-    const okCount = state.groups.filter((group) => group.status === 'ok').length;
+    const ok = state.groups.filter((group) => group.status === 'ok');
     const skippedCount = state.groups.filter((group) => group.status === 'skipped').length;
-    const totalProfit = round2(rows.reduce((sum, row) => sum + row.profit, 0));
+    const totalProfit = round2(ok.reduce((sum, group) => sum + Number(group.profit ?? 0), 0));
+    const filledDays = daySections().length;
 
-    const parts = [`${okCount} cabang`, `total profit ${formatMoney(totalProfit)}`];
+    const parts = [
+      `${ok.length} cabang`,
+      `${filledDays} tanggal berisi data`,
+      `total profit ${formatMoney(totalProfit)}`
+    ];
     if (skippedCount) parts.push(`${skippedCount} cabang dilewati`);
     setStatus(`Selesai: ${parts.join(', ')}.`);
     paintOutput();
@@ -419,15 +506,17 @@ async function pull() {
 }
 
 async function download() {
-  const rows = allRows();
-  if (!rows.length) return;
+  const sections = daySections();
+  if (!sections.length) return;
 
   const label = els.export.textContent;
   els.export.disabled = true;
   els.export.textContent = 'Menyiapkan...';
 
   try {
-    const bytes = await buildGrossProfitWorkbook(rows);
+    const bytes = await buildGrossProfitWorkbook(
+      sections.map((section) => ({ date: section.date, rows: section.rows }))
+    );
     const blob = new Blob([bytes], {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     });
@@ -438,8 +527,8 @@ async function download() {
     // cabang yang dicentang (cabang tanpa kredensial dilewati).
     link.download = grossProfitFileName({
       branches: state.groups.filter((group) => group.status === 'ok').map((group) => group.id),
-      from: state.date,
-      to: state.date
+      from: state.from,
+      to: state.to
     });
     document.body.appendChild(link);
     link.click();
@@ -466,7 +555,12 @@ function bindEvents(container, signal) {
       const action = trigger.dataset.action;
 
       if (action === 'today') {
-        setDate(defaultDate());
+        const today = isoLocal(new Date());
+        setRange(today, today);
+      }
+      if (action === 'month') {
+        const range = defaultRange();
+        setRange(range.from, range.to);
       }
       if (action === 'select-all') setAll(true);
       if (action === 'clear') setAll(false);
@@ -514,7 +608,8 @@ function bindEvents(container, signal) {
 function mountEls(container) {
   els = {
     form: container.querySelector('#gross-profit-form'),
-    date: container.querySelector('#gross-profit-date'),
+    from: container.querySelector('#gross-profit-from'),
+    to: container.querySelector('#gross-profit-to'),
     branches: container.querySelector('#gross-profit-branches'),
     status: container.querySelector('#gross-profit-status'),
     run: container.querySelector('#gross-profit-run'),
@@ -562,7 +657,8 @@ export function disposeGrossProfitPage() {
   els = {};
   state.branches = [];
   state.groups = [];
-  state.date = '';
+  state.from = '';
+  state.to = '';
   state.status = 'idle';
   state.statusText = '';
 }

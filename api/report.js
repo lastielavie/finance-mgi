@@ -8,7 +8,7 @@ import {
   parseInvoiceIdsParam,
   MAX_RETRY_INVOICE_IDS
 } from '../lib/purchase.js';
-import { fetchGrossProfit } from '../lib/gross-profit.js';
+import { fetchGrossProfit, MAX_GROSS_PROFIT_DAYS } from '../lib/gross-profit.js';
 import { requireSession } from '../lib/auth.js';
 
 const FANOUT_LIMIT = 4;
@@ -181,6 +181,15 @@ async function handleGrossProfit(req, res) {
 
   if (from > to) {
     res.status(400).json({ error: 'DATE_ORDER', detail: 'Tanggal awal tidak boleh melewati tanggal akhir.' });
+    return;
+  }
+
+  const rangeDays = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000) + 1;
+  if (rangeDays > MAX_GROSS_PROFIT_DAYS) {
+    res.status(400).json({
+      error: 'DATE_RANGE_TOO_LARGE',
+      detail: `Maksimal ${MAX_GROSS_PROFIT_DAYS} tanggal per permintaan.`
+    });
     return;
   }
 

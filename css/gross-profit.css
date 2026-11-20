@@ -127,9 +127,24 @@
   color: var(--ink);
 }
 
+/* Rekap terpisah per tanggal */
+.gross-profit__days {
+  display: grid;
+  gap: 22px;
+  margin-top: 18px;
+}
+
+.gross-profit__day-title {
+  margin: 0;
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--green);
+  font-size: 15px;
+  letter-spacing: 0.01em;
+}
+
 /* Tabel */
 .gross-profit__table-wrap {
-  margin-top: 12px;
+  margin-top: 8px;
   overflow: auto;
   border: 1px solid var(--rule);
   background: var(--paper-2);

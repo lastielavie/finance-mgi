@@ -5,7 +5,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { inflateRawSync } from 'node:zlib';
 
-import { accurateDateFromIso, summarizeProfitLoss } from '../lib/gross-profit.js';
+import {
+  accurateDateFromIso,
+  enumerateDates,
+  MAX_GROSS_PROFIT_DAYS,
+  summarizeProfitLoss
+} from '../lib/gross-profit.js';
 import {
   buildGrossProfitWorkbook,
   grossProfitFileName
@@ -87,6 +92,24 @@ test('accurateDateFromIso mengubah ISO ke dd/mm/yyyy', () => {
   assert.equal(accurateDateFromIso('18/11/2026'), '');
 });
 
+test('enumerateDates membuat satu tanggal per hari, inklusif', () => {
+  assert.deepEqual(enumerateDates('2026-11-18', '2026-11-20'), [
+    '2026-11-18',
+    '2026-11-19',
+    '2026-11-20'
+  ]);
+  assert.deepEqual(enumerateDates('2026-11-18', '2026-11-18'), ['2026-11-18']);
+  // Lewat batas bulan dan tahun.
+  assert.deepEqual(enumerateDates('2026-12-31', '2027-01-01'), ['2026-12-31', '2027-01-01']);
+  assert.deepEqual(enumerateDates('2026-11-20', '2026-11-18'), []);
+  assert.deepEqual(enumerateDates('', ''), []);
+});
+
+test('MAX_GROSS_PROFIT_DAYS membatasi satu bulan', () => {
+  assert.equal(MAX_GROSS_PROFIT_DAYS, 31);
+  assert.equal(enumerateDates('2026-11-01', '2026-12-02').length, 32);
+});
+
 test('grossProfitFileName memakai cabang atau semua-cabang', () => {
   assert.equal(
     grossProfitFileName({ branches: ['cimanggis'], from: '2026-11-18', to: '2026-11-18' }),
@@ -98,29 +121,58 @@ test('grossProfitFileName memakai cabang atau semua-cabang', () => {
   );
 });
 
-test('workbook Gross Profit berisi kolom Cabang, Gross, Profit dengan dua desimal', async () => {
+test('workbook Gross Profit berisi satu sheet per tanggal', async () => {
   const bytes = await buildGrossProfitWorkbook([
-    { branch: 'MFlash Cimanggis', gross: 2761000, profit: 2268418.29 },
-    { branch: 'MGI LIMA', gross: 0, profit: -1500.5 }
+    {
+      date: '2026-11-18',
+      rows: [
+        { branch: 'MFlash Cimanggis', gross: 2761000, profit: 2268418.29 },
+        { branch: 'MGI LIMA', gross: 0, profit: -1500.5 }
+      ]
+    },
+    {
+      date: '2026-11-19',
+      rows: [{ branch: 'MFlash Cimanggis', gross: 1000000, profit: 750000 }]
+    }
   ]);
   const files = readZip(bytes);
 
-  const sheet = files.get('xl/worksheets/sheet1.xml')?.text ?? '';
+  const sheet1 = files.get('xl/worksheets/sheet1.xml')?.text ?? '';
+  const sheet2 = files.get('xl/worksheets/sheet2.xml')?.text ?? '';
   const workbook = files.get('xl/workbook.xml')?.text ?? '';
 
-  assert.match(workbook, /name="Gross Profit"/);
-  assert.match(sheet, />Cabang</);
-  assert.match(sheet, />Gross</);
-  assert.match(sheet, />Profit</);
-  assert.match(sheet, /<v>2761000<\/v>/);
-  assert.match(sheet, /<v>2268418.29<\/v>/);
-  assert.match(sheet, /<v>-1500.5<\/v>/);
+  assert.match(workbook, /name="2026-11-18"/);
+  assert.match(workbook, /name="2026-11-19"/);
+
+  for (const sheet of [sheet1, sheet2]) {
+    assert.match(sheet, />Cabang</);
+    assert.match(sheet, />Gross</);
+    assert.match(sheet, />Profit</);
+  }
+
+  assert.match(sheet1, /<v>2761000<\/v>/);
+  assert.match(sheet1, /<v>2268418.29<\/v>/);
+  assert.match(sheet1, /<v>-1500.5<\/v>/);
+  assert.match(sheet2, /<v>1000000<\/v>/);
+  assert.match(sheet2, /<v>750000<\/v>/);
 
   // Sel nominal memakai style 32 (#,##0.00).
-  assert.match(sheet, /s="32"><v>2761000<\/v>/);
-  assert.match(sheet, /s="32"><v>-1500.5<\/v>/);
+  assert.match(sheet1, /s="32"><v>2761000<\/v>/);
+  assert.match(sheet1, /s="32"><v>-1500.5<\/v>/);
+});
+
+test('workbook Gross Profit melewati tanggal tanpa baris', async () => {
+  const bytes = await buildGrossProfitWorkbook([
+    { date: '2026-11-18', rows: [] },
+    { date: '2026-11-19', rows: [{ branch: 'MFlash Cimanggis', gross: 1, profit: 1 }] }
+  ]);
+  const workbook = readZip(bytes).get('xl/workbook.xml')?.text ?? '';
+
+  assert.doesNotMatch(workbook, /name="2026-11-18"/);
+  assert.match(workbook, /name="2026-11-19"/);
 });
 
 test('workbook Gross Profit menolak daftar kosong', async () => {
   await assert.rejects(() => buildGrossProfitWorkbook([]), /Belum ada baris/);
+  await assert.rejects(() => buildGrossProfitWorkbook([{ date: '2026-11-18', rows: [] }]), /Belum ada baris/);
 });

@@ -277,10 +277,20 @@ export async function fetchGrossProfit(branchId, from, to) {
       if (!response.ok) throw await readError(response);
 
       const payload = await response.json();
+      const days = Array.isArray(payload.days)
+        ? payload.days.map((day) => ({
+            date: String(day?.date ?? ''),
+            gross: Number(day?.gross ?? 0),
+            cogs: Number(day?.cogs ?? 0),
+            profit: Number(day?.profit ?? 0)
+          }))
+        : [];
+
       return {
         branch: payload.branch ?? { id: branchId, name: branchId },
         from: payload.from ?? from,
         to: payload.to ?? to,
+        days,
         gross: Number(payload.gross ?? 0),
         cogs: Number(payload.cogs ?? 0),
         profit: Number(payload.profit ?? 0)
