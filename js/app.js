@@ -468,10 +468,7 @@ function renderList() {
 
   main.innerHTML = `<div class="catalog-page">
     <header class="catalog__head">
-      <div class="catalog__intro">
-        <h1 class="view__title" id="view-title" tabindex="-1">${esc(title)}</h1>
-        <p class="catalog__role">Daftar laporan keuangan dan penjualan</p>
-      </div>
+      <h1 class="view__title" id="view-title" tabindex="-1">${esc(title)}</h1>
       <div class="catalog__side">
         <div class="catalog__meta">
           <p class="catalog__date" id="today"></p>
