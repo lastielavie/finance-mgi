@@ -135,8 +135,7 @@ function branchOptionsMarkup() {
   return state.branches
     .map(
       (branch) =>
-        `<label><input type="checkbox" name="branches" value="${esc(branch.id)}" checked> ${esc(branch.name)}${
-          branch.configured === false ? ' <span class="gross-profit__branch-note">(belum siap)</span>' : ''
+        `<label><input type="checkbox" name="branches" value="${esc(branch.id)}" checked> ${esc(branch.name)}${branch.configured === false ? ' <span class="gross-profit__branch-note">(belum siap)</span>' : ''
         }</label>`
     )
     .join('');
@@ -149,12 +148,10 @@ function pageMarkup() {
 
   return `<div class="gross-profit detail">
     <div class="detail__head">
-      <p class="detail__group">Kelompok ${esc(groupTitle())}</p>
       <div class="detail__topline">
         <a class="detail__arrow" href="#/" aria-label="Kembali ke daftar laporan">&larr;</a>
         <h1 class="detail__title" tabindex="-1">Gross Profit</h1>
       </div>
-      <p class="detail__lede">Jumlah Pendapatan (Gross) dan Laba Kotor (Profit) per cabang dari laporan Laba Rugi Accurate. Pilih rentang tanggal dan cabang, lalu unduh hasilnya sebagai XLSX dengan rekap terpisah per tanggal.</p>
     </div>
     <div class="detail__body">
       <form class="panel gross-profit__form" id="gross-profit-form" novalidate>
@@ -303,24 +300,21 @@ function summaryMarkup() {
           `<div class="gross-profit__stat"><span class="gross-profit__stat-label">${esc(label)}</span><span class="gross-profit__stat-value">${esc(value)}</span></div>`
       )
       .join('')}
-    <button type="button" class="btn btn--quiet btn--small gross-profit__download" data-action="download" ${
-      sections.length ? '' : 'disabled'
+    <button type="button" class="btn btn--quiet btn--small gross-profit__download" data-action="download" ${sections.length ? '' : 'disabled'
     }>Unduh XLSX</button>
   </div>
-  ${
-    skipped.length
+  ${skipped.length
       ? `<p class="gross-profit__note">Dilewati karena kredensial belum diisi: ${esc(
-          skipped.map((group) => group.name).join(', ')
-        )}.</p>`
+        skipped.map((group) => group.name).join(', ')
+      )}.</p>`
       : ''
-  }
-  ${
-    failed.length
+    }
+  ${failed.length
       ? `<div class="gross-profit__note gross-profit__note--error"><strong>Gagal ditarik:</strong> ${esc(
-          failed.map((group) => `${group.name} (${group.message ?? 'tanpa keterangan'})`).join('; ')
-        )}</div>`
+        failed.map((group) => `${group.name} (${group.message ?? 'tanpa keterangan'})`).join('; ')
+      )}</div>`
       : ''
-  }`;
+    }`;
 }
 
 function dayTableMarkup(section) {
@@ -330,8 +324,8 @@ function dayTableMarkup(section) {
         <td class="gross-profit__branch-cell">${esc(row.branch)}</td>
         <td class="gross-profit__num">${esc(formatMoney(row.gross))}</td>
         <td class="gross-profit__num${row.profit < 0 ? ' gross-profit__num--negative' : ''}">${esc(
-          formatMoney(row.profit)
-        )}</td>
+        formatMoney(row.profit)
+      )}</td>
       </tr>`
     )
     .join('');

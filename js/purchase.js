@@ -88,8 +88,7 @@ function branchOptionsMarkup() {
   return state.branches
     .map(
       (branch) =>
-        `<label><input type="checkbox" name="branches" value="${esc(branch.id)}" checked> ${esc(branch.name)}${
-          branch.configured === false ? ' <span class="purchase__branch-note">(belum siap)</span>' : ''
+        `<label><input type="checkbox" name="branches" value="${esc(branch.id)}" checked> ${esc(branch.name)}${branch.configured === false ? ' <span class="purchase__branch-note">(belum siap)</span>' : ''
         }</label>`
     )
     .join('');
@@ -102,12 +101,10 @@ function pageMarkup() {
 
   return `<div class="purchase detail">
     <div class="detail__head">
-      <p class="detail__group">Kelompok ${esc(groupTitle())}</p>
       <div class="detail__topline">
         <a class="detail__arrow" href="#/" aria-label="Kembali ke daftar laporan">&larr;</a>
         <h1 class="detail__title" tabindex="-1">Faktur pembelian</h1>
       </div>
-      <p class="detail__lede">Rincian item faktur pembelian dari Accurate. Pilih satu cabang atau beberapa cabang sekaligus; hasilnya bisa diunduh sebagai XLSX dengan kolom yang sama seperti laporan Accurate.</p>
     </div>
     <div class="detail__body">
       <form class="panel purchase__form" id="purchase-form" novalidate>
@@ -253,31 +250,26 @@ function summaryMarkup() {
           `<div class="purchase__stat"><span class="purchase__stat-label">${esc(label)}</span><span class="purchase__stat-value">${esc(value)}</span></div>`
       )
       .join('')}
-    <button type="button" class="btn btn--quiet btn--small purchase__download" data-action="download" ${
-      rows.length ? '' : 'disabled'
+    <button type="button" class="btn btn--quiet btn--small purchase__download" data-action="download" ${rows.length ? '' : 'disabled'
     }>Unduh XLSX</button>
-    ${
-      failures
-        ? `<button type="button" class="btn btn--quiet btn--small purchase__retry" data-action="retry-failed" ${
-            state.retrying ? 'disabled' : ''
-          }>${state.retrying ? 'Memuat ulang...' : `Muat ulang yang gagal (${formatNumber(failures)})`}</button>`
-        : ''
+    ${failures
+      ? `<button type="button" class="btn btn--quiet btn--small purchase__retry" data-action="retry-failed" ${state.retrying ? 'disabled' : ''
+      }>${state.retrying ? 'Memuat ulang...' : `Muat ulang yang gagal (${formatNumber(failures)})`}</button>`
+      : ''
     }
   </div>
-  ${
-    skipped.length
+  ${skipped.length
       ? `<p class="purchase__note">Dilewati karena kredensial belum diisi: ${esc(
-          skipped.map((group) => group.name).join(', ')
-        )}.</p>`
+        skipped.map((group) => group.name).join(', ')
+      )}.</p>`
       : ''
-  }
-  ${
-    failed.length
+    }
+  ${failed.length
       ? `<div class="purchase__note purchase__note--error"><strong>Gagal ditarik:</strong> ${esc(
-          failed.map((group) => `${group.name} (${group.message ?? 'tanpa keterangan'})`).join('; ')
-        )}</div>`
+        failed.map((group) => `${group.name} (${group.message ?? 'tanpa keterangan'})`).join('; ')
+      )}</div>`
       : ''
-  }
+    }
   ${problemsMarkup()}`;
 }
 
@@ -328,8 +320,7 @@ function tableMarkup() {
         `<td class="purchase__num">${esc(formatNumber(row.quantity))}</td>`,
         `<td class="purchase__num">${esc(formatNumber(row.price))}</td>`,
         `<td>${esc(row.vendor)}</td>`,
-        `<td><span class="purchase__pill purchase__pill--${
-          String(row.status).toLowerCase() === 'lunas' ? 'paid' : 'open'
+        `<td><span class="purchase__pill purchase__pill--${String(row.status).toLowerCase() === 'lunas' ? 'paid' : 'open'
         }">${esc(row.status)}</span></td>`
       ];
       return `<tr>${cells.join('')}</tr>`;

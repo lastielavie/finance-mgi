@@ -371,13 +371,13 @@ function loadCoaStore() {
     for (const [branchId, entry] of Object.entries(parsed ?? {})) {
       if (entry?.data?.accounts?.length && Number(entry.ttlMs) > 0) coaCache.set(branchId, entry);
     }
-  } catch {}
+  } catch { }
 }
 
 function saveCoaStore() {
   try {
     localStorage.setItem(COA_STORE_KEY, JSON.stringify(Object.fromEntries(coaCache)));
-  } catch {}
+  } catch { }
 }
 
 function cachedCoa(branchId) {
@@ -485,7 +485,7 @@ function revalidateCoa(branchId, token) {
     rememberCoa(branchId, data);
     applyCoa(branchId, data);
     recompute();
-  }).catch(() => {});
+  }).catch(() => { });
 }
 
 async function selectBranchChoice(branch) {
@@ -1281,9 +1281,9 @@ function renderSplitEditor(rowKey, row) {
   return `
     <div class="transaction-split-editor" data-split-editor="${escapeHtml(rowKey)}" data-split-total="${escapeHtml(String(row.amount))}">
       ${rows.map((split, index) => {
-        const splitIndex = index + 1;
-        const splitKey = `${rowKey}-s-${splitIndex}`;
-        return `
+    const splitIndex = index + 1;
+    const splitKey = `${rowKey}-s-${splitIndex}`;
+    return `
           <div class="transaction-split-row" data-split-row-index="${index}">
             <div class="transaction-field transaction-split-coa">
               <input class="transaction-coa" data-account-key="${escapeHtml(splitKey)}" placeholder="Cari akun" autocomplete="off" value="${escapeHtml(split.account || '')}">
@@ -1296,7 +1296,7 @@ function renderSplitEditor(rowKey, row) {
             <button class="transaction-split-remove" type="button" data-remove-split-key="${escapeHtml(rowKey)}" data-remove-split-index="${index}" title="Hapus akun pecahan" aria-label="Hapus akun pecahan">${icons.remove}</button>
           </div>
         `;
-      }).join('')}
+  }).join('')}
       <div class="transaction-split-footer">
         <span class="transaction-split-summary ${balanceClass}">${formatCopyAmount(splitTotal)} / ${displayRowAmount(row)}</span>
         <button class="transaction-split-add" type="button" data-add-split-key="${escapeHtml(rowKey)}" title="Tambah akun pecahan" aria-label="Tambah akun pecahan">${icons.split}</button>
@@ -1381,11 +1381,11 @@ function renderTransactionList() {
           ${canEditRow ? `<button class="transaction-clear" type="button" data-clear-input title="Kosongkan memo" aria-label="Kosongkan memo">${icons.hide}</button>` : ''}
         </div>
         ${state.splitDrafts[rowKey]
-          ? `<div class="transaction-field transaction-split-base-amount">
+        ? `<div class="transaction-field transaction-split-base-amount">
               <input class="transaction-split-amount" data-split-base-amount-key="${escapeHtml(rowKey)}" inputmode="decimal" placeholder="Nominal" value="${escapeHtml(state.splitDrafts[rowKey][0]?.amount || '')}">
               <button class="transaction-clear" type="button" data-clear-input title="Kosongkan nominal" aria-label="Kosongkan nominal">${icons.hide}</button>
             </div>`
-          : `<div class="transaction-net-cell">
+        : `<div class="transaction-net-cell">
               <strong class="transaction-amount">${escapeHtml(displayRowAmount(row, true))}</strong>
               <button class="transaction-icon transaction-copy" type="button" data-copy-amount="${escapeHtml(displayRowAmount(row))}" title="Salin nominal" aria-label="Salin nominal">${icons.copy()}</button>
               ${item.unsaved || item.manualJournal ? `<button class="transaction-icon ${item.manualJournal ? 'transaction-unsaved' : 'transaction-manual-journal'}" type="button" data-manual-journal-index="${item.index}" data-manual-journal-restore="${item.manualJournal}" title="${item.manualJournal ? 'Pulihkan ke belum tersimpan' : 'Tandai sudah dijurnal manual'}" aria-label="${item.manualJournal ? 'Pulihkan ke belum tersimpan' : 'Tandai sudah dijurnal manual'}">${item.manualJournal ? icons.hide : icons.check}</button>` : ''}
@@ -1431,7 +1431,7 @@ function pruneManualOnlyDocuments() {
   const active = currentDocument();
   state.documents = state.documents.filter(documentState =>
     !documentState.manualOnly
-      || state.manualJournals.some(entry => entry.date === documentState.date)
+    || state.manualJournals.some(entry => entry.date === documentState.date)
   );
   if (!state.documents.length) {
     state.activeDocumentIndex = -1;
@@ -1458,8 +1458,8 @@ function renderManualJournals() {
     </div>
     <ul class="jmanual__list">
       ${entries.map(entry => {
-        const totals = manualJournalTotals(entry.lines);
-        return `<li class="jmanual__item">
+    const totals = manualJournalTotals(entry.lines);
+    return `<li class="jmanual__item">
           <div class="jmanual__meta">
             <span class="jmanual__date">${escapeHtml(displayDate(entry.date))}</span>
             <span class="jmanual__memo">${escapeHtml(entry.memo || 'Jurnal manual')}</span>
@@ -1470,7 +1470,7 @@ function renderManualJournals() {
             <button type="button" class="jmanual__delete" data-journal-delete="${escapeHtml(entry.id)}">Hapus</button>
           </div>
         </li>`;
-      }).join('')}
+  }).join('')}
     </ul>`;
 }
 
@@ -1561,10 +1561,10 @@ function openJournalDialog(entry = null) {
 
   const lines = entry?.lines?.length
     ? entry.lines.map(line => ({
-        value: accountDisplayText(line.accountCode),
-        side: line.side,
-        amount: formatCopyAmount(line.amount)
-      }))
+      value: accountDisplayText(line.accountCode),
+      side: line.side,
+      amount: formatCopyAmount(line.amount)
+    }))
     : [{ value: '', side: 'DB', amount: '' }, { value: '', side: 'CR', amount: '' }];
 
   renderJournalLines(lines);
@@ -2033,11 +2033,11 @@ function readSplitRows(row, key) {
   const splitRows = [
     baseAccount && baseMemo && baseAmount ? { accountCode: baseAccount.code, memo: baseMemo, amount: baseAmount } : null,
     ...Array.from(editor.querySelectorAll('.transaction-split-row')).map((element) => {
-    const accountInput = element.querySelector('[data-account-key]');
-    const amountInput = element.querySelector('[data-split-amount-key]');
-    const account = selectedAccountFromValue(accountInput?.value);
-    const amount = parseManual(amountInput?.value);
-    return account && amount ? { accountCode: account.code, memo: '', amount } : null;
+      const accountInput = element.querySelector('[data-account-key]');
+      const amountInput = element.querySelector('[data-split-amount-key]');
+      const account = selectedAccountFromValue(accountInput?.value);
+      const amount = parseManual(amountInput?.value);
+      return account && amount ? { accountCode: account.code, memo: '', amount } : null;
     })
   ].filter(Boolean);
   if (!splitRows.length) return false;
@@ -2702,7 +2702,7 @@ function handleRolePanelClick(event) {
     if (!state.branch) return;
     // Tombol ini untuk akun yang baru ditambah di Accurate, jadi harus
     // menembus cache TTL di server.
-    loadBranch(state.branch, { refresh: true }).then(recompute).catch(() => {});
+    loadBranch(state.branch, { refresh: true }).then(recompute).catch(() => { });
   }
 }
 
@@ -2809,352 +2809,352 @@ function bindEvents(signal) {
     if (!hidden) return;
     state.selectedRoles[hidden.dataset.role] = hidden.value;
   });
-els.documentTabs.addEventListener('click', event => {
-  const button = event.target.closest('[data-document-index]');
-  if (!button) return;
-  state.activeDocumentIndex = Number(button.dataset.documentIndex);
-  els.showAllTransactions.checked = state.showAllTransactions;
-  els.showSavedTransactions.checked = state.showSavedTransactions;
-  els.showUnsavedTransactions.checked = state.showUnsavedTransactions;
-  closeManualDialog();
-  render();
-});
-els.reviewLine.addEventListener('click', event => {
-  const reset = event.target.closest('[data-unignore-kind]');
-  if (reset) {
-    unignoreSettlement(reset.dataset.unignoreKind);
-    return;
-  }
-  const button = event.target.closest('[data-kind]');
-  if (button) openManualDialog(button.dataset.kind);
-});
-els.transactionList.addEventListener('click', event => {
-  const clearInput = event.target.closest('[data-clear-input]');
-  if (clearInput) {
-    clearTransactionInput(clearInput);
-    return;
-  }
-  const copy = event.target.closest('[data-copy-amount]');
-  if (copy) {
-    copyTransactionAmount(copy);
-    return;
-  }
-  const manualJournal = event.target.closest('[data-manual-journal-index]');
-  if (manualJournal) {
-    toggleManualJournal(Number(manualJournal.dataset.manualJournalIndex), manualJournal.dataset.manualJournalRestore === 'true');
-    return;
-  }
-  const unsaved = event.target.closest('[data-unsaved-target]');
-  if (unsaved) {
-    moveTransactionToUnsaved(unsaved.dataset.unsavedTarget);
-    return;
-  }
-  const split = event.target.closest('[data-split-toggle]');
-  if (split) {
-    toggleSplitDraft(split.dataset.splitToggle);
-    return;
-  }
-  const addSplit = event.target.closest('[data-add-split-key]');
-  if (addSplit) {
-    addSplitDraftRow(addSplit.dataset.addSplitKey);
-    return;
-  }
-  const removeSplit = event.target.closest('[data-remove-split-key]');
-  if (removeSplit) {
-    removeSplitDraftRow(removeSplit.dataset.removeSplitKey, Number(removeSplit.dataset.removeSplitIndex));
-    return;
-  }
-  const save = event.target.closest('[data-save-index]');
-  if (save) saveInlineTransaction(Number(save.dataset.saveIndex));
-  const saveManual = event.target.closest('[data-save-manual-index]');
-  if (saveManual) saveManualEntry(Number(saveManual.dataset.saveManualIndex));
-  const saveUnsaved = event.target.closest('[data-save-unsaved-index]');
-  if (saveUnsaved) saveUnsavedEntry(Number(saveUnsaved.dataset.saveUnsavedIndex));
-  const saveRole = event.target.closest('[data-save-role-kind]');
-  if (saveRole) saveRoleEntry(saveRole.dataset.saveRoleKind, Number(saveRole.dataset.saveRoleIndex));
-});
-els.transactionList.addEventListener('input', event => {
-  const input = event.target.closest('[data-account-key]');
-  const memoInput = event.target.closest('[data-memo-key]');
-  const baseAmountInput = event.target.closest('[data-split-base-amount-key]');
-  if (baseAmountInput) {
-    formatSplitAmountInput(baseAmountInput);
-    syncSplitBaseAmount(baseAmountInput);
-    refreshSplitSummary(els.transactionList.querySelector(`[data-split-editor="${baseAmountInput.dataset.splitBaseAmountKey}"]`));
-  }
-  const splitEditor = event.target.closest('[data-split-editor]');
-  if (splitEditor) {
-    const amountInput = event.target.closest('[data-split-amount-key]');
-    if (amountInput) formatSplitAmountInput(amountInput);
-    syncSplitDraftFromEditor(splitEditor);
-    refreshSplitSummary(splitEditor);
-  }
-  if (input || memoInput) syncInputDraft(input?.dataset.accountKey || memoInput?.dataset.memoKey);
-  if (!input) return;
-  state.inlineAccountActive[input.dataset.accountKey] = 0;
-  renderInlineAccountDropdown(input.dataset.accountKey);
-});
-els.transactionList.addEventListener('focusout', event => {
-  const amountInput = event.target.closest('[data-split-base-amount-key], [data-split-amount-key]');
-  if (!amountInput) return;
-
-  const previousValue = amountInput.value;
-  formatSplitAmountInput(amountInput, { commit: true });
-  if (amountInput.value === previousValue) return;
-
-  if (amountInput.matches('[data-split-base-amount-key]')) {
-    syncSplitBaseAmount(amountInput);
-    refreshSplitSummary(els.transactionList.querySelector(`[data-split-editor="${amountInput.dataset.splitBaseAmountKey}"]`));
-  } else {
-    const splitEditor = amountInput.closest('[data-split-editor]');
+  els.documentTabs.addEventListener('click', event => {
+    const button = event.target.closest('[data-document-index]');
+    if (!button) return;
+    state.activeDocumentIndex = Number(button.dataset.documentIndex);
+    els.showAllTransactions.checked = state.showAllTransactions;
+    els.showSavedTransactions.checked = state.showSavedTransactions;
+    els.showUnsavedTransactions.checked = state.showUnsavedTransactions;
+    closeManualDialog();
+    render();
+  });
+  els.reviewLine.addEventListener('click', event => {
+    const reset = event.target.closest('[data-unignore-kind]');
+    if (reset) {
+      unignoreSettlement(reset.dataset.unignoreKind);
+      return;
+    }
+    const button = event.target.closest('[data-kind]');
+    if (button) openManualDialog(button.dataset.kind);
+  });
+  els.transactionList.addEventListener('click', event => {
+    const clearInput = event.target.closest('[data-clear-input]');
+    if (clearInput) {
+      clearTransactionInput(clearInput);
+      return;
+    }
+    const copy = event.target.closest('[data-copy-amount]');
+    if (copy) {
+      copyTransactionAmount(copy);
+      return;
+    }
+    const manualJournal = event.target.closest('[data-manual-journal-index]');
+    if (manualJournal) {
+      toggleManualJournal(Number(manualJournal.dataset.manualJournalIndex), manualJournal.dataset.manualJournalRestore === 'true');
+      return;
+    }
+    const unsaved = event.target.closest('[data-unsaved-target]');
+    if (unsaved) {
+      moveTransactionToUnsaved(unsaved.dataset.unsavedTarget);
+      return;
+    }
+    const split = event.target.closest('[data-split-toggle]');
+    if (split) {
+      toggleSplitDraft(split.dataset.splitToggle);
+      return;
+    }
+    const addSplit = event.target.closest('[data-add-split-key]');
+    if (addSplit) {
+      addSplitDraftRow(addSplit.dataset.addSplitKey);
+      return;
+    }
+    const removeSplit = event.target.closest('[data-remove-split-key]');
+    if (removeSplit) {
+      removeSplitDraftRow(removeSplit.dataset.removeSplitKey, Number(removeSplit.dataset.removeSplitIndex));
+      return;
+    }
+    const save = event.target.closest('[data-save-index]');
+    if (save) saveInlineTransaction(Number(save.dataset.saveIndex));
+    const saveManual = event.target.closest('[data-save-manual-index]');
+    if (saveManual) saveManualEntry(Number(saveManual.dataset.saveManualIndex));
+    const saveUnsaved = event.target.closest('[data-save-unsaved-index]');
+    if (saveUnsaved) saveUnsavedEntry(Number(saveUnsaved.dataset.saveUnsavedIndex));
+    const saveRole = event.target.closest('[data-save-role-kind]');
+    if (saveRole) saveRoleEntry(saveRole.dataset.saveRoleKind, Number(saveRole.dataset.saveRoleIndex));
+  });
+  els.transactionList.addEventListener('input', event => {
+    const input = event.target.closest('[data-account-key]');
+    const memoInput = event.target.closest('[data-memo-key]');
+    const baseAmountInput = event.target.closest('[data-split-base-amount-key]');
+    if (baseAmountInput) {
+      formatSplitAmountInput(baseAmountInput);
+      syncSplitBaseAmount(baseAmountInput);
+      refreshSplitSummary(els.transactionList.querySelector(`[data-split-editor="${baseAmountInput.dataset.splitBaseAmountKey}"]`));
+    }
+    const splitEditor = event.target.closest('[data-split-editor]');
     if (splitEditor) {
+      const amountInput = event.target.closest('[data-split-amount-key]');
+      if (amountInput) formatSplitAmountInput(amountInput);
       syncSplitDraftFromEditor(splitEditor);
       refreshSplitSummary(splitEditor);
     }
-  }
-});
-els.transactionList.addEventListener('paste', event => {
-  const amountInput = event.target.closest('[data-split-base-amount-key], [data-split-amount-key]');
-  const coaInput = event.target.closest('.transaction-row--split [data-account-key], .transaction-split-coa [data-account-key]');
-  const targetInput = amountInput || coaInput;
-  if (!targetInput) return;
+    if (input || memoInput) syncInputDraft(input?.dataset.accountKey || memoInput?.dataset.memoKey);
+    if (!input) return;
+    state.inlineAccountActive[input.dataset.accountKey] = 0;
+    renderInlineAccountDropdown(input.dataset.accountKey);
+  });
+  els.transactionList.addEventListener('focusout', event => {
+    const amountInput = event.target.closest('[data-split-base-amount-key], [data-split-amount-key]');
+    if (!amountInput) return;
 
-  const clipboardText = (event.clipboardData || window.clipboardData)?.getData('text') || '';
-  const lines = clipboardText.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    const previousValue = amountInput.value;
+    formatSplitAmountInput(amountInput, { commit: true });
+    if (amountInput.value === previousValue) return;
 
-  if (lines.length <= 1 && !lines[0]?.includes('\t')) return;
-
-  event.preventDefault();
-
-  let rowKey = '';
-  let startIndex = 0;
-  const isAmountTarget = Boolean(amountInput);
-
-  if (targetInput.dataset.splitBaseAmountKey) {
-    rowKey = targetInput.dataset.splitBaseAmountKey;
-    startIndex = 0;
-  } else if (targetInput.dataset.splitAmountKey) {
-    const splitEditor = targetInput.closest('[data-split-editor]');
-    const splitRow = targetInput.closest('.transaction-split-row');
-    if (!splitEditor || !splitRow) return;
-    rowKey = splitEditor.dataset.splitEditor;
-    const splitRowIndex = Number(splitRow.dataset.splitRowIndex);
-    if (!Number.isInteger(splitRowIndex)) return;
-    startIndex = splitRowIndex + 1;
-  } else if (targetInput.dataset.accountKey) {
-    const key = targetInput.dataset.accountKey;
-    if (key.includes('-s-')) {
-      const parts = key.split('-s-');
-      rowKey = parts[0];
-      const splitIndex = Number(parts[1]);
-      if (!Number.isInteger(splitIndex)) return;
-      startIndex = splitIndex;
+    if (amountInput.matches('[data-split-base-amount-key]')) {
+      syncSplitBaseAmount(amountInput);
+      refreshSplitSummary(els.transactionList.querySelector(`[data-split-editor="${amountInput.dataset.splitBaseAmountKey}"]`));
     } else {
-      rowKey = key;
-      startIndex = 0;
-    }
-  }
-
-  if (!rowKey) return;
-
-  state.splitDrafts[rowKey] ||= [{}, {}];
-
-  const requiredLength = startIndex + lines.length;
-  while (state.splitDrafts[rowKey].length < requiredLength) {
-    state.splitDrafts[rowKey].push({});
-  }
-
-  lines.forEach((lineText, i) => {
-    const idx = startIndex + i;
-    state.splitDrafts[rowKey][idx] ||= {};
-
-    if (lineText.includes('\t')) {
-      const parts = lineText.split('\t').map(p => p.trim());
-      const part0Num = parseManual(parts[0]);
-      const part1Num = parseManual(parts[1]);
-
-      if (part0Num !== undefined && part1Num === undefined) {
-        state.splitDrafts[rowKey][idx].amount = formatCopyAmount(part0Num);
-        if (parts[1]) state.splitDrafts[rowKey][idx].account = parts[1];
-      } else if (part0Num === undefined && part1Num !== undefined) {
-        if (parts[0]) state.splitDrafts[rowKey][idx].account = parts[0];
-        state.splitDrafts[rowKey][idx].amount = formatCopyAmount(part1Num);
-      } else {
-        if (parts[0]) state.splitDrafts[rowKey][idx].account = parts[0];
-        if (parts[1]) {
-          const num = parseManual(parts[1]);
-          state.splitDrafts[rowKey][idx].amount = num !== undefined ? formatCopyAmount(num) : parts[1];
-        }
-      }
-    } else {
-      if (isAmountTarget) {
-        const num = parseManual(lineText);
-        state.splitDrafts[rowKey][idx].amount = num !== undefined ? formatCopyAmount(num) : lineText;
-      } else {
-        state.splitDrafts[rowKey][idx].account = lineText;
+      const splitEditor = amountInput.closest('[data-split-editor]');
+      if (splitEditor) {
+        syncSplitDraftFromEditor(splitEditor);
+        refreshSplitSummary(splitEditor);
       }
     }
   });
+  els.transactionList.addEventListener('paste', event => {
+    const amountInput = event.target.closest('[data-split-base-amount-key], [data-split-amount-key]');
+    const coaInput = event.target.closest('.transaction-row--split [data-account-key], .transaction-split-coa [data-account-key]');
+    const targetInput = amountInput || coaInput;
+    if (!targetInput) return;
 
-  render();
+    const clipboardText = (event.clipboardData || window.clipboardData)?.getData('text') || '';
+    const lines = clipboardText.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
 
-  setTimeout(() => {
-    const editor = els.transactionList.querySelector(`[data-split-editor="${rowKey}"]`);
-    if (editor) {
-      const selector = isAmountTarget ? '[data-split-base-amount-key], [data-split-amount-key]' : '[data-account-key]';
-      const allInputs = Array.from(els.transactionList.querySelectorAll(`[data-split-editor="${rowKey}"] ${selector}, [data-account-key="${rowKey}"], [data-split-base-amount-key="${rowKey}"]`));
-      const focusTarget = allInputs[Math.min(startIndex + lines.length - 1, allInputs.length - 1)];
-      focusTarget?.focus();
-    }
-  }, 0);
-});
-els.transactionList.addEventListener('keydown', event => {
-  const locked = event.target.closest('[data-branch-required]');
-  if (locked && isEditingKey(event)) {
+    if (lines.length <= 1 && !lines[0]?.includes('\t')) return;
+
     event.preventDefault();
-    nudgeBranchSelect();
-    return;
-  }
-  const editable = event.target.closest('[data-account-key], [data-memo-key], [data-split-base-amount-key], [data-split-amount-key]');
-  const navigationCell = event.target.closest(navigationCellSelector());
-  const input = event.target.closest('[data-account-key]');
 
-  // Tab di split COA → fokus ke memo (bukan amount)
-  if (event.key === 'Tab' && !event.shiftKey && input) {
-    const key = input.dataset.accountKey;
-    const isSplitCoa = /^.+-s-\d+$/.test(key);
-    if (isSplitCoa) {
-      // Ambil parentKey dari split key (misal m-0 dari m-0-s-1)
-      const parentKey = key.replace(/-s-\d+$/, '');
-      const memo = els.transactionList.querySelector(`[data-memo-key="${parentKey}"]`);
-      if (memo) {
+    let rowKey = '';
+    let startIndex = 0;
+    const isAmountTarget = Boolean(amountInput);
+
+    if (targetInput.dataset.splitBaseAmountKey) {
+      rowKey = targetInput.dataset.splitBaseAmountKey;
+      startIndex = 0;
+    } else if (targetInput.dataset.splitAmountKey) {
+      const splitEditor = targetInput.closest('[data-split-editor]');
+      const splitRow = targetInput.closest('.transaction-split-row');
+      if (!splitEditor || !splitRow) return;
+      rowKey = splitEditor.dataset.splitEditor;
+      const splitRowIndex = Number(splitRow.dataset.splitRowIndex);
+      if (!Number.isInteger(splitRowIndex)) return;
+      startIndex = splitRowIndex + 1;
+    } else if (targetInput.dataset.accountKey) {
+      const key = targetInput.dataset.accountKey;
+      if (key.includes('-s-')) {
+        const parts = key.split('-s-');
+        rowKey = parts[0];
+        const splitIndex = Number(parts[1]);
+        if (!Number.isInteger(splitIndex)) return;
+        startIndex = splitIndex;
+      } else {
+        rowKey = key;
+        startIndex = 0;
+      }
+    }
+
+    if (!rowKey) return;
+
+    state.splitDrafts[rowKey] ||= [{}, {}];
+
+    const requiredLength = startIndex + lines.length;
+    while (state.splitDrafts[rowKey].length < requiredLength) {
+      state.splitDrafts[rowKey].push({});
+    }
+
+    lines.forEach((lineText, i) => {
+      const idx = startIndex + i;
+      state.splitDrafts[rowKey][idx] ||= {};
+
+      if (lineText.includes('\t')) {
+        const parts = lineText.split('\t').map(p => p.trim());
+        const part0Num = parseManual(parts[0]);
+        const part1Num = parseManual(parts[1]);
+
+        if (part0Num !== undefined && part1Num === undefined) {
+          state.splitDrafts[rowKey][idx].amount = formatCopyAmount(part0Num);
+          if (parts[1]) state.splitDrafts[rowKey][idx].account = parts[1];
+        } else if (part0Num === undefined && part1Num !== undefined) {
+          if (parts[0]) state.splitDrafts[rowKey][idx].account = parts[0];
+          state.splitDrafts[rowKey][idx].amount = formatCopyAmount(part1Num);
+        } else {
+          if (parts[0]) state.splitDrafts[rowKey][idx].account = parts[0];
+          if (parts[1]) {
+            const num = parseManual(parts[1]);
+            state.splitDrafts[rowKey][idx].amount = num !== undefined ? formatCopyAmount(num) : parts[1];
+          }
+        }
+      } else {
+        if (isAmountTarget) {
+          const num = parseManual(lineText);
+          state.splitDrafts[rowKey][idx].amount = num !== undefined ? formatCopyAmount(num) : lineText;
+        } else {
+          state.splitDrafts[rowKey][idx].account = lineText;
+        }
+      }
+    });
+
+    render();
+
+    setTimeout(() => {
+      const editor = els.transactionList.querySelector(`[data-split-editor="${rowKey}"]`);
+      if (editor) {
+        const selector = isAmountTarget ? '[data-split-base-amount-key], [data-split-amount-key]' : '[data-account-key]';
+        const allInputs = Array.from(els.transactionList.querySelectorAll(`[data-split-editor="${rowKey}"] ${selector}, [data-account-key="${rowKey}"], [data-split-base-amount-key="${rowKey}"]`));
+        const focusTarget = allInputs[Math.min(startIndex + lines.length - 1, allInputs.length - 1)];
+        focusTarget?.focus();
+      }
+    }, 0);
+  });
+  els.transactionList.addEventListener('keydown', event => {
+    const locked = event.target.closest('[data-branch-required]');
+    if (locked && isEditingKey(event)) {
+      event.preventDefault();
+      nudgeBranchSelect();
+      return;
+    }
+    const editable = event.target.closest('[data-account-key], [data-memo-key], [data-split-base-amount-key], [data-split-amount-key]');
+    const navigationCell = event.target.closest(navigationCellSelector());
+    const input = event.target.closest('[data-account-key]');
+
+    // Tab di split COA → fokus ke memo (bukan amount)
+    if (event.key === 'Tab' && !event.shiftKey && input) {
+      const key = input.dataset.accountKey;
+      const isSplitCoa = /^.+-s-\d+$/.test(key);
+      if (isSplitCoa) {
+        // Ambil parentKey dari split key (misal m-0 dari m-0-s-1)
+        const parentKey = key.replace(/-s-\d+$/, '');
+        const memo = els.transactionList.querySelector(`[data-memo-key="${parentKey}"]`);
+        if (memo) {
+          event.preventDefault();
+          memo.focus();
+          return;
+        }
+      }
+    }
+
+    if (editable && event.key === 'Enter' && (!input || inlineAccountDropdown.classList.contains('hidden-state'))) {
+      event.preventDefault();
+      focusNextEditableInput(editable);
+      return;
+    }
+
+    // Navigasi panah kanan/kiri/atas/bawah di action buttons
+    const actionButton = event.target.closest(ACTION_BUTTON_SELECTOR);
+    if (actionButton && handleActionButtonNavigation(event, actionButton)) return;
+
+    if (handleCellNavigation(event, navigationCell)) return;
+    if (!input) return;
+    handleInlineAccountKeydown(event, input);
+  });
+  els.transactionList.addEventListener('focusin', event => {
+    const input = event.target.closest('[data-account-key]');
+    if (!input || !input.value.trim()) return;
+    state.inlineAccountActive[input.dataset.accountKey] ??= 0;
+    renderInlineAccountDropdown(input.dataset.accountKey);
+  });
+  document.addEventListener('click', event => {
+    if (!event.target.closest('[data-account-key]') && !event.target.closest('.inline-account-dropdown')) hideAllInlineAccountDropdowns();
+    if (!event.target.closest('.journal-line__account') && !event.target.closest('[data-account-dropdown="journal-global"]')) hideJournalAccountDropdown();
+  }, { signal });
+  els.showAllTransactions.addEventListener('change', event => {
+    handleTransactionViewToggle(event, 'showAllTransactions',
+      ['showSavedTransactions', els.showSavedTransactions],
+      ['showUnsavedTransactions', els.showUnsavedTransactions]);
+  });
+  els.showSavedTransactions.addEventListener('change', event => {
+    handleTransactionViewToggle(event, 'showSavedTransactions',
+      ['showAllTransactions', els.showAllTransactions],
+      ['showUnsavedTransactions', els.showUnsavedTransactions]);
+  });
+  els.showUnsavedTransactions.addEventListener('change', event => {
+    handleTransactionViewToggle(event, 'showUnsavedTransactions',
+      ['showAllTransactions', els.showAllTransactions],
+      ['showSavedTransactions', els.showSavedTransactions]);
+  });
+  els.manualActual.addEventListener('input', updateManualDialog);
+  els.manualSave.addEventListener('click', saveManualGross);
+  els.manualIgnore.addEventListener('click', ignoreManualSettlement);
+  els.manualCancel.addEventListener('click', closeManualDialog);
+  els.manualDialog.addEventListener('click', event => {
+    if (event.target === els.manualDialog) closeManualDialog();
+  });
+  els.manualJournalButton.addEventListener('click', () => openJournalDialog());
+  els.journalLines.addEventListener('input', event => {
+    updateJournalTotals();
+    const input = event.target.closest('.journal-line__account');
+    if (!input) return;
+    journalAccountActive = 0;
+    renderJournalAccountDropdown(input);
+  });
+  els.journalLines.addEventListener('change', updateJournalTotals);
+  els.journalLines.addEventListener('focusin', event => {
+    const input = event.target.closest('.journal-line__account');
+    if (!input || !input.value.trim()) return;
+    journalAccountActive = 0;
+    renderJournalAccountDropdown(input);
+  });
+  els.journalLines.addEventListener('keydown', event => {
+    const input = event.target.closest('.journal-line__account');
+    if (!input) return;
+    const dropdownOpen = !journalAccountDropdown.classList.contains('hidden-state');
+    if (!dropdownOpen) {
+      // Escape diteruskan ke dialog; Enter tanpa daftar pindah ke kolom tipe,
+      // sama seperti tabel mutasi.
+      if (event.key === 'Escape') return;
+      if (event.key === 'Enter') {
         event.preventDefault();
-        memo.focus();
+        input.closest('.journal-line')?.querySelector('.journal-line__side')?.focus();
         return;
       }
     }
-  }
-
-  if (editable && event.key === 'Enter' && (!input || inlineAccountDropdown.classList.contains('hidden-state'))) {
-    event.preventDefault();
-    focusNextEditableInput(editable);
-    return;
-  }
-
-  // Navigasi panah kanan/kiri/atas/bawah di action buttons
-  const actionButton = event.target.closest(ACTION_BUTTON_SELECTOR);
-  if (actionButton && handleActionButtonNavigation(event, actionButton)) return;
-
-  if (handleCellNavigation(event, navigationCell)) return;
-  if (!input) return;
-  handleInlineAccountKeydown(event, input);
-});
-els.transactionList.addEventListener('focusin', event => {
-  const input = event.target.closest('[data-account-key]');
-  if (!input || !input.value.trim()) return;
-  state.inlineAccountActive[input.dataset.accountKey] ??= 0;
-  renderInlineAccountDropdown(input.dataset.accountKey);
-});
-document.addEventListener('click', event => {
-  if (!event.target.closest('[data-account-key]') && !event.target.closest('.inline-account-dropdown')) hideAllInlineAccountDropdowns();
-  if (!event.target.closest('.journal-line__account') && !event.target.closest('[data-account-dropdown="journal-global"]')) hideJournalAccountDropdown();
-}, { signal });
-els.showAllTransactions.addEventListener('change', event => {
-  handleTransactionViewToggle(event, 'showAllTransactions',
-    ['showSavedTransactions', els.showSavedTransactions],
-    ['showUnsavedTransactions', els.showUnsavedTransactions]);
-});
-els.showSavedTransactions.addEventListener('change', event => {
-  handleTransactionViewToggle(event, 'showSavedTransactions',
-    ['showAllTransactions', els.showAllTransactions],
-    ['showUnsavedTransactions', els.showUnsavedTransactions]);
-});
-els.showUnsavedTransactions.addEventListener('change', event => {
-  handleTransactionViewToggle(event, 'showUnsavedTransactions',
-    ['showAllTransactions', els.showAllTransactions],
-    ['showSavedTransactions', els.showSavedTransactions]);
-});
-els.manualActual.addEventListener('input', updateManualDialog);
-els.manualSave.addEventListener('click', saveManualGross);
-els.manualIgnore.addEventListener('click', ignoreManualSettlement);
-els.manualCancel.addEventListener('click', closeManualDialog);
-els.manualDialog.addEventListener('click', event => {
-  if (event.target === els.manualDialog) closeManualDialog();
-});
-els.manualJournalButton.addEventListener('click', () => openJournalDialog());
-els.journalLines.addEventListener('input', event => {
-  updateJournalTotals();
-  const input = event.target.closest('.journal-line__account');
-  if (!input) return;
-  journalAccountActive = 0;
-  renderJournalAccountDropdown(input);
-});
-els.journalLines.addEventListener('change', updateJournalTotals);
-els.journalLines.addEventListener('focusin', event => {
-  const input = event.target.closest('.journal-line__account');
-  if (!input || !input.value.trim()) return;
-  journalAccountActive = 0;
-  renderJournalAccountDropdown(input);
-});
-els.journalLines.addEventListener('keydown', event => {
-  const input = event.target.closest('.journal-line__account');
-  if (!input) return;
-  const dropdownOpen = !journalAccountDropdown.classList.contains('hidden-state');
-  if (!dropdownOpen) {
-    // Escape diteruskan ke dialog; Enter tanpa daftar pindah ke kolom tipe,
-    // sama seperti tabel mutasi.
-    if (event.key === 'Escape') return;
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      input.closest('.journal-line')?.querySelector('.journal-line__side')?.focus();
+    handleJournalAccountKeydown(event, input);
+  });
+  els.journalLines.addEventListener('click', event => {
+    const remove = event.target.closest('[data-remove-journal-line]');
+    if (remove) removeJournalLine(Number(remove.dataset.removeJournalLine));
+  });
+  els.journalAddLine.addEventListener('click', addJournalLine);
+  els.journalSave.addEventListener('click', saveJournalEntry);
+  els.journalCancel.addEventListener('click', closeJournalDialog);
+  els.journalClose.addEventListener('click', closeJournalDialog);
+  els.journalDialog.addEventListener('click', event => {
+    if (event.target === els.journalDialog) closeJournalDialog();
+  });
+  els.journalDialog.addEventListener('keydown', event => {
+    if (event.key === 'Escape') closeJournalDialog();
+  });
+  els.manualJournalPanel.addEventListener('click', event => {
+    const edit = event.target.closest('[data-journal-edit]');
+    if (edit) {
+      const entry = state.manualJournals.find(item => item.id === edit.dataset.journalEdit);
+      if (entry) openJournalDialog(entry);
       return;
     }
-  }
-  handleJournalAccountKeydown(event, input);
-});
-els.journalLines.addEventListener('click', event => {
-  const remove = event.target.closest('[data-remove-journal-line]');
-  if (remove) removeJournalLine(Number(remove.dataset.removeJournalLine));
-});
-els.journalAddLine.addEventListener('click', addJournalLine);
-els.journalSave.addEventListener('click', saveJournalEntry);
-els.journalCancel.addEventListener('click', closeJournalDialog);
-els.journalClose.addEventListener('click', closeJournalDialog);
-els.journalDialog.addEventListener('click', event => {
-  if (event.target === els.journalDialog) closeJournalDialog();
-});
-els.journalDialog.addEventListener('keydown', event => {
-  if (event.key === 'Escape') closeJournalDialog();
-});
-els.manualJournalPanel.addEventListener('click', event => {
-  const edit = event.target.closest('[data-journal-edit]');
-  if (edit) {
-    const entry = state.manualJournals.find(item => item.id === edit.dataset.journalEdit);
-    if (entry) openJournalDialog(entry);
-    return;
-  }
-  const remove = event.target.closest('[data-journal-delete]');
-  if (remove) deleteManualJournal(remove.dataset.journalDelete);
-});
-els.exportButton.addEventListener('click', handleExport);
-els.clearButton.addEventListener('click', clearMutasi);
-els.exportButton.addEventListener('pointerenter', prefetchExportLibrary);
-els.exportButton.addEventListener('focus', prefetchExportLibrary);
-document.addEventListener('click', event => {
-  if (!event.target.closest('.export-dropdown') && !event.target.closest('#exportButton')) {
-    hideExportDropdown();
-  }
-}, { signal });
-
-if (els.journalModeSelect) {
-  els.journalModeSelect.value = state.journalMode;
-  els.journalModeSelect.addEventListener('change', event => {
-    state.journalMode = event.target.value || 'multi';
-    try {
-      localStorage.setItem(JOURNAL_MODE_KEY, state.journalMode);
-    } catch {}
+    const remove = event.target.closest('[data-journal-delete]');
+    if (remove) deleteManualJournal(remove.dataset.journalDelete);
   });
-}
+  els.exportButton.addEventListener('click', handleExport);
+  els.clearButton.addEventListener('click', clearMutasi);
+  els.exportButton.addEventListener('pointerenter', prefetchExportLibrary);
+  els.exportButton.addEventListener('focus', prefetchExportLibrary);
+  document.addEventListener('click', event => {
+    if (!event.target.closest('.export-dropdown') && !event.target.closest('#exportButton')) {
+      hideExportDropdown();
+    }
+  }, { signal });
+
+  if (els.journalModeSelect) {
+    els.journalModeSelect.value = state.journalMode;
+    els.journalModeSelect.addEventListener('change', event => {
+      state.journalMode = event.target.value || 'multi';
+      try {
+        localStorage.setItem(JOURNAL_MODE_KEY, state.journalMode);
+      } catch { }
+    });
+  }
 }
 
 // Dua daftar ini hidup di <body> dan dipakai ulang tiap halaman dipasang,
@@ -3192,12 +3192,10 @@ exportDropdown.addEventListener('click', event => {
 function pageMarkup() {
   return `<div class="journal">
     <div class="detail__head">
-      <p class="detail__group">Kelompok ${escapeHtml(GROUPS.find(group => group.id === 'jurnal')?.title ?? 'Jurnal')}</p>
       <div class="detail__topline">
         <a class="detail__arrow" href="#/" aria-label="Kembali ke daftar laporan">&larr;</a>
         <h1 class="detail__title" tabindex="-1">Jurnal BSI</h1>
       </div>
-      <p class="detail__lede">Susun jurnal umum dari mutasi bank BSI atau entri manual, lalu unduh template impor Accurate. Statement tetap di browser.</p>
     </div>
     <div class="detail__body">
       <div class="layout">

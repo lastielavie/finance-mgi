@@ -33,9 +33,13 @@
 }
 
 .journal {
-  padding: 18px 0 52px;
+  padding: 16px 0 48px;
   color: var(--text-main);
   font-family: var(--sans);
+}
+
+.journal .detail__head {
+  margin-bottom: 12px;
 }
 
 .journal .detail__lede {
@@ -55,6 +59,7 @@
 .journal .layout {
   display: grid;
   gap: 14px;
+  padding: 0;
 }
 
 .journal .panel {
@@ -101,7 +106,7 @@
 }
 
 .journal .manual-row span,
-  .journal .manual-input-row span {
+.journal .manual-input-row span {
   color: var(--text-muted);
   font-size: 11px;
   font-weight: 800;
@@ -153,9 +158,9 @@
 }
 
 .journal .branch-select,
-  .journal input[inputmode="numeric"],
-  .journal input[inputmode="decimal"],
-  .journal .manual-input-row input {
+.journal input[inputmode="numeric"],
+.journal input[inputmode="decimal"],
+.journal .manual-input-row input {
   height: 30px;
   box-sizing: border-box;
   border: 1px solid var(--border-color);
@@ -262,7 +267,7 @@
 }
 
 .branch-dropdown.hidden-state,
-  .inline-account-dropdown.hidden-state {
+.inline-account-dropdown.hidden-state {
   display: none;
 }
 
@@ -368,7 +373,7 @@
 }
 
 .journal .status-chip--ready,
-  .journal .status-chip--balance {
+.journal .status-chip--balance {
   background: linear-gradient(135deg, var(--accent-color), var(--accent-end));
   color: #fff;
   text-shadow: 0 1px 1px rgba(0, 0, 0, .22);
@@ -458,20 +463,20 @@
 }
 
 .journal .transaction-table-head,
-  .journal .transaction-row {
+.journal .transaction-row {
   display: grid;
   grid-template-columns: 24px minmax(160px, 1.1fr) minmax(180px, 1.1fr) minmax(115px, .8fr) 160px 30px 44px;
   align-items: center;
   column-gap: 5px;
 }
 
-.journal .transaction-table-head > :first-child,
-  .journal .transaction-no {
+.journal .transaction-table-head> :first-child,
+.journal .transaction-no {
   height: 100%;
   margin-right: 2px;
 }
 
-.journal .transaction-table-head > :first-child {
+.journal .transaction-table-head> :first-child {
   display: inline-flex;
   align-items: center;
 }
@@ -526,9 +531,9 @@
 }
 
 .journal .transaction-icon,
-  .journal .transaction-action,
-  .journal .transaction-split-remove,
-  .journal .transaction-split-add {
+.journal .transaction-action,
+.journal .transaction-split-remove,
+.journal .transaction-split-add {
   width: 20px;
   height: 20px;
   display: inline-flex;
@@ -554,7 +559,7 @@
 }
 
 .journal .transaction-icon.success,
-  .journal .transaction-icon.copied {
+.journal .transaction-icon.copied {
   background: var(--copy-success-bg, var(--accent-color));
   border-color: var(--copy-success-bg, var(--accent-color));
   color: var(--copy-success-icon, #fff);
@@ -695,7 +700,7 @@
 }
 
 .journal .transaction-field:focus-within .transaction-clear,
-  .journal .transaction-field:has(:is(input, textarea):not(:placeholder-shown)) .transaction-clear {
+.journal .transaction-field:has(:is(input, textarea):not(:placeholder-shown)) .transaction-clear {
   display: inline-flex;
 }
 
@@ -710,15 +715,15 @@
 }
 
 .journal .transaction-coa::placeholder,
-  .journal .transaction-memo::placeholder,
-  .journal .transaction-split-amount::placeholder {
+.journal .transaction-memo::placeholder,
+.journal .transaction-split-amount::placeholder {
   color: color-mix(in srgb, var(--accent-color) 28%, var(--text-muted));
 }
 
 .journal .transaction-coa:disabled,
-  .journal .transaction-memo:disabled,
-  .journal .transaction-split-amount:disabled,
-  .journal .transaction-action:disabled {
+.journal .transaction-memo:disabled,
+.journal .transaction-split-amount:disabled,
+.journal .transaction-action:disabled {
   opacity: .52;
   cursor: not-allowed;
 }
@@ -839,7 +844,7 @@
 }
 
 .journal .transaction-split-row,
-  .journal .transaction-split-footer {
+.journal .transaction-split-footer {
   display: contents;
 }
 
@@ -848,7 +853,7 @@
 }
 
 .journal .transaction-split-amount,
-  .journal .transaction-split-amount-wrap {
+.journal .transaction-split-amount-wrap {
   grid-column: 5 / 6;
 }
 
@@ -860,7 +865,7 @@
 }
 
 .journal .transaction-split-remove,
-  .journal .transaction-split-add {
+.journal .transaction-split-add {
   grid-column: 7 / 8;
   justify-self: end;
   align-self: center;
@@ -907,8 +912,8 @@
 }
 
 .journal .transaction-row input.transaction-coa,
-  .journal .transaction-row textarea.transaction-memo,
-  .journal .transaction-row input.transaction-split-amount {
+.journal .transaction-row textarea.transaction-memo,
+.journal .transaction-row input.transaction-split-amount {
   width: 100%;
   height: 22px;
   min-height: 22px;
@@ -927,20 +932,20 @@
 }
 
 .journal .transaction-row input.transaction-coa:focus,
-  .journal .transaction-row textarea.transaction-memo:focus,
-  .journal .transaction-row input.transaction-split-amount:focus {
+.journal .transaction-row textarea.transaction-memo:focus,
+.journal .transaction-row input.transaction-split-amount:focus {
   border-color: var(--accent-color);
   background: var(--surface);
   box-shadow: 0 0 0 3px var(--accent-shadow);
   outline: none;
 }
 
-.journal .transaction-row--split > .transaction-memo-wrap {
+.journal .transaction-row--split>.transaction-memo-wrap {
   height: 100%;
   min-height: 0;
 }
 
-.journal .transaction-row--split > .transaction-memo-wrap textarea.transaction-memo {
+.journal .transaction-row--split>.transaction-memo-wrap textarea.transaction-memo {
   height: 100%;
   min-height: 0;
   line-height: 15px;
@@ -995,7 +1000,7 @@
 }
 
 .journal .manual-row,
-  .journal .manual-input-row {
+.journal .manual-input-row {
   display: grid;
   gap: 4px;
   margin-top: 8px;
@@ -1013,7 +1018,7 @@
 }
 
 .journal .manual-actions .btn-primary,
-  .journal .manual-actions .btn-secondary {
+.journal .manual-actions .btn-secondary {
   font-family: inherit;
   min-height: 32px;
   border-radius: var(--r-sm);
@@ -1102,7 +1107,7 @@
     white-space: nowrap;
   }
 
-  .journal .status-chip > span {
+  .journal .status-chip>span {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1119,7 +1124,7 @@
   }
 
   .journal .transaction-list::before,
-    .journal .transaction-table-head {
+  .journal .transaction-table-head {
     display: none;
   }
 
@@ -1140,7 +1145,7 @@
   }
 
   .journal .transaction-row--unsaved,
-    .journal .transaction-row--unsaved:hover {
+  .journal .transaction-row--unsaved:hover {
     background: color-mix(in srgb, var(--text-muted) 11%, var(--surface));
   }
 
@@ -1171,14 +1176,14 @@
   }
 
   .journal .transaction-coa-wrap,
-    .journal .transaction-memo-wrap,
-    .journal .transaction-split-base-amount {
+  .journal .transaction-memo-wrap,
+  .journal .transaction-split-base-amount {
     grid-column: 1 / 4;
   }
 
   .journal .transaction-row input.transaction-coa,
-    .journal .transaction-row textarea.transaction-memo,
-    .journal .transaction-row input.transaction-split-amount {
+  .journal .transaction-row textarea.transaction-memo,
+  .journal .transaction-row input.transaction-split-amount {
     height: 32px;
     min-height: 32px;
     font-size: 12px;
@@ -1203,9 +1208,9 @@
   }
 
   .journal .transaction-icon,
-    .journal .transaction-action,
-    .journal .transaction-split-remove,
-    .journal .transaction-split-add {
+  .journal .transaction-action,
+  .journal .transaction-split-remove,
+  .journal .transaction-split-add {
     width: 28px;
     height: 28px;
   }
@@ -1228,13 +1233,13 @@
   }
 
   .journal .transaction-split-amount,
-    .journal .transaction-split-amount-wrap,
-    .journal .transaction-split-summary {
+  .journal .transaction-split-amount-wrap,
+  .journal .transaction-split-summary {
     grid-column: 1 / 3;
   }
 
   .journal .transaction-split-remove,
-    .journal .transaction-split-add {
+  .journal .transaction-split-add {
     grid-column: 3 / 4;
   }
 
@@ -1498,8 +1503,15 @@
 }
 
 @keyframes exportDropdownIn {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .export-dropdown.hidden-state {
@@ -1530,13 +1542,13 @@
 }
 
 .export-dropdown-item:disabled,
-  .export-dropdown-item--disabled {
+.export-dropdown-item--disabled {
   opacity: .45;
   cursor: not-allowed;
 }
 
 .export-dropdown-item:disabled:hover,
-  .export-dropdown-item--disabled:hover {
+.export-dropdown-item--disabled:hover {
   background: transparent;
 }
 
@@ -1553,7 +1565,9 @@
 
 /* ---------- kerangka halaman ---------- */
 
-.journal .layout { grid-template-columns: minmax(0, 1fr); }
+.journal .layout {
+  grid-template-columns: minmax(0, 1fr);
+}
 
 .journal .panel {
   width: 100%;
@@ -1630,7 +1644,10 @@
   cursor: pointer;
 }
 
-.journal .manual-close:hover { background: var(--surface-hover); color: var(--ink); }
+.journal .manual-close:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
 
 .journal .btn-primary,
 .journal .btn-secondary,
@@ -1657,15 +1674,26 @@
 }
 
 .journal .btn:hover:not(:disabled),
-.journal .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+.journal .btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
 
-.journal .btn-secondary:hover:not(:disabled) { background: var(--surface-hover); }
+.journal .btn-secondary:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
 
 .journal .btn:disabled,
 .journal .btn-primary:disabled,
-.journal .btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
+.journal .btn-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 
-.journal .btn--small { min-height: 30px; padding: 0 10px; font-size: 12px; }
+.journal .btn--small {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+}
 
 .journal .btn--quiet {
   border-color: var(--rule);
@@ -1680,7 +1708,7 @@
 }
 
 /* Pemicu buka-tutup peran akun: tombol kecil, bukan bilah selebar panel. */
-.journal .jroles > summary {
+.journal .jroles>summary {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
@@ -1698,20 +1726,22 @@
   transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
 }
 
-.journal .jroles > summary::-webkit-details-marker { display: none; }
+.journal .jroles>summary::-webkit-details-marker {
+  display: none;
+}
 
-.journal .jroles > summary:hover {
+.journal .jroles>summary:hover {
   border-color: var(--rule-strong);
   background: var(--surface-hover);
   color: var(--ink);
 }
 
-.journal .jroles > summary:focus-visible {
+.journal .jroles>summary:focus-visible {
   outline: 2px solid var(--green);
   outline-offset: 2px;
 }
 
-.journal .jroles > summary::after {
+.journal .jroles>summary::after {
   content: "Buka";
   font-size: 10.5px;
   font-weight: 800;
@@ -1720,9 +1750,13 @@
 }
 
 /* Status tanpa isi (belum pilih cabang / COA dimuat) tidak perlu tombol teks. */
-.journal .jroles:not(:has(.jroles__body)) > summary::after { content: ""; }
+.journal .jroles:not(:has(.jroles__body))>summary::after {
+  content: "";
+}
 
-.journal .jroles[open] > summary::after { content: "Tutup"; }
+.journal .jroles[open]>summary::after {
+  content: "Tutup";
+}
 
 /* Muat ulang COA duduk di baris ringkasan, di sebelah badge status. */
 .journal .jroles__reload {
@@ -1774,11 +1808,15 @@
 }
 
 @media (max-width: 860px) {
-  .journal .jroles__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .journal .jroles__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 560px) {
-  .journal .jroles__grid { grid-template-columns: minmax(0, 1fr); }
+  .journal .jroles__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .journal .jrole__head {
@@ -1823,9 +1861,23 @@
   letter-spacing: 0;
 }
 
-.journal .jbadge--ok { border-color: #bcd0c0; background: var(--green-wash); color: var(--green); }
-.journal .jbadge--warn { border-color: var(--warning-rule); background: var(--warning-wash); color: var(--warning); }
-.journal .jbadge--alert { border-color: #e0b9b0; background: var(--clay-wash); color: var(--clay); }
+.journal .jbadge--ok {
+  border-color: #bcd0c0;
+  background: var(--green-wash);
+  color: var(--green);
+}
+
+.journal .jbadge--warn {
+  border-color: var(--warning-rule);
+  background: var(--warning-wash);
+  color: var(--warning);
+}
+
+.journal .jbadge--alert {
+  border-color: #e0b9b0;
+  background: var(--clay-wash);
+  color: var(--clay);
+}
 
 .journal .jnote {
   margin: 8px 0;
@@ -1833,12 +1885,19 @@
   font-size: 12.5px;
 }
 
-.journal .jnote--warn { color: var(--warning); }
-.journal .jnote--error { color: var(--clay); }
+.journal .jnote--warn {
+  color: var(--warning);
+}
+
+.journal .jnote--error {
+  color: var(--clay);
+}
 
 /* ---------- pemilih akun (combobox) ---------- */
 
-.journal .jcombo { position: relative; }
+.journal .jcombo {
+  position: relative;
+}
 
 .journal .jinput {
   width: 100%;
@@ -1874,7 +1933,10 @@
   cursor: pointer;
 }
 
-.journal .jcombo__clear:hover { background: var(--surface-hover); color: var(--ink); }
+.journal .jcombo__clear:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
 
 .journal .jcombo__list {
   position: fixed;
@@ -1889,7 +1951,9 @@
   box-shadow: 0 18px 48px rgba(23, 33, 29, 0.16);
 }
 
-.journal .jcombo__list[hidden] { display: none; }
+.journal .jcombo__list[hidden] {
+  display: none;
+}
 
 .journal .jcombo__option {
   display: grid;
@@ -1906,7 +1970,9 @@
 }
 
 .journal .jcombo__option:hover,
-.journal .jcombo__option.is-active { background: var(--green-wash); }
+.journal .jcombo__option.is-active {
+  background: var(--green-wash);
+}
 
 .journal .jcombo__code {
   font-family: var(--mono);
@@ -1914,7 +1980,9 @@
   color: var(--ink-soft);
 }
 
-.journal .jcombo__name { font-size: 12.5px; }
+.journal .jcombo__name {
+  font-size: 12.5px;
+}
 
 .journal .jcombo__empty {
   padding: 8px;
@@ -1940,13 +2008,23 @@
 }
 
 @keyframes journal-copy-pop {
-  from { transform: scale(0.7); }
-  60% { transform: scale(1.14); }
-  to { transform: scale(1); }
+  from {
+    transform: scale(0.7);
+  }
+
+  60% {
+    transform: scale(1.14);
+  }
+
+  to {
+    transform: scale(1);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .journal .transaction-copy.is-copied { animation: none; }
+  .journal .transaction-copy.is-copied {
+    animation: none;
+  }
 }
 
 /* Jurnal manual: entri bebas di luar mutasi bank. */
@@ -2007,8 +2085,15 @@
   color: var(--text-muted);
 }
 
-.journal .jmanual__memo { font-size: 12px; font-weight: 800; }
-.journal .jmanual__amount { font-size: 12px; font-variant-numeric: tabular-nums; }
+.journal .jmanual__memo {
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.journal .jmanual__amount {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
 
 .journal .jmanual__actions {
   display: inline-flex;
@@ -2027,10 +2112,18 @@
   cursor: pointer;
 }
 
-.journal .jmanual__actions button:hover { background: var(--surface-hover); }
-.journal .jmanual__actions .jmanual__delete:hover { border-color: var(--clay); color: var(--clay); }
+.journal .jmanual__actions button:hover {
+  background: var(--surface-hover);
+}
 
-.journal .journal-sheet { width: min(760px, 100%); }
+.journal .jmanual__actions .jmanual__delete:hover {
+  border-color: var(--clay);
+  color: var(--clay);
+}
+
+.journal .journal-sheet {
+  width: min(760px, 100%);
+}
 
 .journal .journal-hint {
   margin: -4px 0 10px;
@@ -2104,7 +2197,10 @@
   cursor: pointer;
 }
 
-.journal .journal-line__remove:disabled { opacity: .35; cursor: not-allowed; }
+.journal .journal-line__remove:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
 
 .journal .journal-add {
   margin-top: 8px;
@@ -2127,7 +2223,9 @@
   font-size: 12px;
 }
 
-.journal .journal-total strong { font-variant-numeric: tabular-nums; }
+.journal .journal-total strong {
+  font-variant-numeric: tabular-nums;
+}
 
 .journal .journal-balance {
   margin-left: auto;
@@ -2136,8 +2234,13 @@
   letter-spacing: .04em;
 }
 
-.journal .journal-balance--ok { color: var(--green); }
-.journal .journal-balance--warn { color: var(--clay); }
+.journal .journal-balance--ok {
+  color: var(--green);
+}
+
+.journal .journal-balance--warn {
+  color: var(--clay);
+}
 
 .journal .journal-error {
   margin: 8px 0 0;
@@ -2147,8 +2250,21 @@
 }
 
 @media (max-width: 620px) {
-  .journal .journal-head { grid-template-columns: 1fr; }
-  .journal .journal-line { grid-template-columns: minmax(0, 1fr) 84px 28px; }
-  .journal .journal-line__amount { grid-column: 1 / span 2; grid-row: 2; }
-  .journal .journal-line__remove { grid-column: 3; grid-row: 1; }
+  .journal .journal-head {
+    grid-template-columns: 1fr;
+  }
+
+  .journal .journal-line {
+    grid-template-columns: minmax(0, 1fr) 84px 28px;
+  }
+
+  .journal .journal-line__amount {
+    grid-column: 1 / span 2;
+    grid-row: 2;
+  }
+
+  .journal .journal-line__remove {
+    grid-column: 3;
+    grid-row: 1;
+  }
 }

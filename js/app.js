@@ -390,9 +390,8 @@ function renderGroupTabs() {
 
   return `<nav class="group-tabs" aria-label="Kelompok laporan">${tabs
     .map(
-      (tab) => `<a class="group-tab" href="${tab.href}" aria-current="${
-        state.group === tab.id ? 'page' : 'false'
-      }">
+      (tab) => `<a class="group-tab" href="${tab.href}" aria-current="${state.group === tab.id ? 'page' : 'false'
+        }">
         <span>${esc(tab.title)}</span><span class="group-tab__n">${tab.count}</span>
       </a>`
     )
@@ -415,16 +414,14 @@ function resultsMarkup(reports) {
   return GROUPS.map((group) => {
     const rows = reports.filter((report) => report.group === group.id);
     if (!rows.length) return '';
-    return `<section class="group" ${
-      showGroupHead ? `aria-labelledby="group-${group.id}"` : `aria-label="${esc(group.title)}"`
-    }>
-      ${
-        showGroupHead
-          ? `<div class="group__head">
+    return `<section class="group" ${showGroupHead ? `aria-labelledby="group-${group.id}"` : `aria-label="${esc(group.title)}"`
+      }>
+      ${showGroupHead
+        ? `<div class="group__head">
         <span class="group__mark" aria-hidden="true"></span>
         <h2 class="group__title" id="group-${group.id}">${esc(group.title)}</h2>
       </div>`
-          : ''
+        : ''
       }
       ${rows
         .map(
@@ -494,13 +491,12 @@ function branchPickerMarkup(report, selected) {
   );
   const options = state.branches.length
     ? state.branches
-        .map(
-          (branch) =>
-            `<label><input type="checkbox" name="branches" value="${esc(branch.id)}" ${
-              ids.has(branch.id) ? 'checked' : ''
-            }> ${esc(branch.name)}</label>`
-        )
-        .join('')
+      .map(
+        (branch) =>
+          `<label><input type="checkbox" name="branches" value="${esc(branch.id)}" ${ids.has(branch.id) ? 'checked' : ''
+          }> ${esc(branch.name)}</label>`
+      )
+      .join('')
     : '<span class="field__label">Daftar cabang belum dimuat.</span>';
 
   return `<div class="field field--wide">
@@ -539,8 +535,8 @@ function displayControlsMarkup(report) {
     <select class="field__input filters__select" id="view-branch" name="view">${viewOptionsMarkup(report)}</select>
     <label class="visually-hidden" for="row-search">Cari pada hasil</label>
     <input class="field__input filters__search" id="row-search" name="q" type="search" value="${esc(
-      q
-    )}" placeholder="Cari nomor, pelanggan, status" autocomplete="off" spellcheck="false">
+    q
+  )}" placeholder="Cari nomor, pelanggan, status" autocomplete="off" spellcheck="false">
   </div>`;
 }
 
@@ -569,8 +565,8 @@ function itemFilterMarkup(report) {
   return `<div class="field field--wide">
     <label class="field__label" for="item-keyword">Nama barang (opsional)</label>
     <input class="field__input" id="item-keyword" name="item" type="search" value="${esc(
-      item
-    )}" placeholder="mis. kopi;teh — pisahkan dengan titik koma" autocomplete="off" spellcheck="false">
+    item
+  )}" placeholder="mis. kopi;teh — pisahkan dengan titik koma" autocomplete="off" spellcheck="false">
     <p class="field__hint">Isi untuk melihat rekap penjualan barang itu. XLSX hanya memuat barang yang cocok.</p>
   </div>`;
 }
@@ -690,8 +686,8 @@ function recapMarkup(report) {
       </div>
       <p class="recap__note">${esc(state.recap.error?.message ?? 'Coba terapkan ulang filter.')}</p>
       <pre class="panel__detail">${esc(
-        state.recap.error?.detail ?? state.recap.error?.code ?? 'Tidak ada keterangan tambahan.'
-      )}</pre>
+      state.recap.error?.detail ?? state.recap.error?.code ?? 'Tidak ada keterangan tambahan.'
+    )}</pre>
     </section>`;
   }
 
@@ -809,11 +805,10 @@ function recapMarkup(report) {
         </tr></thead>
         <tbody>${rows}</tbody>
       </table></div>
-      <p class="recap__note">${
-        multiDay
-          ? 'Nama barang yang sama digabung. Klik barisnya untuk melihat total per hari.'
-          : 'Nama barang yang sama digabung.'
-      }</p>`
+      <p class="recap__note">${multiDay
+      ? 'Nama barang yang sama digabung. Klik barisnya untuk melihat total per hari.'
+      : 'Nama barang yang sama digabung.'
+    }</p>`
     : syncing && pendingTotal > 0
       ? '<p class="recap__note">Belum ada barang yang cocok di cache; rincian faktur lain masih ditarik.</p>'
       : '<p class="recap__note">Tidak ada barang yang cocok pada rentang dan cabang ini.</p>';
@@ -821,20 +816,18 @@ function recapMarkup(report) {
   return `<section class="recap"${syncing ? ' aria-busy="true"' : ''}>
     <div class="recap__head">
       <div>
-        <h2 class="recap__title">Rekap barang${
-          syncing || pendingTotal > 0 ? ' <span class="recap__tag">sementara</span>' : ''
-        }</h2>
+        <h2 class="recap__title">Rekap barang${syncing || pendingTotal > 0 ? ' <span class="recap__tag">sementara</span>' : ''
+    }</h2>
         <p class="recap__meta">${chips}<span class="recap__dot">·</span>${grouped.length} barang<span class="recap__dot">·</span>${formatRupiah(
-          data.totals?.total ?? 0
-        )}</p>
+      data.totals?.total ?? 0
+    )}</p>
       </div>
     </div>
     ${progress}
     ${table}
-    ${
-      warnings.length
-        ? `<ul class="recap__warnings">${warnings.map((warning) => `<li>${esc(warning)}</li>`).join('')}</ul>`
-        : ''
+    ${warnings.length
+      ? `<ul class="recap__warnings">${warnings.map((warning) => `<li>${esc(warning)}</li>`).join('')}</ul>`
+      : ''
     }
   </section>`;
 }
@@ -878,14 +871,13 @@ function allBranchesMarkup(report, data) {
           <h2 class="branch-group__name">${esc(group.name)}</h2>
           <span class="branch-group__meta">${rows.length} baris</span>
         </div>
-        ${
-          rows.length
-            ? tableMarkup(report, rows, {
-                branchId: group.id,
-                branchName: group.name,
-                matches: recapMatches(report, group.id)
-              })
-            : '<p class="branch-group__text">Accurate.id merespons, tetapi tidak ada baris pada periode ini.</p>'
+        ${rows.length
+          ? tableMarkup(report, rows, {
+            branchId: group.id,
+            branchName: group.name,
+            matches: recapMatches(report, group.id)
+          })
+          : '<p class="branch-group__text">Accurate.id merespons, tetapi tidak ada baris pada periode ini.</p>'
         }
       </div>`;
     })
@@ -914,9 +906,8 @@ const exportButton = (report) => {
       : report.xlsx
         ? 'Unduh XLSX'
         : 'Unduh CSV';
-  return `<button type="button" class="btn btn--quiet btn--small" data-action="${
-    withDetail ? 'export-detailed' : 'export-plain'
-  }" data-report="${esc(report.id)}" id="btn-export">${label}</button>`;
+  return `<button type="button" class="btn btn--quiet btn--small" data-action="${withDetail ? 'export-detailed' : 'export-plain'
+    }" data-report="${esc(report.id)}" id="btn-export">${label}</button>`;
 };
 
 function panelMarkup(report) {
@@ -961,10 +952,9 @@ function panelMarkup(report) {
 
       return `${recap}
         <div class="panel__label">${failed ? 'Rekap gagal' : 'Menunggu rekap'}</div>
-        <p class="panel__text">${
-          failed
-            ? 'Daftar faktur disembunyikan sampai rekap barang berhasil dihitung. Perbaiki kata kunci atau terapkan ulang filter.'
-            : 'Daftar faktur akan tampil setelah rekap barang selesai dihitung.'
+        <p class="panel__text">${failed
+          ? 'Daftar faktur disembunyikan sampai rekap barang berhasil dihitung. Perbaiki kata kunci atau terapkan ulang filter.'
+          : 'Daftar faktur akan tampil setelah rekap barang selesai dihitung.'
         }</p>`;
     }
 
@@ -977,10 +967,9 @@ function panelMarkup(report) {
 
       return `${recap}<div class="panel__label">Kosong</div>
         <h2 class="panel__title">${filtered ? 'Tidak ada baris yang cocok' : 'Tidak ada baris pada periode ini'}</h2>
-        <p class="panel__text">${
-          filtered
-            ? 'Ubah kata kunci pencarian, nama barang, atau pilih cabang lain pada dropdown di atas.'
-            : 'Accurate.id merespons, tetapi laporan ini tidak mengembalikan data untuk periode yang diminta.'
+        <p class="panel__text">${filtered
+          ? 'Ubah kata kunci pencarian, nama barang, atau pilih cabang lain pada dropdown di atas.'
+          : 'Accurate.id merespons, tetapi laporan ini tidak mengembalikan data untuk periode yang diminta.'
         }</p>
         <div class="panel__actions">
           <button type="button" class="btn btn--quiet" data-action="retry" data-report="${report.id}">Muat ulang</button>
@@ -992,20 +981,20 @@ function panelMarkup(report) {
         ${exportButton(report)}
       </div>
       ${tableMarkup(report, rows, {
-        branchId: state.branch,
-        branchName: branchName() || state.branch,
-        matches: recapMatches(report, state.branch)
-      })}`;
+      branchId: state.branch,
+      branchName: branchName() || state.branch,
+      matches: recapMatches(report, state.branch)
+    })}`;
   }
 
   const isSingle = report.dateType === 'single';
   const instruction = isSingle
     ? `Tentukan <strong>Per tanggal</strong> pada form di atas, lalu klik tombol <strong>Terapkan</strong> untuk menarik data ${esc(
-        report.title.toLowerCase()
-      )} di ${esc(reportScope(report))}.`
+      report.title.toLowerCase()
+    )} di ${esc(reportScope(report))}.`
     : `Tentukan <strong>Dari tanggal</strong> dan <strong>Sampai tanggal</strong> pada form di atas, lalu klik tombol <strong>Terapkan</strong> untuk menarik data ${esc(
-        report.title.toLowerCase()
-      )} di ${esc(reportScope(report))}.`;
+      report.title.toLowerCase()
+    )} di ${esc(reportScope(report))}.`;
 
   return `<div class="panel__label">${isSingle ? 'Menunggu tanggal' : 'Menunggu input tanggal'}</div>
     <h2 class="panel__title">${isSingle ? 'Pilih tanggal posisi laporan' : 'Pilih rentang tanggal untuk menampilkan data'}</h2>
@@ -1049,12 +1038,10 @@ function renderDetail(id) {
 
   main.innerHTML = `<div class="detail">
     <div class="detail__head">
-      <p class="detail__group">Kelompok ${esc(groupTitle(report.group))}</p>
       <div class="detail__topline">
         <a class="detail__arrow" href="${listHash()}" aria-label="Kembali ke daftar laporan">&larr;</a>
         <h1 class="detail__title" tabindex="-1">${esc(report.title)}</h1>
       </div>
-      <p class="detail__lede">${esc(report.summary)}</p>
     </div>
     <div class="detail__body">
       ${filterMarkup(report)}
@@ -1172,19 +1159,19 @@ async function openInvoiceDetail(branchId, branchNameValue, number) {
       ? `<div class="table-wrap"><table class="data-table">
           <thead><tr><th scope="col">Kode</th><th scope="col">Nama barang</th><th scope="col">Qty</th><th scope="col">Satuan</th><th scope="col">Harga</th><th scope="col">Diskon</th><th scope="col">Total</th></tr></thead>
           <tbody>${items
-            .map((item) => {
-              const itemPercent = String(item.discountPercent ?? '').trim();
-              const itemDiscount = itemPercent
-                ? `${formatAmount(item.discount ?? 0)} (${itemPercent}%)`
-                : formatAmount(item.discount ?? 0);
+        .map((item) => {
+          const itemPercent = String(item.discountPercent ?? '').trim();
+          const itemDiscount = itemPercent
+            ? `${formatAmount(item.discount ?? 0)} (${itemPercent}%)`
+            : formatAmount(item.discount ?? 0);
 
-              return `<tr><td>${esc(item.code)}</td><td>${esc(item.name)}</td><td>${esc(
-                formatQuantity(item.quantity)
-              )}</td><td>${esc(item.unit)}</td><td>${esc(formatAmount(item.price))}</td><td>${esc(
-                itemDiscount
-              )}</td><td>${esc(formatAmount(item.total))}</td></tr>`;
-            })
-            .join('')}</tbody>
+          return `<tr><td>${esc(item.code)}</td><td>${esc(item.name)}</td><td>${esc(
+            formatQuantity(item.quantity)
+          )}</td><td>${esc(item.unit)}</td><td>${esc(formatAmount(item.price))}</td><td>${esc(
+            itemDiscount
+          )}</td><td>${esc(formatAmount(item.total))}</td></tr>`;
+        })
+        .join('')}</tbody>
         </table></div>`
       : '<p class="panel__text">Tidak ada item pada faktur ini.</p>';
 
@@ -1524,8 +1511,8 @@ function exportReportXlsx(report, data, buttonEl) {
     const groups =
       data.mode === 'all'
         ? (data.groups ?? [])
-            .filter((group) => !group.error)
-            .map((group) => ({ name: group.name, rows: group.rows ?? [] }))
+          .filter((group) => !group.error)
+          .map((group) => ({ name: group.name, rows: group.rows ?? [] }))
         : [{ name: branchName() || state.branch || 'Cabang', rows: data.rows ?? [] }];
 
     const filters = reportFilters(report.id);
@@ -1688,8 +1675,8 @@ async function exportReport(reportId, buttonEl) {
 
     const details = withDetail
       ? await pullInvoiceDetails(targetInvoices, (done, total, label) => {
-          if (buttonEl) buttonEl.textContent = `${label} (${done}/${total})...`;
-        })
+        if (buttonEl) buttonEl.textContent = `${label} (${done}/${total})...`;
+      })
       : new Map();
 
     if (withDetail) {
@@ -1713,32 +1700,32 @@ async function exportReport(reportId, buttonEl) {
     if (withDetail) {
       headers = isAll
         ? [
-            'Cabang',
-            'Nomor Faktur',
-            'Tanggal',
-            'Pelanggan',
-            'Status / Keterangan',
-            'Kode Barang',
-            'Nama Barang',
-            'Kuantitas',
-            'Satuan',
-            'Harga Satuan',
-            'Total Barang',
-            'Total Faktur'
-          ]
+          'Cabang',
+          'Nomor Faktur',
+          'Tanggal',
+          'Pelanggan',
+          'Status / Keterangan',
+          'Kode Barang',
+          'Nama Barang',
+          'Kuantitas',
+          'Satuan',
+          'Harga Satuan',
+          'Total Barang',
+          'Total Faktur'
+        ]
         : [
-            'Nomor Faktur',
-            'Tanggal',
-            'Pelanggan',
-            'Status / Keterangan',
-            'Kode Barang',
-            'Nama Barang',
-            'Kuantitas',
-            'Satuan',
-            'Harga Satuan',
-            'Total Barang',
-            'Total Faktur'
-          ];
+          'Nomor Faktur',
+          'Tanggal',
+          'Pelanggan',
+          'Status / Keterangan',
+          'Kode Barang',
+          'Nama Barang',
+          'Kuantitas',
+          'Satuan',
+          'Harga Satuan',
+          'Total Barang',
+          'Total Faktur'
+        ];
     } else {
       headers = isAll ? ['Cabang', ...report.columns] : [...report.columns];
     }
