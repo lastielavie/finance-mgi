@@ -31,6 +31,7 @@ const state = {
   panel: { status: 'idle' },
   recap: { status: 'idle' },
   sync: { status: 'idle' },
+  sessionEnabled: false,
   filters: {}
 };
 
@@ -450,21 +451,45 @@ function updateResults() {
   if (status) status.textContent = `${reports.length} laporan ditampilkan.`;
 }
 
+function updateDate() {
+  const todayEl = document.getElementById('today');
+  if (!todayEl) return;
+  todayEl.textContent = new Intl.DateTimeFormat('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  }).format(new Date());
+}
+
 function renderList() {
   const reports = filteredReports();
-  const title = state.group === 'semua' ? 'Daftar laporan' : groupTitle(state.group);
+  const title = state.group === 'semua' ? 'Finance MGI' : groupTitle(state.group);
 
   main.innerHTML = `<div class="catalog-page">
     <header class="catalog__head">
-      <h1 class="view__title" id="view-title" tabindex="-1">${esc(title)}</h1>
-      <div class="catalog__search">
-        <label class="search__label" for="q">Cari laporan</label>
-        <div class="search">
-          <svg class="search__icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-            <circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"></circle>
-            <path d="M13.2 13.2 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
-          </svg>
-          <input id="q" type="search" placeholder="Nama, modul, atau kelompok" aria-controls="results" autocomplete="off" spellcheck="false">
+      <div class="catalog__intro">
+        <h1 class="view__title" id="view-title" tabindex="-1">${esc(title)}</h1>
+        <p class="catalog__role">Daftar laporan keuangan dan penjualan</p>
+      </div>
+      <div class="catalog__side">
+        <div class="catalog__meta">
+          <p class="catalog__date" id="today"></p>
+          <p class="status">
+            <span class="status__dot" aria-hidden="true"></span>
+            <span id="status-text">Belum tersambung ke Accurate.id</span>
+          </p>
+          <button type="button" class="btn btn--quiet catalog__logout" data-action="logout"${state.sessionEnabled ? '' : ' hidden'}>Keluar</button>
+        </div>
+        <div class="catalog__search">
+          <label class="search__label visually-hidden" for="q">Cari laporan</label>
+          <div class="search">
+            <svg class="search__icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+              <circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"></circle>
+              <path d="M13.2 13.2 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
+            </svg>
+            <input id="q" type="search" placeholder="Nama, modul, atau kelompok" aria-controls="results" autocomplete="off" spellcheck="false">
+          </div>
         </div>
       </div>
     </header>
@@ -479,6 +504,9 @@ function renderList() {
     state.query = input.value;
     updateResults();
   });
+
+  updateDate();
+  updateStatus();
 }
 
 /* ---------- detail view ---------- */
@@ -1079,7 +1107,7 @@ function render() {
     renderDetail(route.id);
   } else {
     document.body.classList.remove('in-detail');
-    document.title = 'Finance MGI · Daftar laporan';
+    document.title = 'Finance MGI';
     renderList();
   }
 
@@ -1975,28 +2003,20 @@ window.addEventListener('hashchange', render);
 // Tombol Keluar hanya berguna kalau login aktif; tanpa AUTH_PASSWORD
 // menyembunyikannya supaya tidak ada jalan buntu ke halaman masuk.
 async function initSessionUi() {
-  const button = document.querySelector('[data-action="logout"]');
-  if (!button) return;
-
   try {
     const response = await fetch('/api/session', { headers: { Accept: 'application/json' } });
     if (!response.ok) return;
     const payload = await response.json();
-    button.hidden = !payload.enabled;
+    state.sessionEnabled = Boolean(payload.enabled);
+    const button = document.querySelector('[data-action="logout"]');
+    if (button) button.hidden = !state.sessionEnabled;
   } catch {
     // biarkan tombol tersembunyi
   }
 }
 
 function init() {
-  const formatted = new Intl.DateTimeFormat('id-ID', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric'
-  }).format(new Date());
-  document.getElementById('today').textContent = formatted;
-
+  updateDate();
   updateStatus();
   render();
   initBranches();
