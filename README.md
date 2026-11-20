@@ -43,7 +43,7 @@ npx vercel dev
 | `js/api.js` | Panggilan `/branches`, `/report` (termasuk `report=purchase`), `/invoice`, `/invoices`, `/daily`, `/item-recap`, `/autosync`, dan `/coa`, termasuk pesan error |
 | `js/app.js` | Routing hash, filter kelompok, pencarian, pemilih cabang, filter tanggal, unduh XLSX, modal rincian faktur |
 | `js/journal.js` | Halaman Jurnal BSI: pilih cabang, peran akun, input DOCX/CSV/paste, review, ekspor template Accurate |
-| `js/purchase.js` | Halaman Faktur Pembelian: pilih cabang dan rentang tanggal, gabung hasil beberapa cabang, unduh XLSX |
+| `js/purchase.js` | Halaman Faktur Pembelian: pilih cabang dan rentang tanggal, gabung hasil beberapa cabang, muat ulang cabang/faktur yang gagal, unduh XLSX |
 | `lib/accurate.js` | Tanda tangan request, penemuan host, dan helper baca data per cabang |
 | `lib/fanout.js` | Pembatas konkurensi untuk menarik beberapa cabang sekaligus |
 | `lib/mapping.js` | Pemetaan laporan ke endpoint Accurate, saat ini dua laporan faktur penjualan |
@@ -51,7 +51,7 @@ npx vercel dev
 | `lib/xlsx.js` | Generator XLSX minimal tanpa dependensi: multi-sheet, header berwarna, border, angka |
 | `lib/ar-export.js` | Penyusun workbook AR: sheet Dashboard AR + satu sheet per cabang |
 | `lib/invoice-export.js` | Workbook Faktur Penjualan + rincian item, satu sheet per cabang |
-| `lib/purchase.js` | Tarik daftar faktur pembelian, detail item per faktur, dan peta kategori barang per cabang |
+| `lib/purchase.js` | Tarik daftar faktur pembelian, detail item per faktur (termasuk muat ulang per id), dan peta kategori barang per cabang |
 | `lib/purchase-export.js` | Workbook Faktur Pembelian format file Accurate: sheet `Database`, shared strings, lebar kolom tetap, tanggal dd mmm yyyy, autofilter, ZIP DEFLATE |
 | `lib/coa-map.js` | Mapping COA Kas & Bank lama; hanya jaring pengaman Daily sampai `coa_roles` terisi |
 | `lib/coa.js` | Tarik COA live per cabang, cache Postgres, deteksi dan simpan peran akun |
@@ -68,7 +68,7 @@ npx vercel dev
 | `api/autosync.js` | `POST /api/autosync`, sinkron ringan saat web dibuka (sesi login, kunci 5 menit per cabang) |
 | `scripts/sync-backfill.mjs` | Backfill dan sync dari terminal tanpa batas durasi serverless |
 | `api/branches.js` | `GET /api/branches[?scope=jurnal]`, daftar cabang tanpa kredensial; `scope=jurnal` ikut menampilkan cabang khusus Jurnal BSI |
-| `api/report.js` | `GET /api/report?branch=&branches=&report=`, satu-satunya pintu data, termasuk `branch=*` dan `report=purchase` untuk rincian faktur pembelian |
+| `api/report.js` | `GET /api/report?branch=&branches=&report=`, satu-satunya pintu data, termasuk `branch=*` dan `report=purchase` untuk rincian faktur pembelian (`ids=` memuat ulang faktur tertentu) |
 | `api/invoice.js` | `GET /api/invoice?branch=&number=`, rincian item satu faktur |
 | `api/invoices.js` | `POST /api/invoices` dengan `{ branch, numbers }`, rincian hingga 50 faktur sekali jalan |
 | `api/daily.js` | `GET /api/daily?from=&to=&branches=`, uang masuk Kas & Bank per cabang per tanggal |

@@ -12,6 +12,9 @@ import { buildPurchaseWorkbook, purchaseFileName } from '../lib/purchase-export.
 
 const BRANCH_CONCURRENCY = 6;
 const PREVIEW_ROWS = 1000;
+// Server menerima maksimal 200 id per permintaan; browser mengirim lebih
+// sedikit agar satu permintaan tidak terlalu lama.
+const INVOICE_RETRY_CHUNK = 100;
 
 const state = {
   branches: [],
@@ -22,7 +25,8 @@ const state = {
   groups: [],
   pulledIds: [],
   runId: 0,
-  showAll: false
+  showAll: false,
+  retrying: false
 };
 
 let els = {};
@@ -193,12 +197,46 @@ function branchChipMarkup() {
     .join('')}</ul>`;
 }
 
+// Cabang yang gagal ditarik, dan cabang yang hanya gagal di sebagian faktur.
+// Kalau ada problem tanpa id (balasan server lama), cabang itu ditarik ulang
+// seluruhnya karena faktur yang gagal tidak bisa ditarget satu per satu.
+function failedTargets() {
+  const branchGroups = [];
+  const invoiceGroups = [];
+
+  for (const group of state.groups) {
+    if (group.status === 'error') {
+      branchGroups.push(group);
+      continue;
+    }
+
+    if (group.status !== 'ok' || !group.problems?.length) continue;
+
+    const ids = group.problems.map((problem) => String(problem.id ?? '')).filter(Boolean);
+    if (ids.length === group.problems.length) {
+      invoiceGroups.push({ group, ids });
+    } else {
+      branchGroups.push(group);
+    }
+  }
+
+  return { branchGroups, invoiceGroups };
+}
+
+function failureCount() {
+  return state.groups.reduce(
+    (total, group) => total + (group.status === 'error' ? 1 : 0) + (group.problems?.length ?? 0),
+    0
+  );
+}
+
 function summaryMarkup() {
   const rows = allRows();
   const ok = state.groups.filter((group) => group.status === 'ok');
   const skipped = state.groups.filter((group) => group.status === 'skipped');
   const failed = state.groups.filter((group) => group.status === 'error');
   const invoiceCount = ok.reduce((sum, group) => sum + (group.invoiceCount ?? 0), 0);
+  const failures = failureCount();
 
   const stats = [
     ['Baris item', formatNumber(rows.length)],
@@ -216,6 +254,13 @@ function summaryMarkup() {
     <button type="button" class="btn btn--quiet btn--small purchase__download" data-action="download" ${
       rows.length ? '' : 'disabled'
     }>Unduh XLSX</button>
+    ${
+      failures
+        ? `<button type="button" class="btn btn--quiet btn--small purchase__retry" data-action="retry-failed" ${
+            state.retrying ? 'disabled' : ''
+          }>${state.retrying ? 'Memuat ulang...' : `Muat ulang yang gagal (${formatNumber(failures)})`}</button>`
+        : ''
+    }
   </div>
   ${
     skipped.length
@@ -375,6 +420,7 @@ async function pull() {
   state.to = to;
   state.pulledIds = branches;
   state.showAll = false;
+  state.retrying = false;
   state.status = 'loading';
   state.groups = state.branches
     .filter((branch) => branches.includes(branch.id))
@@ -445,6 +491,124 @@ async function pull() {
   }
 }
 
+// Menarik ulang hanya data yang gagal: cabang yang gagal total ditarik ulang
+// penuh, sedangkan faktur yang gagal di cabang yang sudah berhasil ditarik
+// ulang lewat id-nya. Baris yang berhasil ditambahkan ke tabel tanpa
+// menghapus baris yang sudah ada.
+async function retryFailed() {
+  if (state.retrying) return;
+
+  const { branchGroups, invoiceGroups } = failedTargets();
+  if (!branchGroups.length && !invoiceGroups.length) {
+    setStatus('Tidak ada data yang perlu dimuat ulang.');
+    return;
+  }
+
+  const runId = state.runId;
+  const { from, to } = state;
+  const tasks = [
+    ...branchGroups.map((group) => ({ group, mode: 'branch', ids: [] })),
+    ...invoiceGroups.map(({ group, ids }) => ({ group, mode: 'invoices', ids }))
+  ];
+  const total = tasks.length;
+
+  state.retrying = true;
+  setStatus(`Memuat ulang ${formatNumber(total)} data yang gagal...`);
+  paintOutput();
+
+  let recoveredBranches = 0;
+  let recoveredInvoices = 0;
+  let done = 0;
+
+  const retryError = await runLimited(tasks, BRANCH_CONCURRENCY, async (task) => {
+    if (runId !== state.runId) return;
+    const group = task.group;
+
+    if (task.mode === 'branch') {
+      try {
+        const data = await fetchPurchase(group.id, from, to);
+        if (runId !== state.runId) return;
+        group.status = 'ok';
+        group.message = '';
+        group.rows = data.rows;
+        group.problems = data.problems ?? [];
+        group.invoiceCount = data.summary?.invoices ?? 0;
+        recoveredBranches += 1;
+      } catch (error) {
+        if (runId !== state.runId) return;
+        group.status = error?.code === 'BRANCH_NOT_CONFIGURED' ? 'skipped' : 'error';
+        group.message = error?.detail || error?.message || 'Gagal menarik data cabang ini.';
+      }
+    } else {
+      // null berarti faktur sudah pulih; objek berarti masih gagal.
+      const remaining = new Map(task.ids.map((id) => [id, null]));
+      const newRows = [];
+
+      for (let start = 0; start < task.ids.length; start += INVOICE_RETRY_CHUNK) {
+        if (runId !== state.runId) return;
+        const chunk = task.ids.slice(start, start + INVOICE_RETRY_CHUNK);
+
+        try {
+          const data = await fetchPurchase(group.id, from, to, { ids: chunk });
+          if (runId !== state.runId) return;
+          newRows.push(...data.rows);
+          const stillFailed = new Map(
+            (data.problems ?? []).map((problem) => [String(problem.id), problem])
+          );
+          for (const id of chunk) remaining.set(id, stillFailed.get(id) ?? null);
+        } catch (error) {
+          if (runId !== state.runId) return;
+          const message = error?.detail || error?.message || 'Gagal memuat ulang faktur ini.';
+          for (const id of chunk) remaining.set(id, { id, message });
+        }
+      }
+
+      const before = group.problems.length;
+      group.problems = group.problems.flatMap((problem) => {
+        const id = String(problem.id ?? '');
+        if (!id) return [problem];
+        const retry = remaining.get(id);
+        if (!retry) return [];
+        // Nomor faktur asli lebih informatif daripada id dari server.
+        return [{ ...problem, id, message: retry.message ?? problem.message }];
+      });
+      recoveredInvoices += before - group.problems.length;
+      if (newRows.length) group.rows.push(...newRows);
+    }
+
+    done += 1;
+    if (runId === state.runId) setStatus(`Memuat ulang data gagal ${done}/${total}...`);
+  }).catch((error) => error);
+
+  if (retryError) {
+    if (runId === state.runId) {
+      state.retrying = false;
+      setStatus(retryError?.detail || retryError?.message || 'Gagal memuat ulang data yang gagal.', 'error');
+      paintOutput();
+    }
+    return;
+  }
+
+  if (runId !== state.runId) {
+    state.retrying = false;
+    return;
+  }
+
+  state.retrying = false;
+  const remaining = failureCount();
+  const recovered = recoveredBranches + recoveredInvoices;
+
+  if (!remaining) {
+    setStatus(`Selesai memuat ulang: ${formatNumber(recovered)} data pulih, tidak ada yang gagal.`);
+  } else {
+    setStatus(
+      `Selesai memuat ulang: ${formatNumber(recovered)} data pulih, ${formatNumber(remaining)} masih gagal.`,
+      'error'
+    );
+  }
+  paintOutput();
+}
+
 async function download() {
   const rows = allRows();
   if (!rows.length) return;
@@ -497,6 +661,7 @@ function bindEvents(container, signal) {
       if (action === 'select-all') setAll(true);
       if (action === 'clear') setAll(false);
       if (action === 'download') download();
+      if (action === 'retry-failed') retryFailed();
       if (action === 'show-all') {
         state.showAll = true;
         paintOutput();
@@ -540,6 +705,7 @@ export async function renderPurchasePage(container) {
   state.groups = [];
   state.pulledIds = [];
   state.showAll = false;
+  state.retrying = false;
 
   uiController = new AbortController();
   bindEvents(container, uiController.signal);
@@ -573,4 +739,5 @@ export function disposePurchasePage() {
   state.pulledIds = [];
   state.status = 'idle';
   state.statusText = '';
+  state.retrying = false;
 }

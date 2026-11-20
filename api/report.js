@@ -2,7 +2,12 @@ import { getSession, listBranches, ApiError } from '../lib/accurate.js';
 import { REPORT_SOURCES } from '../lib/mapping.js';
 import { mapWithConcurrency } from '../lib/fanout.js';
 import { readCachedReport } from '../lib/cache.js';
-import { fetchPurchaseInvoiceRows } from '../lib/purchase.js';
+import {
+  fetchPurchaseInvoiceRows,
+  fetchPurchaseInvoiceRowsByIds,
+  parseInvoiceIdsParam,
+  MAX_RETRY_INVOICE_IDS
+} from '../lib/purchase.js';
 import { requireSession } from '../lib/auth.js';
 
 const FANOUT_LIMIT = 4;
@@ -68,6 +73,24 @@ function parseIsoDate(value) {
 // Rincian faktur pembelian menumpang /api/report supaya jumlah Serverless
 // Function tetap di bawah batas paket Hobby Vercel (12 fungsi).
 async function handlePurchase(req, res) {
+  const ids = parseInvoiceIdsParam(req.query.ids);
+
+  if (ids === null) {
+    res.status(400).json({
+      error: 'INVOICE_IDS_INVALID',
+      detail: 'Parameter ids harus daftar id faktur yang dipisah koma.'
+    });
+    return;
+  }
+
+  if (ids.length > MAX_RETRY_INVOICE_IDS) {
+    res.status(400).json({
+      error: 'INVOICE_IDS_TOO_MANY',
+      detail: `Maksimal ${MAX_RETRY_INVOICE_IDS} faktur per permintaan muat ulang.`
+    });
+    return;
+  }
+
   const from = parseIsoDate(req.query.from);
   const to = parseIsoDate(req.query.to);
 
@@ -118,7 +141,9 @@ async function handlePurchase(req, res) {
 
   try {
     const session = await getSession(branch.id);
-    const result = await fetchPurchaseInvoiceRows(session, { from, to });
+    const result = ids.length
+      ? await fetchPurchaseInvoiceRowsByIds(session, ids)
+      : await fetchPurchaseInvoiceRows(session, { from, to });
 
     res.status(200).json({
       branch: { id: branch.id, name: branch.name },

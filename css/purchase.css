@@ -64,6 +64,14 @@
 
 .purchase__download { margin-left: auto; align-self: center; }
 
+.purchase__retry {
+  align-self: center;
+  border-color: var(--clay);
+  color: var(--clay);
+}
+.purchase__retry:hover:not(:disabled) { background: #fbeee8; }
+.purchase__retry:disabled { opacity: 0.6; cursor: progress; }
+
 /* Status per cabang */
 .purchase__branches {
   display: flex;

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { inflateRawSync } from 'node:zlib';
 
-import { isoFromAccurate, toPurchaseRows } from '../lib/purchase.js';
+import { isoFromAccurate, parseInvoiceIdsParam, toPurchaseRows } from '../lib/purchase.js';
 import {
   buildPurchaseWorkbook,
   excelSerialFromIsoDate,
@@ -67,6 +67,14 @@ test('isoFromAccurate menerima dd/mm/yyyy dan ISO', () => {
   assert.equal(isoFromAccurate('17/11/2026'), '2026-11-17');
   assert.equal(isoFromAccurate('2026-11-17'), '2026-11-17');
   assert.equal(isoFromAccurate(''), '');
+});
+
+test('parseInvoiceIdsParam membersihkan daftar id muat ulang', () => {
+  assert.deepEqual(parseInvoiceIdsParam('12, 34,12, ,'), ['12', '34']);
+  assert.deepEqual(parseInvoiceIdsParam(''), []);
+  assert.deepEqual(parseInvoiceIdsParam(null), []);
+  assert.equal(parseInvoiceIdsParam('12,abc'), null);
+  assert.equal(parseInvoiceIdsParam('12;34'), null);
 });
 
 test('toPurchaseRows memetakan kolom laporan Accurate', () => {

@@ -221,12 +221,15 @@ export async function fetchInvoices(branchId, numbers) {
   throw new ApiError('ACCURATE_UNKNOWN', 'Gagal menarik rincian faktur.', 'Percobaan ulang habis.');
 }
 
-export async function fetchPurchase(branchId, from, to) {
+export async function fetchPurchase(branchId, from, to, { ids = [] } = {}) {
   if (!connection.configured || !connection.baseUrl) {
     throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
   }
 
   const params = new URLSearchParams({ report: 'purchase', branch: branchId, from, to });
+  // ids dipakai untuk memuat ulang faktur yang gagal saja, tanpa menarik
+  // ulang seluruh daftar faktur cabang.
+  if (ids.length) params.set('ids', ids.join(','));
 
   // Satu cabang bisa berisi puluhan faktur dan tiap faktur perlu satu detail,
   // jadi beri waktu lebih panjang daripada laporan biasa.
