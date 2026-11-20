@@ -206,6 +206,18 @@ test('transfer masuk bertanggal tidak terbaca sebagai setoran EDC', () => {
   assert.equal(classified.ignored[0].description, '20261117W2U5MA2NA - TRF Dari - MFLASH BINTARA');
 });
 
+test('transfer 886 MFlash terbaca sebagai QRIS', () => {
+  const rows = parsePastedStatement([
+    '2026-11-17 10:00:00\tFT26321CCCC\tTRF Dari - 886 - MFlash\tIDR\t993,000.00\t\tCR\t71,993,000.00',
+    '2026-11-17 10:05:00\tFT26321DDDD\tTRF Dari - 887 - MFlash\tIDR\t500,000.00\t\tCR\t72,493,000.00'
+  ].join('\n'));
+  const classified = classifyTransactions(rows);
+  assert.equal(classified.qris.length, 1);
+  assert.equal(classified.qris[0].description, 'TRF Dari - 886 - MFlash');
+  assert.equal(classified.ignored.length, 1);
+  assert.equal(classified.ignored[0].description, 'TRF Dari - 887 - MFlash');
+});
+
 test('nominal gross dari statement BSI: EDC 1.345.000, QRIS 5.820.000', () => {
   const [, second] = groupTransactionsByDate(parsePastedStatement(PASTE));
   const classified = classifyTransactions(second.rows);
