@@ -1096,6 +1096,8 @@ function render() {
     renderList();
   }
 
+  window.scrollTo(0, 0);
+
   const heading = main.querySelector('h1');
   if (heading) heading.focus({ preventScroll: true });
 }
