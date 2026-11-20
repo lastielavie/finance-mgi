@@ -17,15 +17,18 @@
 
   .login__card {
     width: 100%;
-    max-width: 420px;
-    padding: 32px;
+    max-width: 440px;
+    padding: 36px;
     border: 1px solid var(--rule);
+    border-radius: var(--radius-lg);
     background: var(--paper-2);
+    box-shadow: var(--shadow-sm);
   }
 
   .login__title {
-    margin: 26px 0 6px;
+    margin: 28px 0 6px;
     font-size: 30px;
+    letter-spacing: -0.02em;
   }
 
   .login__text {
@@ -38,10 +41,11 @@
 
   .login__error {
     margin: 14px 0 0;
-    padding: 10px 12px;
-    border-left: 3px solid var(--clay);
-    background: #f7eae5;
-    color: #6d2b17;
+    padding: 11px 13px;
+    border: 1px solid #e0b9b0;
+    border-radius: var(--radius-sm);
+    background: var(--clay-wash);
+    color: #7d2f1f;
     font-size: 13px;
   }
 
@@ -54,6 +58,10 @@
     margin: 18px 0 0;
     font-size: 12px;
     color: var(--ink-soft);
+  }
+
+  @media (max-width: 480px) {
+    .login__card { padding: 26px 22px; }
   }
 </style>
 </head>

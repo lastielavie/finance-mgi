@@ -1,6 +1,6 @@
 /* Halaman kalkulator proporsi.
    Alat terpisah seperti Calculator di Pandora: dibuka di tab baru dari
-   toolbar Jurnal BSI, memakai kertas, tinta, dan aksen hijau Finance MGI. */
+   toolbar Jurnal BSI, memakai permukaan putih, latar netral, dan aksen hijau. */
 
 .calc-page {
   display: flex;
@@ -23,10 +23,9 @@
 .calc-kicker {
   margin: 0 0 3px;
   color: var(--ink-soft);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: .12em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 .calc-title {
@@ -44,9 +43,10 @@
 }
 
 .calc-lede code {
-  padding: 1px 4px;
+  padding: 1px 5px;
   border: 1px solid var(--rule);
-  background: var(--paper-2);
+  border-radius: var(--radius-xs);
+  background: var(--surface-soft);
   font-family: var(--mono);
   font-size: 12px;
 }
@@ -67,13 +67,14 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 16px 18px 18px;
+  padding: 18px 20px 20px;
   border: 1px solid var(--rule);
-  border-left: 3px solid var(--rule-strong);
+  border-radius: var(--radius-lg);
   background: var(--paper-2);
+  box-shadow: var(--shadow-sm);
 }
 
-.calc-panel--result { border-left-color: var(--green); }
+.calc-panel--result { border-color: #cfe3d7; }
 
 .calc-panel--result[hidden] { display: none; }
 
@@ -89,49 +90,50 @@
 
 .calc-panel__title {
   margin: 0;
-  color: var(--ink-soft);
+  color: var(--ink);
   font-family: var(--sans);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: .09em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .calc-icon {
   display: grid;
   flex: none;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
   background: var(--paper-2);
   color: var(--ink-soft);
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
 }
 
 .calc-icon:hover {
-  border-color: var(--ink-soft);
-  background: var(--paper);
+  border-color: var(--rule-strong);
+  background: var(--surface-soft);
   color: var(--ink);
 }
 
 .calc-icon.is-copied {
   border-color: var(--green);
   background: var(--green);
-  color: var(--paper-2);
+  color: #ffffff;
 }
 
 .calc-icon.is-copy-failed {
-  border-color: var(--clay);
-  background: #f3e3dd;
+  border-color: #e0b9b0;
+  background: var(--clay-wash);
   color: var(--clay);
 }
 
 .calc-label {
   margin-bottom: 6px;
   color: var(--ink-soft);
-  font-size: 11.5px;
-  font-weight: 800;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .calc-input {
@@ -140,18 +142,21 @@
   width: 100%;
   min-height: 260px;
   padding: 12px 14px;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-sm);
   background: var(--paper-2);
   color: var(--ink);
   font-family: var(--mono);
   font-size: 13px;
   line-height: 1.65;
   resize: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .calc-input:focus-visible {
-  outline: 2px solid var(--green);
-  outline-offset: -1px;
+  outline: none;
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px var(--green-wash);
 }
 
 .calc-summary {
@@ -162,18 +167,18 @@
 }
 
 .calc-summary__box {
-  padding: 10px 12px;
+  padding: 12px 14px;
   border: 1px solid var(--rule);
-  background: var(--paper);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
 }
 
 .calc-summary__title {
   margin: 0 0 5px;
   color: var(--ink-soft);
-  font-size: 9.5px;
-  font-weight: 800;
-  letter-spacing: .08em;
-  text-transform: uppercase;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0;
 }
 
 .calc-summary__amount {
@@ -181,9 +186,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 16px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .calc-summary__amount > span {
@@ -196,13 +202,15 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   padding: 0;
   border: 1px solid var(--rule);
+  border-radius: var(--radius-xs);
   background: var(--paper-2);
   color: var(--ink-soft);
   opacity: .8;
+  transition: border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
 }
 
 .calc-copy:hover {
@@ -214,14 +222,14 @@
 .calc-copy.is-copied {
   border-color: var(--green);
   background: var(--green);
-  color: var(--paper-2);
+  color: #ffffff;
   opacity: 1;
   animation: calc-copy-pop 200ms ease;
 }
 
 .calc-copy.is-copy-failed {
-  border-color: var(--clay);
-  background: #f3e3dd;
+  border-color: #e0b9b0;
+  background: var(--clay-wash);
   color: var(--clay);
   opacity: 1;
 }
@@ -231,6 +239,7 @@
   min-height: 0;
   overflow: auto;
   border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
 }
 
 .calc-table {
@@ -241,13 +250,12 @@
 .calc-table th {
   padding: 9px 11px;
   border-bottom: 1px solid var(--rule);
-  background: var(--paper);
+  background: var(--surface-soft);
   color: var(--ink-soft);
-  font-size: 9.5px;
-  font-weight: 800;
-  letter-spacing: .07em;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
   text-align: left;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -294,27 +302,30 @@
 }
 
 .calc-share strong {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .calc-table tfoot td {
-  border-top: 2px solid var(--rule-strong);
+  border-top: 1px solid var(--rule-strong);
   border-bottom: 0;
-  background: var(--paper);
-  font-weight: 800;
+  background: var(--surface-soft);
+  font-weight: 700;
 }
 
 .calc-foot-label {
-  font-size: 10px;
-  letter-spacing: .07em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 .calc-table tfoot strong {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
 }
 
 @keyframes calc-copy-pop {

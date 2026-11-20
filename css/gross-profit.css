@@ -1,5 +1,5 @@
 /* Halaman Gross Profit.
-   Tema tetap krem/hijau/clay, sudut kotak, angka tabular. */
+   Tema netral sejuk dengan satu aksen hijau, sudut membulat, angka tabular. */
 
 .gross-profit {
   padding-bottom: 24px;
@@ -43,21 +43,23 @@
   flex-direction: column;
   justify-content: center;
   min-width: 150px;
-  padding: 8px 14px;
+  padding: 10px 14px;
   background: var(--paper-2);
   border: 1px solid var(--rule);
-  border-left: 3px solid var(--green);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-xs);
 }
 
 .gross-profit__stat-label {
   font-size: 11.5px;
-  letter-spacing: 0.02em;
+  letter-spacing: 0;
   color: var(--ink-soft);
 }
 
 .gross-profit__stat-value {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 18px;
+  font-weight: 600;
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
 }
@@ -80,6 +82,7 @@
   gap: 8px;
   padding: 5px 10px;
   border: 1px solid var(--rule);
+  border-radius: 999px;
   background: var(--paper-2);
   font-size: 12.5px;
 }
@@ -96,7 +99,7 @@
 .gross-profit__branch--ok { border-color: var(--green); }
 .gross-profit__branch--ok .gross-profit__branch-state { color: var(--green); }
 
-.gross-profit__branch--error { border-color: var(--clay); background: #fbeee8; }
+.gross-profit__branch--error { border-color: #e0b9b0; background: var(--clay-wash); }
 .gross-profit__branch--error .gross-profit__branch-state { color: var(--clay); }
 
 .gross-profit__branch--skipped { border-style: dashed; }
@@ -114,16 +117,17 @@
 /* Catatan dan masalah */
 .gross-profit__note {
   margin: 12px 0 0;
-  padding: 10px 12px;
-  border: 1px solid var(--rule-strong);
-  background: #fffdf7;
+  padding: 11px 13px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
   font-size: 13px;
   color: var(--ink-soft);
 }
 
 .gross-profit__note--error {
-  border-color: var(--clay);
-  background: #fbeee8;
+  border-color: #e0b9b0;
+  background: var(--clay-wash);
   color: var(--ink);
 }
 
@@ -141,10 +145,10 @@
 
 .gross-profit__day-title {
   margin: 0;
-  padding-bottom: 6px;
-  border-bottom: 2px solid var(--green);
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--rule);
   font-size: 15px;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.01em;
 }
 
 /* Tabel */
@@ -153,6 +157,7 @@
   margin-top: 8px;
   overflow: auto;
   border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
   background: var(--paper-2);
 }
 
@@ -180,24 +185,28 @@
   top: 0;
   z-index: 1;
   padding: 9px 10px;
-  background: var(--green);
-  color: #fbfaf4;
-  border-bottom: 1px solid var(--green);
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  font-weight: 600;
+  border-bottom: 1px solid var(--rule);
   white-space: nowrap;
 }
 
 .gross-profit__table tbody td {
-  padding: 7px 10px;
+  padding: 8px 10px;
   vertical-align: top;
+  border-bottom: 1px solid var(--rule);
 }
 
-.gross-profit__table tbody tr:nth-child(even) { background: #faf7ec; }
+.gross-profit__table tbody tr:last-child td { border-bottom: 0; }
+
+.gross-profit__table tbody tr:nth-child(even) { background: var(--surface-soft); }
 .gross-profit__table tbody tr:hover { background: var(--green-wash); }
 
 .gross-profit__table .gross-profit__num {
   text-align: right;
   font-variant-numeric: tabular-nums;
-  font-family: var(--mono);
+  font-family: var(--sans);
   white-space: nowrap;
 }
 

@@ -9,9 +9,9 @@
 .branch-dropdown,
 .inline-account-dropdown,
 .export-dropdown {
-  --surface: #fffdf7;
-  --surface-hover: #f7f3e6;
-  --input-bg: #fffdf7;
+  --surface: #ffffff;
+  --surface-hover: #f7f9f8;
+  --input-bg: #ffffff;
   --border-color: var(--rule);
   --text-main: var(--ink);
   --text-muted: var(--ink-soft);
@@ -19,15 +19,15 @@
   --text-success: var(--green);
   --accent: var(--green);
   --accent-color: var(--green);
-  --accent-end: #2c604d;
-  --accent-contrast: #fdfbf3;
-  --accent-shadow: rgba(32, 73, 58, 0.22);
+  --accent-end: #146c48;
+  --accent-contrast: #ffffff;
+  --accent-shadow: rgba(15, 92, 58, 0.22);
   --copy-success-bg: var(--green-wash);
   --copy-success-icon: var(--green);
-  --r-sm: 0;
-  --r-md: 0;
-  --r-lg: 0;
-  --shadow-card: 0 1px 2px rgba(27, 26, 22, 0.05), 0 12px 30px rgba(27, 26, 22, 0.06);
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --shadow-card: 0 1px 2px rgba(23, 33, 29, 0.05), 0 8px 24px rgba(23, 33, 29, 0.05);
   --t-fast: 120ms ease;
   --branch-field-width: 210px;
 }
@@ -184,7 +184,7 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--r-sm);
   padding: 0;
   transform: translateY(-50%);
   background: color-mix(in srgb, var(--text-muted) 10%, transparent);
@@ -232,7 +232,7 @@
   align-items: center;
   min-height: 28px;
   border: 1px solid color-mix(in srgb, var(--text-danger) 45%, var(--border-color));
-  border-radius: 0;
+  border-radius: var(--r-sm);
   padding: 0 11px;
   background: color-mix(in srgb, var(--text-danger) 15%, var(--surface));
   color: color-mix(in srgb, var(--text-danger) 86%, var(--text-main));
@@ -320,7 +320,7 @@
   gap: 5px;
   min-height: 32px;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--r-sm);
   padding: 0 14px;
   background: color-mix(in srgb, var(--accent-color) 16%, var(--surface));
   color: var(--text-muted);
@@ -354,7 +354,7 @@
   gap: 6px;
   font-family: inherit;
   min-height: 25px;
-  border-radius: 0;
+  border-radius: var(--r-sm);
   padding: 0 10px;
   font-size: 12px;
   font-weight: 900;
@@ -393,7 +393,7 @@
   align-items: center;
   justify-content: center;
   border: 1px solid color-mix(in srgb, currentColor 36%, transparent);
-  border-radius: 0;
+  border-radius: var(--r-sm);
   font-family: inherit;
   padding: 0;
   background: transparent;
@@ -477,17 +477,16 @@
 }
 
 .journal .transaction-table-head {
-  min-height: 24px;
+  min-height: 26px;
   border: 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--accent-color) 48%, var(--border-color));
+  border-bottom: 1px solid var(--border-color);
   border-radius: var(--r-md) var(--r-md) 0 0;
   padding: 0 10px;
-  background: color-mix(in srgb, var(--surface-hover) 72%, var(--surface));
-  color: color-mix(in srgb, var(--accent-color) 56%, var(--text-muted));
-  font-size: 10px;
-  font-weight: 950;
-  letter-spacing: .02em;
-  text-transform: uppercase;
+  background: var(--surface-hover);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 .journal .transaction-row {
@@ -535,7 +534,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 0;
+  border-radius: var(--r-sm);
   padding: 0;
   cursor: pointer;
 }
@@ -615,7 +614,7 @@
   justify-self: stretch;
   width: auto;
   height: 100%;
-  border-radius: 0;
+  border-radius: var(--r-sm);
   background: transparent;
   color: color-mix(in srgb, var(--accent-color) 72%, var(--text-muted));
   font-size: 10px;
@@ -629,7 +628,7 @@
   justify-content: center;
   min-height: 18px;
   border: 1px solid color-mix(in srgb, var(--accent-color) 24%, transparent);
-  border-radius: 0;
+  border-radius: var(--r-sm);
   padding: 0 7px;
   background: color-mix(in srgb, var(--accent-color) 10%, transparent);
   color: var(--accent-color);
@@ -646,7 +645,7 @@
   align-items: center;
   min-height: 16px;
   border: 1px solid color-mix(in srgb, var(--accent-color) 36%, transparent);
-  border-radius: 0;
+  border-radius: var(--r-sm);
   padding: 0 8px;
   background: color-mix(in srgb, var(--accent-color) 18%, var(--surface));
   color: color-mix(in srgb, var(--accent-color) 82%, var(--text-main));
@@ -687,7 +686,7 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--r-sm);
   padding: 0;
   transform: translateY(-50%);
   background: color-mix(in srgb, var(--text-muted) 10%, transparent);
@@ -793,7 +792,7 @@
   justify-content: center;
   width: 100%;
   height: 16px;
-  border-radius: 0;
+  border-radius: var(--r-sm);
   padding: 0;
   background: var(--surface-hover);
   color: var(--text-muted);
@@ -884,7 +883,7 @@
   height: 22px;
   box-sizing: border-box;
   border: 1px solid color-mix(in srgb, currentColor 70%, transparent);
-  border-radius: 0;
+  border-radius: var(--r-sm);
   padding: 0 6px;
   font-size: 10.5px;
   font-weight: 900;
@@ -915,7 +914,7 @@
   min-height: 22px;
   box-sizing: border-box;
   border: 1px solid color-mix(in srgb, var(--border-color) 86%, transparent);
-  border-radius: 0;
+  border-radius: var(--r-sm);
   padding: 0 24px 0 8px;
   background: var(--input-bg);
   color: var(--text-main);
@@ -987,7 +986,7 @@
   width: 28px;
   height: 28px;
   border: 1px solid var(--border-color);
-  border-radius: 0;
+  border-radius: var(--r-sm);
   background: var(--surface-hover);
   color: var(--text-main);
   font-size: 18px;
@@ -1017,7 +1016,7 @@
   .journal .manual-actions .btn-secondary {
   font-family: inherit;
   min-height: 32px;
-  border-radius: 0;
+  border-radius: var(--r-sm);
   padding: 0 13px;
   font-size: 12px;
   font-weight: 900;
@@ -1150,7 +1149,7 @@
     grid-row: 1 / 3;
     width: 24px;
     height: 24px;
-    border-radius: 0;
+    border-radius: var(--r-sm);
     background: color-mix(in srgb, var(--accent-color) 14%, var(--surface));
   }
 
@@ -1315,7 +1314,7 @@
 }
 
 .journal .fs-edit-dialog::backdrop {
-  background: rgba(27, 26, 22, .5);
+  background: rgba(23, 33, 29, .5);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
@@ -1345,11 +1344,10 @@
 .journal .fs-edit-title {
   overflow: hidden;
   color: var(--text-muted);
-  font-size: 11px;
-  font-weight: 850;
-  letter-spacing: .05em;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0;
   text-overflow: ellipsis;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -1431,7 +1429,7 @@
   min-height: 0;
   padding: 16px 18px;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--r-sm);
   background: var(--surface);
   color: var(--text-main);
   font: inherit;
@@ -1560,9 +1558,8 @@
 .journal .panel {
   width: 100%;
   min-width: 0;
-  padding: 16px 18px;
+  padding: 18px 20px;
   border: 1px solid var(--rule);
-  border-left: 3px solid var(--rule-strong);
   background: var(--paper-2);
 }
 
@@ -1690,12 +1687,12 @@
   gap: 8px;
   padding: 5px 10px;
   border: 1px solid var(--rule);
+  border-radius: var(--r-sm);
   background: var(--paper-2);
   color: var(--ink-soft);
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
   cursor: pointer;
   list-style: none;
   transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
@@ -1731,11 +1728,11 @@
 .journal .jroles__reload {
   padding: 1px 7px;
   border: 1px solid var(--rule-strong);
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--green);
-  font: 700 10.5px/1.6 var(--sans);
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+  font: 600 12px/1.6 var(--sans);
+  letter-spacing: 0;
   cursor: pointer;
   transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
 }
@@ -1819,17 +1816,16 @@
   align-items: center;
   padding: 1px 7px;
   border: 1px solid var(--rule);
-  border-radius: 0;
+  border-radius: var(--r-sm);
   background: var(--paper-2);
   color: var(--ink-soft);
-  font: 700 10.5px/1.6 var(--sans);
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+  font: 600 11.5px/1.6 var(--sans);
+  letter-spacing: 0;
 }
 
 .journal .jbadge--ok { border-color: #bcd0c0; background: var(--green-wash); color: var(--green); }
-.journal .jbadge--warn { border-color: #dcc79a; background: #f8f0da; color: #7a5a15; }
-.journal .jbadge--alert { border-color: #d9b3a4; background: #f8e7e0; color: var(--clay); }
+.journal .jbadge--warn { border-color: var(--warning-rule); background: var(--warning-wash); color: var(--warning); }
+.journal .jbadge--alert { border-color: #e0b9b0; background: var(--clay-wash); color: var(--clay); }
 
 .journal .jnote {
   margin: 8px 0;
@@ -1837,7 +1833,7 @@
   font-size: 12.5px;
 }
 
-.journal .jnote--warn { color: #7a5a15; }
+.journal .jnote--warn { color: var(--warning); }
 .journal .jnote--error { color: var(--clay); }
 
 /* ---------- pemilih akun (combobox) ---------- */
@@ -1890,7 +1886,7 @@
   border: 1px solid var(--rule);
   border-radius: var(--r-md);
   background: var(--surface);
-  box-shadow: 0 12px 30px rgba(27, 26, 22, 0.16);
+  box-shadow: 0 18px 48px rgba(23, 33, 29, 0.16);
 }
 
 .journal .jcombo__list[hidden] { display: none; }
@@ -1956,9 +1952,9 @@
 /* Jurnal manual: entri bebas di luar mutasi bank. */
 .journal .jmanual {
   margin-top: 14px;
-  padding: 10px 12px;
+  padding: 12px 14px;
   border: 1px solid var(--rule);
-  border-left: 3px solid var(--green);
+  border-radius: var(--r-md);
   background: var(--paper-2);
 }
 
@@ -1967,17 +1963,16 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: .10em;
-  text-transform: uppercase;
-  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--text-main);
 }
 
 .journal .jmanual__head small {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: .04em;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0;
   text-transform: none;
 }
 
@@ -2052,10 +2047,9 @@
 .journal .journal-head label {
   display: grid;
   gap: 4px;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: .08em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
   color: var(--text-muted);
 }
 
