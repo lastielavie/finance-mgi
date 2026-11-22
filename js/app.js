@@ -14,6 +14,7 @@ import { arDateLabel, buildArWorkbook } from '../lib/ar-export.js';
 import { buildDailyWorkbook } from '../lib/daily-export.js';
 import { buildInvoiceDetailWorkbook } from '../lib/invoice-export.js';
 import { disposeAuditPage, renderAuditPage } from './audit.js';
+import { disposeRefundPage, renderRefundPage } from './refund.js';
 import { disposeJournalPage, renderJournalPage } from './journal.js';
 import { disposePurchasePage, renderPurchasePage } from './purchase.js';
 import { disposeGrossProfitPage, renderGrossProfitPage } from './gross-profit.js';
@@ -1159,6 +1160,11 @@ function renderDetail(id) {
     return;
   }
 
+  if (report.custom === 'refund') {
+    renderRefundPage(main);
+    return;
+  }
+
   if (report.custom === 'journal') {
     renderJournalPage(main);
     return;
@@ -1200,6 +1206,10 @@ function render() {
 
   if (!(route.view === 'detail' && reportById(route.id)?.custom === 'audit')) {
     disposeAuditPage();
+  }
+
+  if (!(route.view === 'detail' && reportById(route.id)?.custom === 'refund')) {
+    disposeRefundPage();
   }
 
   if (!(route.view === 'detail' && reportById(route.id)?.custom === 'journal')) {

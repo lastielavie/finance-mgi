@@ -1,0 +1,188 @@
+/* Helper bersama tool Pandora yang dipindah. Editor layar penuh memakai
+   struktur class yang sama dengan global/css/fullscreen-edit.css supaya
+   perilakunya 1:1, tetapi semua token warna diambil dari tema Finance MGI. */
+
+.fs-edit-overlay {
+  --surface: #ffffff;
+  --surface-hover: #f1f5f9;
+  --border-color: var(--rule);
+  --text-main: var(--ink);
+  --text-muted: var(--ink-soft);
+  --accent-color: var(--green);
+  --accent-shadow: rgba(2, 132, 199, 0.22);
+  --copy-success-bg: var(--green-wash);
+  --copy-success-icon: var(--green);
+  --bg-main: #ffffff;
+  --r-sm: 8px;
+  --r-xl: 16px;
+  --shadow-card: var(--shadow-lg);
+
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  animation: fsEditFadeIn 0.25s ease;
+}
+
+.fs-edit-overlay.open {
+  display: flex;
+}
+
+@keyframes fsEditFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.fs-edit-panel {
+  width: 100%;
+  max-width: 1400px;
+  height: 85vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-card);
+}
+
+.fs-edit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.fs-edit-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.fs-edit-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fs-edit-toggle,
+.fs-edit-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--r-sm);
+  padding: 0 12px;
+  background: var(--surface-hover);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fs-edit-close {
+  width: 32px;
+  padding: 0;
+}
+
+.fs-edit-toggle:hover,
+.fs-edit-close:hover {
+  background: color-mix(in srgb, var(--surface-hover) 55%, var(--border-color));
+  color: var(--text-main);
+}
+
+.fs-edit-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.fs-edit-gutter {
+  flex: 0 0 auto;
+  overflow: hidden;
+  background: var(--surface-hover);
+  border-right: 1px solid var(--border-color);
+  user-select: none;
+}
+
+.fs-edit-gutter-inner {
+  will-change: transform;
+}
+
+.fs-edit-gutter-num {
+  padding-right: 10px;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: right;
+  opacity: 0.6;
+}
+
+.fs-edit-area {
+  flex: 1;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  padding: 16px 20px;
+  border: 0;
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--text-main);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.6;
+  resize: none;
+  white-space: pre;
+  overflow: auto;
+}
+
+.fs-edit-area:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.fs-edit-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border-color);
+}
+
+.fs-edit-save {
+  padding: 8px 20px;
+  border: 1px solid var(--accent-color);
+  border-radius: var(--r-sm);
+  background: var(--accent-color);
+  color: var(--bg-main);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fs-edit-save:hover {
+  opacity: 0.88;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px var(--accent-shadow);
+}
+
+.fs-edit-save.saved {
+  border-color: var(--copy-success-bg);
+  background: var(--copy-success-bg);
+  color: var(--copy-success-icon);
+}

@@ -5,7 +5,8 @@ export const GROUPS = [
   { id: 'pembelian', title: 'Pembelian' },
   { id: 'kas-bank', title: 'Kas & Bank' },
   { id: 'jurnal', title: 'Jurnal' },
-  { id: 'laba-rugi', title: 'Laba Rugi' }
+  { id: 'laba-rugi', title: 'Laba Rugi' },
+  { id: 'tools', title: 'Tools' }
 ];
 
 export const REPORTS = [
@@ -94,6 +95,17 @@ export const REPORTS = [
     dateType: 'none',
     custom: 'journal',
     branchPicker: true
+  },
+  {
+    id: 'refund',
+    title: 'Refund Formatter',
+    group: 'tools',
+    module: 'Tools',
+    summary: 'Ubah data refund dari spreadsheet menjadi format nota siap salin.',
+    columns: ['Nota', 'Jenis', 'Nominal', 'Tujuan'],
+    cadence: 'Harian',
+    dateType: 'none',
+    custom: 'refund'
   },
   {
     id: 'gross-profit',
