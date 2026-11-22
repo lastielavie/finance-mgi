@@ -233,34 +233,56 @@
 /* tabel */
 
 .bulk-transfer .table-wrap {
-  overflow-x: auto;
+  overflow-x: visible;
   min-height: 400px;
-  padding: 16px 20px 20px;
+  padding: 12px 14px 14px;
 }
 
 .bulk-transfer table {
   width: 100%;
-  min-width: 900px;
+  table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 12px;
+  font-size: 11px;
   border: 1px solid var(--border-color);
   border-radius: var(--r-md);
   overflow: hidden;
 }
 
+/* Lebar kolom tetap supaya tabel tidak mendorong scroll horizontal. */
+.bulk-transfer th:nth-child(1),
+.bulk-transfer td:nth-child(1) { width: 34px; }
+.bulk-transfer th:nth-child(2),
+.bulk-transfer td:nth-child(2) { width: 15%; }
+.bulk-transfer th:nth-child(3),
+.bulk-transfer td:nth-child(3) { width: 9%; }
+.bulk-transfer th:nth-child(4),
+.bulk-transfer td:nth-child(4) { width: 14%; }
+.bulk-transfer th:nth-child(5),
+.bulk-transfer td:nth-child(5) { width: 12%; }
+.bulk-transfer th:nth-child(6),
+.bulk-transfer td:nth-child(6) { width: 14%; }
+.bulk-transfer th:nth-child(7),
+.bulk-transfer td:nth-child(7) { width: 9%; }
+.bulk-transfer th:nth-child(8),
+.bulk-transfer td:nth-child(8) { width: 15%; }
+.bulk-transfer th:nth-child(9),
+.bulk-transfer td:nth-child(9) { width: 36px; }
+
 .bulk-transfer th {
   background: var(--summary-bg);
   color: var(--text-muted);
-  padding: 10px 12px;
+  padding: 7px 6px;
   text-align: left;
   border-bottom: 1px solid var(--border-color);
   border-right: 1px solid var(--border-color);
   font-weight: 700;
-  font-size: 11px;
+  font-size: 10px;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .bulk-transfer th:last-child,
@@ -280,12 +302,13 @@
 }
 
 .bulk-transfer td {
-  padding: 6px 12px;
+  padding: 4px 6px;
   border-bottom: 1px solid var(--border-color);
   border-right: 1px solid var(--border-color);
   vertical-align: middle;
   color: var(--text-main);
   font-weight: 600;
+  overflow: hidden;
 }
 
 .bulk-transfer tr:last-child td {
@@ -298,13 +321,15 @@
 
 .bulk-transfer td input,
 .bulk-transfer td select {
+  box-sizing: border-box;
   width: 100%;
-  padding: 5px 8px;
+  min-width: 0;
+  padding: 4px 5px;
   background: var(--input-bg);
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: 5px;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--text-main);
   transition: border-color 0.2s, box-shadow 0.2s;
@@ -333,7 +358,7 @@
 }
 
 .bulk-transfer td.action-cell {
-  padding: 6px;
+  padding: 4px;
 }
 
 .bulk-transfer tr.fill-source td,
@@ -531,6 +556,15 @@
 @media (max-width: 900px) {
   .bulk-transfer .param-grid {
     grid-template-columns: repeat(2, 1fr);
+  }
+
+  /* Layar kecil tetap boleh digeser supaya kolom tidak saling menimpa. */
+  .bulk-transfer .table-wrap {
+    overflow-x: auto;
+  }
+
+  .bulk-transfer table {
+    min-width: 760px;
   }
 }
 
