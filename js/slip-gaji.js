@@ -14,6 +14,43 @@ import { SLIP_LOGOS } from './slip-logos.js';
 const ROW_NUMBER = Symbol('excelRowNumber');
 const MAX_PDF_FILES = 2000;
 
+// Logo asli berupa PNG besar (1400x990). jsPDF menyimpan PNG sebagai piksel
+// mentah, jadi satu PDF bisa ~6 MB. Di-upscale ke JPEG dengan latar putih dan
+// ukuran secukupnya untuk cetak 20-34 mm; hasilnya jauh lebih kecil.
+const pdfLogoCache = new Map();
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = reject;
+    image.src = src;
+  });
+}
+
+async function compactPdfLogo(src, maxWidth, maxHeight) {
+  const key = `${src.length}|${maxWidth}x${maxHeight}`;
+  if (pdfLogoCache.has(key)) return pdfLogoCache.get(key);
+  try {
+    const image = await loadImage(src);
+    const scale = Math.min(1, maxWidth / image.width, maxHeight / image.height);
+    const width = Math.max(1, Math.round(image.width * scale));
+    const height = Math.max(1, Math.round(image.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, width, height);
+    context.drawImage(image, 0, 0, width, height);
+    const result = { data: canvas.toDataURL('image/jpeg', 0.82), format: 'JPEG' };
+    pdfLogoCache.set(key, result);
+    return result;
+  } catch {
+    return { data: src, format: 'PNG' };
+  }
+}
+
 let els = {};
 let controller = null;
 let state = initialState();
@@ -1027,7 +1064,7 @@ function closePreviewModal() {
 
 /* ---------------------------- PDF / ZIP ----------------------------------- */
 
-function buildPdfDoc(tek, periodeTxt, catatanTxt) {
+async function buildPdfDoc(tek, periodeTxt, catatanTxt) {
   const jsPDF = window.jspdf?.jsPDF;
   if (!jsPDF) throw new Error('Pustaka PDF tidak tersedia. Pastikan vendor/jspdf.umd.min.js dimuat.');
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -1042,12 +1079,16 @@ function buildPdfDoc(tek, periodeTxt, catatanTxt) {
     creator: 'Finance MGI'
   });
 
-  if (SLIP_LOGOS.madinah) {
-    try { doc.addImage(SLIP_LOGOS.madinah, 'PNG', m, 14, 20, 20); }
+  const [logoMadinah, logoMflash] = await Promise.all([
+    SLIP_LOGOS.madinah ? compactPdfLogo(SLIP_LOGOS.madinah, 160, 160) : null,
+    SLIP_LOGOS.mflash ? compactPdfLogo(SLIP_LOGOS.mflash, 260, 184) : null
+  ]);
+  if (logoMadinah) {
+    try { doc.addImage(logoMadinah.data, logoMadinah.format, m, 14, 20, 20); }
     catch (err) { console.warn('Gagal memuat logo madinah ke PDF:', err); }
   }
-  if (SLIP_LOGOS.mflash) {
-    try { doc.addImage(SLIP_LOGOS.mflash, 'PNG', lebar - m - 34, 14, 34, 24); }
+  if (logoMflash) {
+    try { doc.addImage(logoMflash.data, logoMflash.format, lebar - m - 34, 14, 34, 24); }
     catch (err) { console.warn('Gagal memuat logo mflash ke PDF:', err); }
   }
 
@@ -1225,10 +1266,10 @@ function buildPdfDoc(tek, periodeTxt, catatanTxt) {
   return doc;
 }
 
-function downloadSinglePdf(tek) {
+async function downloadSinglePdf(tek) {
   try {
     const periodeTxt = els.periodeInput.value || state.periode || 'Periode';
-    const doc = buildPdfDoc(tek, periodeTxt, els.catatanInput.value || '');
+    const doc = await buildPdfDoc(tek, periodeTxt, els.catatanInput.value || '');
     const cabSafe = safeFileName(tek.cabang, 'CABANG');
     const namaSafe = safeFileName(tek.nama, 'TEKNISI');
     downloadBlob(doc.output('blob'), `Slip Bagi Hasil — ${cabSafe} - ${namaSafe}.pdf`);
@@ -1273,7 +1314,7 @@ async function generateAndDownloadZip() {
       const subFiles = [];
 
       for (const tek of list) {
-        const doc = buildPdfDoc(tek, periodeTxt, catatanTxt);
+        const doc = await buildPdfDoc(tek, periodeTxt, catatanTxt);
         const pdfBytes = new Uint8Array(doc.output('arraybuffer'));
         const pdfName = `${cabFolder} - ${safeFileName(tek.nama)}.pdf`;
         const entry = { name: isZipPerCabang ? pdfName : `${cabFolder}/${pdfName}`, data: pdfBytes };
