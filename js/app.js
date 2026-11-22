@@ -7,6 +7,7 @@ import {
   fetchDaily,
   fetchItemRecap,
   syncRecent,
+  clearReportMemo,
   ApiError
 } from './api.js';
 import { arDateLabel, buildArWorkbook } from '../lib/ar-export.js';
@@ -319,7 +320,7 @@ function writeAutoSyncAt(at) {
   }
 }
 
-async function startAutoSync() {
+async function startAutoSync(branches = null, { reloadOnChange = true } = {}) {
   if (Date.now() - readAutoSyncAt() < AUTOSYNC_GAP_MS) return;
 
   // Ditandai sebelum request supaya tab lain tidak memulai tarikan yang sama.
@@ -327,7 +328,7 @@ async function startAutoSync() {
   state.sync = { status: 'running' };
   updateStatus();
 
-  const result = await syncRecent();
+  const result = await syncRecent({ branches });
   const changed = Number(result?.changed ?? result?.ran ?? 0);
   state.sync = { status: 'idle', changed, at: Date.now() };
   updateStatus();
@@ -335,8 +336,9 @@ async function startAutoSync() {
   // Hanya muat ulang laporan yang sedang terbuka dan sudah siap; saat masih
   // memuat, tarikan yang berjalan sendiri akan memakai cache terbaru.
   const route = currentRoute();
-  if (!changed || route.view !== 'detail' || state.panel.status !== 'ready') return;
+  if (!changed || !reloadOnChange || route.view !== 'detail' || state.panel.status !== 'ready') return;
 
+  clearReportMemo();
   const report = reportById(route.id);
   if (report) retryReport(report.id);
 }
@@ -1419,6 +1421,16 @@ async function retryReport(id) {
     return;
   }
 
+  // Autosync hanya diperlukan laporan yang benar-benar membaca cache faktur,
+  // dan hanya untuk cabang yang sedang dipakai laporan itu.
+  if (id === 'faktur-penjualan') {
+    const selected = reportFilters(id).branches;
+    startAutoSync(
+      selected?.length ? selected : state.branch && state.branch !== '*' ? [state.branch] : null,
+      { reloadOnChange: false }
+    );
+  }
+
   state.panel = { status: 'loading' };
   state.recap = { status: 'idle' };
   paintPanel(report);
@@ -1930,7 +1942,10 @@ document.addEventListener('click', (event) => {
     openInvoiceDetail(trigger.dataset.branch, trigger.dataset.branchName, trigger.dataset.number);
   }
   if (action === 'close-invoice') invoiceDialog?.close();
-  if (action === 'retry') retryReport(trigger.dataset.report);
+  if (action === 'retry') {
+    clearReportMemo();
+    retryReport(trigger.dataset.report);
+  }
   if (action === 'export-detailed' || action === 'export-plain') exportReport(trigger.dataset.report, trigger);
   if (action === 'daily-select-all' || action === 'daily-clear') {
     const form = trigger.closest('form.filters');
@@ -2106,7 +2121,6 @@ function init() {
   render();
   initBranches();
   initSessionUi();
-  startAutoSync();
 }
 
 init();

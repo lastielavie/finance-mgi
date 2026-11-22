@@ -74,7 +74,7 @@ npx vercel dev
 | `lib/cache.js` | Baca cache Faktur penjualan, termasuk fallback ke live |
 | `db/schema.sql` | Skema tabel `invoices`, `invoice_items`, `daily_cash`, `coa_accounts`, `coa_roles`, `sync_state`, `sync_runs` |
 | `api/sync.js` | `POST /api/sync`, endpoint tulis cache dengan proteksi `SYNC_SECRET` |
-| `api/autosync.js` | `POST /api/autosync`, sinkron ringan saat web dibuka (sesi login, kunci 5 menit per cabang) |
+| `api/autosync.js` | `POST /api/autosync`, sinkron ringan saat Faktur penjualan dimuat untuk cabang terpilih (sesi login, kunci 5 menit per cabang) |
 | `scripts/sync-backfill.mjs` | Backfill dan sync dari terminal tanpa batas durasi serverless |
 | `api/branches.js` | `GET /api/branches[?scope=jurnal]`, daftar cabang tanpa kredensial; `scope=jurnal` ikut menampilkan cabang khusus Jurnal BSI |
 | `api/report.js` | `GET /api/report?branch=&branches=&report=`, satu-satunya pintu data, termasuk `branch=*`, `report=purchase` untuk rincian faktur pembelian (`ids=` memuat ulang faktur tertentu), dan `report=gross-profit` |
@@ -472,15 +472,16 @@ cukup untuk menjaga cache tetap dekat.
 Kalau butuh sekali jalan lebih lama di Pro, naikkan `maxDuration` `api/sync.js`
 dan `SYNC_BUDGET_MS` (maksimal sama dengan `maxDuration`, dalam milidetik).
 
-**Sinkron saat web dibuka (autosync):**
+**Sinkron ringan (autosync):**
 
-`POST /api/autosync` dipanggil otomatis setiap aplikasi dibuka, lewat
-`syncRecent()` di `js/app.js`, dengan proteksi sesi yang sama seperti endpoint
-lain. Endpoint ini:
+`POST /api/autosync` dipanggil lewat `syncRecent()` di `js/app.js` **hanya saat
+laporan Faktur penjualan dimuat** (tombol Terapkan), dan hanya untuk cabang yang
+sedang dipilih laporan itu — bukan setiap aplikasi dibuka, dan bukan untuk semua
+cabang. Endpoint ini:
 
-- menyegarkan header faktur 7 hari terakhir untuk semua cabang yang
-  dikonfigurasi, lalu menarik maksimal 15 rincian barang yang masih tertunda per
-  cabang — termasuk antrean Oktober yang belum selesai;
+- menyegarkan header faktur 7 hari terakhir untuk cabang yang dikirim, lalu
+  menarik maksimal 15 rincian barang yang masih tertunda per cabang — termasuk
+  antrean Oktober yang belum selesai;
 - mendeteksi perubahan isi faktur dari `lastUpdate` Accurate: faktur yang
   diedit (misalnya barang diganti) ditandai perlu rincian ulang, lalu ditarik
   lebih dulu karena antrean item diurutkan dari perubahan terbaru;
@@ -498,6 +499,10 @@ dimuat ulang otomatis; kalau tidak, tampilan tetap memakai cache. Faktur yang
 barangnya baru diedit ikut ditarik ulang karena perubahan `lastUpdate`-nya
 terdeteksi. Ini bukan realtime detik-per-detik — data baru masuk paling cepat
 5 menit setelah tarikan terakhir.
+
+Supaya klik **Terapkan** dua kali dengan filter yang sama tidak menarik Accurate
+dua kali, hasil laporan disimpan sebentar di browser (`js/api.js`, TTL 45 detik).
+Tombol **Retry** menghapus memo ini lebih dulu.
 
 **Batasan dan keputusan cakupan:**
 
@@ -535,7 +540,9 @@ terdeteksi. Ini bukan realtime detik-per-detik — data baru masuk paling cepat
   manual.
 - Untuk rentang yang menyentuh 2 hari terakhir, cache menyegarkan ekornya dulu
   (satu tarikan kecil per cabang, dibatasi sekali per 5 menit) supaya faktur
-  yang dibuat mundur tetap muncul. Tanggal yang lebih lama tetap mengandalkan
+  yang dibuat mundur tetap muncul. Pembatasan ini memakai catatan `sync_state`
+  yang sama dengan autosync (bukan timer lokal per instance), jadi ekor tidak
+  ditarik dua kali. Tanggal yang lebih lama tetap mengandalkan
   cron/rekonsiliasi.
 - Header `X-Cache` pada `GET /api/report` menunjukkan `hit`, `miss`, atau
   `partial:<n>/<total>` — berguna untuk memastikan sebuah permintaan benar-benar

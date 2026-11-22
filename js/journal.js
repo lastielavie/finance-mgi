@@ -74,6 +74,7 @@ const ROW_STATUS_LABEL = {
 };
 
 const JOURNAL_MODE_KEY = 'pandorastack_accurate_journal_mode';
+const JOURNAL_BRANCH_KEY = 'mgi_journal_branch';
 // COA disimpan di browser supaya pilih cabang terasa instan. Umurnya mengikuti
 // TTL server yang dikirim di respons (COA_TTL_MINUTES).
 const COA_STORE_KEY = 'mgi_journal_coa_v1';
@@ -422,17 +423,20 @@ function requestCoa(branchId, { refresh = false } = {}) {
 
 // Isi cache untuk semua cabang di latar belakang, supaya saat cabang dipilih
 // tidak ada status "memuat COA…". Berurutan agar Accurate tidak dibanjiri.
-async function warmCoaCache() {
-  const branches = state.branches.filter((branch) => branch.id);
-  for (const branch of branches) {
-    if (!uiController || uiController.signal.aborted) return;
-    if (cachedCoa(branch.id)) continue;
-    try {
-      const data = await requestCoa(branch.id);
-      rememberCoa(branch.id, data);
-    } catch {
-      // Biarkan pemilihan cabang yang menampilkan error bila memang gagal.
-    }
+// Cukup panaskan cabang yang terakhir dipakai. Cabang lain diambil saat
+// benar-benar dipilih (loadBranch), supaya membuka halaman tidak menarik COA
+// semua cabang yang kebanyakan tidak dipakai.
+async function warmPreferredCoa() {
+  let branchId = '';
+  try { branchId = localStorage.getItem(JOURNAL_BRANCH_KEY) || ''; } catch { }
+  if (!branchId || !state.branches.some((branch) => branch.id === branchId)) return;
+  if (!uiController || uiController.signal.aborted) return;
+  if (cachedCoa(branchId)) return;
+  try {
+    const data = await requestCoa(branchId);
+    rememberCoa(branchId, data);
+  } catch {
+    // Biarkan pemilihan cabang yang menampilkan error bila memang gagal.
   }
 }
 
@@ -494,6 +498,7 @@ async function selectBranchChoice(branch) {
   // dari prefetch; kalau belum, tarikannya menyusul di loadBranch.
   els.branchSelect.value = branch.label;
   hideBranchDropdown();
+  try { localStorage.setItem(JOURNAL_BRANCH_KEY, branch.id); } catch { }
   await loadBranch(branch.id);
   recompute();
 }
@@ -3410,9 +3415,9 @@ export async function renderJournalPage(container) {
     render();
     return;
   }
-  // Panaskan COA selagi user membaca halaman/menempel mutasi, bukan saat
-  // cabang dipilih.
-  warmCoaCache();
+  // Panaskan hanya COA cabang terakhir yang dipakai, selagi user membaca
+  // halaman/menempel mutasi.
+  warmPreferredCoa();
 }
 
 async function loadBranches() {

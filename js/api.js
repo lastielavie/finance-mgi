@@ -20,6 +20,34 @@ export class ApiError extends Error {
 
 const MIN_LOADING_MS = 400; // supaya state loading terbaca, bukan berkedip
 
+// Klik "Terapkan" dua kali dengan filter yang sama tidak boleh menarik data
+// Accurate dua kali. Memo ini hanya untuk hasil yang sudah jadi dan umurnya
+// pendek; tombol Retry/segaran jelas memanggil clearReportMemo() dulu.
+const REPORT_MEMO_MS = 45_000;
+const reportMemo = new Map();
+
+function memoKey(name, parts) {
+  return `${name}|${parts.map((part) => JSON.stringify(part)).join('|')}`;
+}
+
+function memoRead(key) {
+  const hit = reportMemo.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.at >= REPORT_MEMO_MS) {
+    reportMemo.delete(key);
+    return null;
+  }
+  return hit.value;
+}
+
+function memoWrite(key, value) {
+  reportMemo.set(key, { at: Date.now(), value });
+}
+
+export function clearReportMemo() {
+  reportMemo.clear();
+}
+
 async function readError(response) {
   let code = `ACCURATE_HTTP_${response.status}`;
   let detail = `HTTP ${response.status} ${response.statusText}`;
@@ -67,7 +95,7 @@ export async function fetchBranches({ scope = '' } = {}) {
   }
 }
 
-export async function fetchReport(reportId, branchId, filters = {}, branchIds = null) {
+async function loadReport(reportId, branchId, filters = {}, branchIds = null) {
   const started = Date.now();
 
   try {
@@ -116,6 +144,17 @@ export async function fetchReport(reportId, branchId, filters = {}, branchIds = 
   }
 }
 
+export async function fetchReport(reportId, branchId, filters = {}, branchIds = null, { fresh = false } = {}) {
+  const key = memoKey('report', [reportId, branchId, filters, branchIds]);
+  if (!fresh) {
+    const cached = memoRead(key);
+    if (cached) return cached;
+  }
+  const value = await loadReport(reportId, branchId, filters, branchIds);
+  memoWrite(key, value);
+  return value;
+}
+
 export async function fetchInvoice(branchId, number) {
   if (!connection.configured || !connection.baseUrl) {
     throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
@@ -145,14 +184,14 @@ function isTransient(error) {
 
 // Sinkron ringan saat aplikasi dibuka: header beberapa hari terakhir dan
 // rincian yang tertunda. Kegagalan diabaikan supaya pemakaian tidak terganggu.
-export async function syncRecent() {
+export async function syncRecent({ branches } = {}) {
   if (!connection.configured || !connection.baseUrl) return null;
 
   try {
     const response = await fetch(`${connection.baseUrl}/autosync`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({}),
+      body: JSON.stringify(Array.isArray(branches) && branches.length ? { branches } : {}),
       signal: AbortSignal.timeout(65_000)
     });
     if (!response.ok) return null;
@@ -221,7 +260,7 @@ export async function fetchInvoices(branchId, numbers) {
   throw new ApiError('ACCURATE_UNKNOWN', 'Gagal menarik rincian faktur.', 'Percobaan ulang habis.');
 }
 
-export async function fetchPurchase(branchId, from, to, { ids = [] } = {}) {
+async function loadPurchase(branchId, from, to, { ids = [] } = {}) {
   if (!connection.configured || !connection.baseUrl) {
     throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
   }
@@ -260,7 +299,16 @@ export async function fetchPurchase(branchId, from, to, { ids = [] } = {}) {
   throw new ApiError('ACCURATE_UNKNOWN', 'Gagal menarik faktur pembelian.', 'Percobaan ulang habis.');
 }
 
-export async function fetchGrossProfit(branchId, from, to) {
+export async function fetchPurchase(branchId, from, to, options = {}) {
+  const key = memoKey('purchase', [branchId, from, to, options.ids ?? []]);
+  const cached = memoRead(key);
+  if (cached) return cached;
+  const value = await loadPurchase(branchId, from, to, options);
+  memoWrite(key, value);
+  return value;
+}
+
+async function loadGrossProfit(branchId, from, to) {
   if (!connection.configured || !connection.baseUrl) {
     throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
   }
@@ -304,6 +352,15 @@ export async function fetchGrossProfit(branchId, from, to) {
   throw new ApiError('ACCURATE_UNKNOWN', 'Gagal menarik Gross Profit.', 'Percobaan ulang habis.');
 }
 
+export async function fetchGrossProfit(branchId, from, to) {
+  const key = memoKey('gross-profit', [branchId, from, to]);
+  const cached = memoRead(key);
+  if (cached) return cached;
+  const value = await loadGrossProfit(branchId, from, to);
+  memoWrite(key, value);
+  return value;
+}
+
 export async function fetchCoa(branchId, { refresh = false } = {}) {
   if (!connection.configured || !connection.baseUrl) {
     throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
@@ -337,7 +394,7 @@ export async function saveCoaRoles(branchId, roles) {
   return response.json();
 }
 
-export async function fetchDaily(branches, from, to) {
+async function loadDaily(branches, from, to) {
   if (!connection.configured || !connection.baseUrl) {
     throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
   }
@@ -373,4 +430,13 @@ export async function fetchDaily(branches, from, to) {
   }
 
   throw new ApiError('ACCURATE_UNKNOWN', 'Gagal menarik rekap harian.', 'Percobaan ulang habis.');
+}
+
+export async function fetchDaily(branches, from, to) {
+  const key = memoKey('daily', [branches, from, to]);
+  const cached = memoRead(key);
+  if (cached) return cached;
+  const value = await loadDaily(branches, from, to);
+  memoWrite(key, value);
+  return value;
 }
