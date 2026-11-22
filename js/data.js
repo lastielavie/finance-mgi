@@ -77,7 +77,7 @@ export const REPORTS = [
     title: 'Audit Mutasi BSI',
     group: 'kas-bank',
     module: 'Kas & Bank',
-    summary: 'Periksa mutasi bank BSI: klasifikasi QRIS, EDC, BSI OPS, dan setoran tunai, lalu unduh hasilnya ke XLSX atau DOCX.',
+    summary: 'Periksa mutasi bank BSI: klasifikasi QRIS, EDC, BSI OPS, dan setoran tunai, lalu unduh hasilnya ke DOCX.',
     columns: ['Tanggal', 'Keterangan', 'Kategori', 'Nominal'],
     cadence: 'Harian',
     dateType: 'none',

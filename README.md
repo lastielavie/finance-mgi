@@ -9,8 +9,8 @@ Saat ini laporan penjualan (Faktur penjualan dan Faktur penjualan belum lunas),
 Faktur pembelian, Gross Profit, Daily Kas & Bank, dan Jurnal BSI sudah dipetakan
 ke Accurate.id. Faktur pembelian menarik rincian item per cabang dan bisa
 digabung dari beberapa cabang dalam satu file XLSX. Audit Mutasi BSI hadir sebagai
-halaman mandiri: statement dipaste atau diunggah, hasilnya bisa diunduh ke XLSX
-atau DOCX tanpa pustaka dari luar.
+halaman mandiri: statement dipaste atau diunggah, hasilnya bisa diunduh ke DOCX
+tanpa pustaka dari luar.
 
 ## Menjalankan
 
@@ -45,7 +45,7 @@ npx vercel dev
 | `js/data.js` | 7 laporan dalam 5 kelompok: judul, modul, ringkasan, kolom, frekuensi |
 | `js/api.js` | Panggilan `/branches`, `/report` (termasuk `report=purchase` dan `report=gross-profit`), `/invoice`, `/invoices`, `/daily`, `/item-recap`, `/autosync`, dan `/coa`, termasuk pesan error |
 | `js/app.js` | Routing hash, filter kelompok, pencarian, pemilih cabang, filter tanggal, unduh XLSX, modal rincian faktur |
-| `js/audit.js` | Halaman Audit Mutasi BSI: paste/unggah XLSX, CSV, DOCX, atau teks; tab periode, tanda QRIS/EDC/OPS/SETORAN, salin nilai, ekspor XLSX/DOCX |
+| `js/audit.js` | Halaman Audit Mutasi BSI: paste/unggah XLSX, CSV, DOCX, atau teks; tab periode, tanda QRIS/EDC/OPS/SETORAN, salin nilai, ekspor DOCX |
 | `js/journal.js` | Halaman Jurnal BSI: pilih cabang, peran akun, input DOCX/CSV/paste, review, ekspor template Accurate |
 | `js/purchase.js` | Halaman Faktur Pembelian: pilih cabang dan rentang tanggal, gabung hasil beberapa cabang, muat ulang cabang/faktur yang gagal, unduh XLSX |
 | `js/gross-profit.js` | Halaman Gross Profit: pilih rentang tanggal dan cabang (bisa disimpan/dimuat), rekap terpisah per tanggal, unduh XLSX |
@@ -83,7 +83,7 @@ npx vercel dev
 | `api/daily.js` | `GET /api/daily?from=&to=&branches=`, uang masuk Kas & Bank per cabang per tanggal |
 | `api/coa.js` | `GET /api/coa?branch=`, COA live + peran akun; `POST /api/coa` menyimpan peran |
 | `scripts/coa-seed.mjs` | Isi `coa_roles` dari `lib/coa-map.js` sekali, supaya angka Daily tidak bergerak |
-| `scripts/test-audit.mjs` | Tes logika Audit Mutasi BSI, nominal salin, dan ekspor XLSX/DOCX (`node --test scripts/test-audit.mjs`) |
+| `scripts/test-audit.mjs` | Tes logika Audit Mutasi BSI, nominal salin, dan ekspor DOCX (`node --test scripts/test-audit.mjs`) |
 | `scripts/test-journal.mjs` | Tes logika jurnal, parser statement, dan export (`node --test scripts/test-journal.mjs`) |
 | `scripts/test-purchase.mjs` | Tes pemetaan kolom, serial tanggal, nama file, dan workbook Faktur Pembelian |
 | `scripts/test-gross-profit.mjs` | Tes penjumlahan akun anak, daftar tanggal, nama file, dan workbook per tanggal |

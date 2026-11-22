@@ -8,7 +8,6 @@ import {
     periodLabel,
     processAuditLogic
 } from '../lib/audit-core.js';
-import { buildXlsx } from '../lib/xlsx.js';
 import { buildAuditDocx } from '../lib/audit-export.js';
 import { readZipText } from '../lib/docx.js';
 
@@ -108,11 +107,7 @@ test('nominal siap tempel ke Excel', () => {
     assert.equal(normalizeClipboardAmount('495,000.00'), '495000');
 });
 
-test('ekspor XLSX dan DOCX berdiri sendiri', () => {
-    const xlsx = buildXlsx([{ name: 'Mutasi', headers: ['Date', 'Amount'], rows: [['2026-11-15', 1000]] }]);
-    assert.ok(xlsx instanceof Uint8Array);
-    assert.equal(new TextDecoder().decode(xlsx.slice(0, 2)), 'PK');
-
+test('ekspor DOCX berdiri sendiri', () => {
     const docx = buildAuditDocx([
         ['Date', 'Amount'],
         ['2026-11-15', { text: '1.000', align: 'right' }]

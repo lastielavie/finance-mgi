@@ -23,7 +23,6 @@ import {
     statementHeaderIndexes
 } from '../lib/statement.js';
 import { parseBsiDocx, readZipText } from '../lib/docx.js';
-import { buildXlsx } from '../lib/xlsx.js';
 import { buildAuditDocx } from '../lib/audit-export.js';
 import { fetchBranches } from './api.js';
 
@@ -135,12 +134,11 @@ function mountEls(container) {
     root = container;
     els = {};
     for (const node of container.querySelectorAll('[id]')) els[node.id] = node;
-    document.body.append(els.branchDropdown, els.downloadMenu);
+    document.body.append(els.branchDropdown);
 }
 
 function unmountEls() {
     els.branchDropdown?.remove();
-    els.downloadMenu?.remove();
     els = {};
     root = null;
 }
@@ -193,7 +191,7 @@ function pageMarkup() {
                   <line x1="3" y1="21" x2="10" y2="14"></line>
                 </svg>
               </button>
-              <button id="downloadButton" class="btn-icon" type="button" title="Unduh hasil audit" aria-label="Unduh hasil audit" disabled>
+              <button id="downloadButton" class="btn-icon" type="button" title="Unduh DOCX" aria-label="Unduh hasil audit ke DOCX" disabled>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                   <polyline points="7 10 12 15 17 10"></polyline>
@@ -261,11 +259,6 @@ function pageMarkup() {
           </div>
         </section>
       </div>
-    </div>
-
-    <div id="downloadMenu" class="audit-download-menu hidden-state">
-      <button type="button" data-export="excel">Unduh XLSX</button>
-      <button type="button" data-export="word">Unduh DOCX</button>
     </div>
 
     <dialog id="fullscreenDialog" class="fs-edit-dialog" aria-labelledby="fsTitle">
@@ -884,26 +877,6 @@ function exportFileName(extension) {
     return `MUTASI BSI ${branch} ${day} ${month} ${first[0]}.${extension}`;
 }
 
-function exportExcel() {
-    if (!validateBranch()) return;
-    const headers = ['Date', 'FT Number', 'Description', 'Currency', 'Amount', 'DB', 'CR', 'Balance'];
-    const rows = AuditStore.activeProcessed.map(tx => [
-        tx.dt,
-        tx.ft,
-        tx.desc.replace(/<[^>]+>/g, '').replace(/\n/g, ' ').trim(),
-        tx.cur,
-        tx.iAmt,
-        tx.typ === 'DB' ? 'DB' : '',
-        tx.typ === 'CR' ? 'CR' : '',
-        tx.balI
-    ]);
-    const bytes = buildXlsx([{ name: 'Mutasi', headers, rows }]);
-    downloadBlob(
-        new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
-        exportFileName('xlsx')
-    );
-}
-
 function exportWord() {
     if (!validateBranch()) return;
     const rows = [['Date', 'FT Number', 'Description', 'Currency', 'Amount', 'DB', 'CR', 'Balance']];
@@ -1009,24 +982,7 @@ function bindEvents(signal) {
         document.body.style.overflow = '';
     });
 
-    on($('downloadButton'), 'click', event => {
-        event.stopPropagation();
-        const menu = $('downloadMenu');
-        const willShow = menu.classList.contains('hidden-state');
-        if (willShow) {
-            const rect = $('downloadButton').getBoundingClientRect();
-            menu.style.left = `${Math.min(rect.left, window.innerWidth - 210)}px`;
-            menu.style.top = `${rect.bottom + 6}px`;
-        }
-        setShown(menu, willShow);
-    });
-    on($('downloadMenu'), 'click', event => {
-        const item = event.target.closest('[data-export]');
-        if (!item) return;
-        setShown($('downloadMenu'), false);
-        if (item.dataset.export === 'excel') exportExcel();
-        else if (item.dataset.export === 'word') exportWord();
-    });
+    on($('downloadButton'), 'click', exportWord);
 
     on($('branchSelect'), 'input', () => {
         setShown($('branchWarn'), false);
@@ -1061,9 +1017,6 @@ function bindEvents(signal) {
     });
 
     on(document, 'click', event => {
-        if (!event.target.closest('#downloadButton') && !event.target.closest('.audit-download-menu')) {
-            setShown($('downloadMenu'), false);
-        }
         if (!event.target.closest('#branchSelect') && !event.target.closest('.audit-branch-dropdown')) {
             hideBranchDropdown();
         }
