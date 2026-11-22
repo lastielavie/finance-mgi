@@ -59,7 +59,7 @@ npx vercel dev
 | `lib/purchase.js` | Tarik daftar faktur pembelian, detail item per faktur (termasuk muat ulang per id), dan peta kategori barang per cabang |
 | `lib/purchase-export.js` | Workbook Faktur Pembelian format file Accurate: sheet `Database`, shared strings, lebar kolom tetap, tanggal dd mmm yyyy, autofilter, ZIP DEFLATE |
 | `lib/gross-profit.js` | Tarik laporan laba rugi per cabang per tanggal (maksimal 31 tanggal), jumlahkan hanya akun anak: Gross (REVENUE) dan Profit (REVENUE - COST_OF_GOOD_SOLD) |
-| `lib/gross-profit-export.js` | Workbook Gross Profit: satu sheet `Gross Profit` untuk semua tanggal, kolom Tanggal/Cabang/Gross/Profit, nominal dua desimal |
+| `lib/gross-profit-export.js` | Workbook Gross Profit: satu sheet `Gross Profit` untuk semua tanggal, kolom Tanggal/Cabang/Gross/Profit, nominal dua desimal, blok tiap tanggal berwarna kalem berbeda |
 | `lib/coa-map.js` | Mapping COA Kas & Bank lama; hanya jaring pengaman Daily sampai `coa_roles` terisi |
 | `lib/coa.js` | Tarik COA live per cabang, cache Postgres, deteksi dan simpan peran akun |
 | `lib/audit-core.js` | Logika murni Audit Mutasi BSI: parsing nominal, periode bertumpang, klasifikasi QRIS/EDC/BSI OPS, dan nominal admin |
@@ -723,7 +723,8 @@ tidak ditampilkan. Batas satu tarikan adalah 31 tanggal (satu panggilan
 Accurate per tanggal, dijaga 8 permintaan/detik per cabang), dan rentang yang
 lebih panjang ditolak dengan `DATE_RANGE_TOO_LARGE`. Unduhan XLSX berisi satu
 sheet `Gross Profit` untuk semua tanggal dengan kolom Tanggal/Cabang/Gross/Profit
-dan nominal dua desimal (`#,##0.00`). Pilihan cabang bisa disimpan dan dimuat kembali lewat tombol
+dan nominal dua desimal (`#,##0.00`). Baris tiap tanggal diberi blok warna kalem
+yang berurutan supaya mudah dibedakan. Pilihan cabang bisa disimpan dan dimuat kembali lewat tombol
 **Simpan** / **Muat tersimpan**, sama seperti laporan lain. Cabang tanpa
 kredensial dilewati dan dicatat di halaman.
 

@@ -156,9 +156,12 @@ test('workbook Gross Profit menggabung semua tanggal dalam satu sheet', async ()
   assert.match(sheet, /<v>1000000<\/v>/);
   assert.match(sheet, /<v>750000<\/v>/);
 
-  // Sel nominal memakai style 32 (#,##0.00).
-  assert.match(sheet, /s="32"><v>2761000<\/v>/);
-  assert.match(sheet, /s="32"><v>-1500.5<\/v>/);
+  // Tiap tanggal dapat blok warna berbeda: hijau (39/40) lalu biru (41/42).
+  assert.match(sheet, /s="40"><v>2761000<\/v>/);
+  assert.match(sheet, /s="40"><v>-1500.5<\/v>/);
+  assert.match(sheet, /s="42"><v>1000000<\/v>/);
+  assert.match(sheet, /s="39" t="inlineStr"/);
+  assert.match(sheet, /s="41" t="inlineStr"/);
 });
 
 test('workbook Gross Profit melewati tanggal tanpa baris', async () => {
