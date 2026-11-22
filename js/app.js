@@ -12,6 +12,7 @@ import {
 import { arDateLabel, buildArWorkbook } from '../lib/ar-export.js';
 import { buildDailyWorkbook } from '../lib/daily-export.js';
 import { buildInvoiceDetailWorkbook } from '../lib/invoice-export.js';
+import { disposeAuditPage, renderAuditPage } from './audit.js';
 import { disposeJournalPage, renderJournalPage } from './journal.js';
 import { disposePurchasePage, renderPurchasePage } from './purchase.js';
 import { disposeGrossProfitPage, renderGrossProfitPage } from './gross-profit.js';
@@ -1088,6 +1089,11 @@ function renderDetail(id) {
 
   // Jurnal punya halaman sendiri: input statement, review, lalu ekspor.
   // Modulnya dipisah supaya app.js tetap urusan katalog dan laporan baca-saja.
+  if (report.custom === 'audit') {
+    renderAuditPage(main);
+    return;
+  }
+
   if (report.custom === 'journal') {
     renderJournalPage(main);
     return;
@@ -1126,6 +1132,10 @@ function render() {
   state.recap = { status: 'idle' };
   const route = currentRoute();
   state.group = route.view === 'list' ? route.group : state.group;
+
+  if (!(route.view === 'detail' && reportById(route.id)?.custom === 'audit')) {
+    disposeAuditPage();
+  }
 
   if (!(route.view === 'detail' && reportById(route.id)?.custom === 'journal')) {
     disposeJournalPage();
