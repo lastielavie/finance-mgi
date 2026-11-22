@@ -108,6 +108,17 @@ export const REPORTS = [
     custom: 'refund'
   },
   {
+    id: 'transaction-marker',
+    title: 'Transaction Marker',
+    group: 'tools',
+    module: 'Tools',
+    summary: 'Tandai transaksi bank dan lihat ringkasan Admin Fee per tanggal.',
+    columns: ['Tanggal', 'Keterangan', 'DB/CR', 'Nominal'],
+    cadence: 'Harian',
+    dateType: 'none',
+    custom: 'transaction-marker'
+  },
+  {
     id: 'gross-profit',
     title: 'Gross Profit',
     group: 'laba-rugi',
