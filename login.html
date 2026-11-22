@@ -26,15 +26,9 @@
   }
 
   .login__title {
-    margin: 28px 0 6px;
+    margin: 24px 0 16px;
     font-size: 30px;
     letter-spacing: -0.02em;
-  }
-
-  .login__text {
-    margin: 0 0 22px;
-    font-size: 13.5px;
-    color: var(--ink-soft);
   }
 
   .login__form .field__input { margin-bottom: 4px; }
@@ -68,10 +62,8 @@
 <body class="login">
 <main class="login__card">
   <a class="brand" href="/"><span class="brand__mark" aria-hidden="true">FM</span><span>Finance MGI</span></a>
-  <p class="brand__role">Daftar laporan keuangan dan penjualan</p>
 
   <h1 class="login__title">Masuk</h1>
-  <p class="login__text">Halaman ini memuat data penjualan dan piutang. Masukkan password kantor untuk membukanya.</p>
 
   <form id="login-form" class="login__form" method="post" action="/api/login">
     <label class="field__label" for="password">Password</label>
