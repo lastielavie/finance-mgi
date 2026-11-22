@@ -142,4 +142,16 @@ test('DOCX memakai format tabel yang sama dengan Pandora', async () => {
     assert.match(xml, /<w:highlight w:val="yellow"\/>/);
     // Header Pandora tidak tebal.
     assert.doesNotMatch(xml, /<w:trPr><w:tblHeader\/><\/w:trPr><w:tc><w:tcPr>[\s\S]*?<w:b\/>/);
+
+    const buffer = docx.buffer.slice(docx.byteOffset, docx.byteOffset + docx.byteLength);
+    for (const part of [
+        'docProps/core.xml',
+        'docProps/app.xml',
+        'word/settings.xml',
+        'word/fontTable.xml',
+        'word/theme/theme1.xml'
+    ]) {
+        const content = await readZipText(buffer, part);
+        assert.ok(content?.startsWith('<?xml'), `Bagian ${part} harus ada dan berupa XML`);
+    }
 });
