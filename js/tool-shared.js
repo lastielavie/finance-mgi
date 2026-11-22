@@ -55,7 +55,8 @@ export function downloadBlob(blob, fileName) {
   document.body.append(link);
   link.click();
   link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  // Beri waktu cukup untuk berkas besar (PDF/ZIP slip gaji bisa beberapa MB).
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 // ---------- editor layar penuh ----------

@@ -130,6 +130,17 @@ export const REPORTS = [
     custom: 'netzme'
   },
   {
+    id: 'slip-gaji',
+    title: 'Slip Gaji',
+    group: 'tools',
+    module: 'Tools',
+    summary: 'Buat slip bagi hasil teknisi per orang dari Excel RAW/FINAL, sesuaikan omzet dan potongan, lalu unduh PDF atau arsip ZIP per cabang.',
+    columns: ['Teknisi', 'Cabang', 'Bruto', 'Potongan', 'Nett'],
+    cadence: 'Harian',
+    dateType: 'none',
+    custom: 'slip-gaji'
+  },
+  {
     id: 'recurring-journal',
     title: 'Recurring Journal',
     group: 'jurnal',
