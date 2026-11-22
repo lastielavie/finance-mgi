@@ -1,0 +1,554 @@
+/* Bulk Transfer — struktur tabel, toolbar, modal hasil, dan dropdown mengikuti
+   Tools/Bulk-Transfer di Pandora Stack. Semua token warna memakai tema Finance
+   MGI. Dropdown global dan fill handle berada di luar .bulk-transfer, jadi
+   memakai class unik .bulk-dd / .bulk-fill-handle agar tidak menimpa tool lain. */
+
+.bulk-transfer {
+  --surface: var(--paper-2);
+  --surface-hover: #f1f5f9;
+  --input-bg: var(--paper-2);
+  --summary-bg: var(--surface-soft);
+  --border-color: var(--rule);
+  --text-main: var(--ink);
+  --text-muted: var(--ink-soft);
+  --text-danger: var(--clay);
+  --text-success: #15803d;
+  --accent-color: var(--green);
+  --accent-end: var(--green-hover);
+  --accent-shadow: rgba(2, 132, 199, 0.22);
+  --bg-main: var(--paper);
+  --r-md: var(--radius-sm);
+  --r-xl: var(--radius-lg);
+  --shadow-card: var(--shadow-sm);
+
+  padding: 16px 0 48px;
+  color: var(--text-main);
+  font-family: var(--sans);
+}
+
+.bulk-transfer .detail__head {
+  margin-bottom: 12px;
+}
+
+.bulk-transfer .card {
+  background: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-card);
+  overflow: visible;
+}
+
+.bulk-transfer .card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--surface);
+  border-top-left-radius: var(--r-xl);
+  border-top-right-radius: var(--r-xl);
+}
+
+.bulk-transfer .card-head-divider {
+  border-top: 1px solid var(--border-color);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.bulk-transfer .card-head-divider.is-empty {
+  border-bottom: 0;
+  border-bottom-left-radius: var(--r-xl);
+  border-bottom-right-radius: var(--r-xl);
+}
+
+.bulk-transfer .card-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.bulk-transfer .card-body {
+  padding: 20px;
+}
+
+.bulk-transfer .param-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+.bulk-transfer .field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bulk-transfer .field label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.bulk-transfer .field input {
+  width: 100%;
+  padding: 8px 12px;
+  background: var(--input-bg);
+  border: 2px solid var(--border-color);
+  border-radius: var(--r-md);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-main);
+  transition: border-color 0.2s, box-shadow 0.2s, background-color 0.3s;
+}
+
+.bulk-transfer .field input:focus {
+  outline: none;
+  border-color: var(--accent-color);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px var(--accent-shadow);
+}
+
+.bulk-transfer .field input[readonly] {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.bulk-transfer .req {
+  color: var(--accent-color);
+}
+
+/* toolbar */
+
+.bulk-transfer .toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bulk-transfer .template-wrap {
+  position: relative;
+  display: flex;
+  gap: 8px;
+}
+
+.bulk-transfer .icon-toolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.bulk-transfer .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: 0.2s;
+  white-space: nowrap;
+}
+
+.bulk-transfer .btn svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.bulk-transfer .btn-ghost {
+  background: var(--surface-hover);
+  color: var(--text-muted);
+  border-color: var(--border-color);
+}
+
+.bulk-transfer .btn-ghost:hover {
+  background: var(--border-color);
+  color: var(--text-main);
+  transform: translateY(-1px);
+}
+
+.bulk-transfer .btn-primary {
+  background: var(--accent-end);
+  color: #fff;
+  border-color: var(--accent-end);
+}
+
+.bulk-transfer .btn-primary:hover {
+  opacity: 0.88;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px var(--accent-shadow);
+}
+
+.bulk-transfer .btn:active {
+  transform: scale(0.96) !important;
+}
+
+.bulk-transfer .btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text-main);
+  cursor: pointer;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.bulk-transfer .btn-icon:hover {
+  background: var(--surface-hover);
+}
+
+.bulk-transfer .btn-danger,
+.bulk-transfer .btn-delete {
+  color: var(--text-danger) !important;
+}
+
+.bulk-transfer .btn-delete:hover {
+  border-color: var(--text-danger);
+}
+
+.bulk-transfer .btn.success,
+.bulk-transfer .btn-icon.success {
+  color: var(--text-success);
+  background: color-mix(in srgb, var(--text-success) 12%, var(--surface));
+  border-color: var(--text-success);
+}
+
+/* tabel */
+
+.bulk-transfer .table-wrap {
+  overflow-x: auto;
+  min-height: 400px;
+  padding: 16px 20px 20px;
+}
+
+.bulk-transfer table {
+  width: 100%;
+  min-width: 900px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+
+.bulk-transfer th {
+  background: var(--summary-bg);
+  color: var(--text-muted);
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-color);
+  border-right: 1px solid var(--border-color);
+  font-weight: 700;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+.bulk-transfer th:last-child,
+.bulk-transfer td:last-child {
+  border-right: none;
+}
+
+.bulk-transfer th.col-req::after {
+  content: ' *';
+  color: var(--accent-color);
+}
+
+.bulk-transfer th.center,
+.bulk-transfer td.center,
+.bulk-transfer td.no-cell {
+  text-align: center;
+}
+
+.bulk-transfer td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border-color);
+  border-right: 1px solid var(--border-color);
+  vertical-align: middle;
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.bulk-transfer tr:last-child td {
+  border-bottom: none;
+}
+
+.bulk-transfer tbody tr:hover td {
+  background: var(--summary-bg);
+}
+
+.bulk-transfer td input,
+.bulk-transfer td select {
+  width: 100%;
+  padding: 5px 8px;
+  background: var(--input-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.bulk-transfer td input:focus,
+.bulk-transfer td select:focus {
+  outline: none;
+  border-color: var(--accent-color);
+  box-shadow: 0 0 0 2px var(--accent-shadow);
+}
+
+.bulk-transfer td input[readonly] {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.bulk-transfer td input.success-flash,
+.bulk-transfer td select.success-flash {
+  border-color: var(--text-success);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-success) 24%, transparent);
+}
+
+.bulk-transfer td input.td-num {
+  text-align: right;
+}
+
+.bulk-transfer td.action-cell {
+  padding: 6px;
+}
+
+.bulk-transfer tr.fill-source td,
+.bulk-transfer tr.fill-highlight td {
+  background: var(--green-wash);
+}
+
+.bulk-transfer td.focused-col {
+  box-shadow: inset 0 0 0 1px var(--accent-color);
+}
+
+/* dropdown template (di dalam container) */
+
+.bulk-transfer .bulk-dd-menu {
+  display: none;
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  left: auto;
+  width: max-content;
+  min-width: 180px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-lg);
+  z-index: 200;
+}
+
+.bulk-transfer .bulk-dd-menu.open {
+  display: block;
+}
+
+/* item dropdown dipakai menu template maupun dropdown global */
+
+.bulk-bank-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.bulk-bank-item:hover,
+.bulk-bank-item.dd-focus {
+  background: var(--accent-shadow);
+}
+
+.bulk-bname {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+}
+
+.bulk-bcode {
+  font-size: 10px;
+  color: var(--ink-soft);
+  flex-shrink: 0;
+}
+
+.bulk-dd-message {
+  padding: 12px;
+  font-size: 11px;
+  color: var(--ink-soft);
+  text-align: center;
+  font-weight: 500;
+}
+
+/* dropdown global: dibuat di document.body, bukan di dalam container */
+
+.bulk-dd {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 4px;
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  z-index: 200;
+}
+
+.bulk-dd.open {
+  display: block;
+}
+
+.bulk-dd.ops-dropdown .bulk-bank-item {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bulk-dd.ops-dropdown .bulk-bname {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.3;
+}
+
+.bulk-dd.ops-dropdown .bulk-bcode {
+  font-size: 11px;
+}
+
+/* modal hasil */
+
+.bulk-transfer .modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  display: none;
+  align-items: flex-start;
+  justify-content: center;
+  z-index: 1000;
+  padding: 40px 20px;
+  animation: bulkTransferFadeIn 0.3s ease;
+}
+
+.bulk-transfer .modal-overlay.open {
+  display: flex;
+}
+
+@keyframes bulkTransferFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.bulk-transfer .result-modal-content {
+  width: 100%;
+  max-width: 900px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.bulk-transfer .results-area {
+  background: var(--input-bg);
+  border-top: 1px solid var(--border-color);
+  flex: 1;
+  overflow-y: auto;
+}
+
+.bulk-transfer .results-pre {
+  padding: 16px 20px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-main);
+  white-space: pre;
+  overflow-x: auto;
+  line-height: 1.7;
+  min-height: 80px;
+}
+
+.bulk-transfer .line-empty {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.bulk-transfer .line-param {
+  color: var(--accent-color);
+}
+
+.bulk-transfer .line-header {
+  color: var(--text-muted);
+}
+
+/* fill handle: juga dibuat di document.body */
+
+.bulk-fill-handle {
+  position: fixed;
+  width: 8px;
+  height: 8px;
+  background: var(--green);
+  border: 2px solid var(--paper-2);
+  border-radius: 2px;
+  cursor: crosshair;
+  z-index: 9999;
+  display: none;
+  pointer-events: auto;
+}
+
+@media (max-width: 900px) {
+  .bulk-transfer .param-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 576px) {
+  .bulk-transfer {
+    padding: 12px 0 36px;
+  }
+
+  .bulk-transfer .card-head,
+  .bulk-transfer .card-body {
+    padding: 12px 14px;
+  }
+
+  .bulk-transfer .param-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .bulk-transfer .detail__title {
+    font-size: 16px;
+  }
+}

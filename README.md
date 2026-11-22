@@ -48,6 +48,7 @@ npx vercel dev
 | `js/audit.js` | Halaman Audit Mutasi BSI: paste/unggah XLSX, CSV, DOCX, atau teks; tab periode, tanda QRIS/EDC/OPS/SETORAN, salin nilai, ekspor DOCX |
 | `js/refund.js`, `js/transaction-marker.js` | Refund Formatter dan Transaction Marker, dipindah dari Pandora tanpa helper `global/` |
 | `js/netzme.js`, `lib/xlsx-read.js` | Rekap Netzme dari XLSX dengan pembaca lokal (tanpa SheetJS/CDN) |
+| `js/bulk-transfer.js`, `js/bulk-data.js` | Bulk Transfer: grid transfer, template, autocomplete bank, ekspor TXT pipe-delimited 28 kolom |
 | `js/recurring-journal.js`, `lib/recurring-core.js` | Jurnal berulang per akhir bulan, ekspor memakai `lib/journal-export.js` |
 | `js/slip-gaji.js`, `js/slip-logos.js` | Generator slip bagi hasil teknisi: PDF via `vendor/jspdf.umd.min.js`, ZIP via `lib/xlsx.js` |
 | `js/tool-shared.js`, `css/tool-shared.css` | Helper bersama tool port: clipboard, download, dan editor layar penuh |

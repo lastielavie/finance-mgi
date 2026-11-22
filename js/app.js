@@ -15,6 +15,7 @@ import { buildDailyWorkbook } from '../lib/daily-export.js';
 import { buildInvoiceDetailWorkbook } from '../lib/invoice-export.js';
 import { disposeAuditPage, renderAuditPage } from './audit.js';
 import { disposeRefundPage, renderRefundPage } from './refund.js';
+import { disposeBulkTransferPage, renderBulkTransferPage } from './bulk-transfer.js';
 import { disposeTransactionMarkerPage, renderTransactionMarkerPage } from './transaction-marker.js';
 import { disposeNetzmePage, renderNetzmePage } from './netzme.js';
 import { disposeSlipGajiPage, renderSlipGajiPage } from './slip-gaji.js';
@@ -1169,6 +1170,11 @@ function renderDetail(id) {
     return;
   }
 
+  if (report.custom === 'bulk-transfer') {
+    renderBulkTransferPage(main);
+    return;
+  }
+
   if (report.custom === 'transaction-marker') {
     renderTransactionMarkerPage(main);
     return;
@@ -1234,6 +1240,10 @@ function render() {
 
   if (!(route.view === 'detail' && reportById(route.id)?.custom === 'refund')) {
     disposeRefundPage();
+  }
+
+  if (!(route.view === 'detail' && reportById(route.id)?.custom === 'bulk-transfer')) {
+    disposeBulkTransferPage();
   }
 
   if (!(route.view === 'detail' && reportById(route.id)?.custom === 'transaction-marker')) {

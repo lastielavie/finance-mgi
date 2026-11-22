@@ -108,6 +108,17 @@ export const REPORTS = [
     custom: 'refund'
   },
   {
+    id: 'bulk-transfer',
+    title: 'Bulk Transfer',
+    group: 'tools',
+    module: 'Tools',
+    summary: 'Susun transaksi transfer massal BSI dari template atau input manual, lalu unduh file TXT siap unggah.',
+    columns: ['Payment Subject', 'Transfer Type', 'Source Acct', 'Destination', 'Benef Acct Name', 'Amount', 'Destination Bank'],
+    cadence: 'Harian',
+    dateType: 'none',
+    custom: 'bulk-transfer'
+  },
+  {
     id: 'transaction-marker',
     title: 'Transaction Marker',
     group: 'tools',
