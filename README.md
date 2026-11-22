@@ -46,6 +46,11 @@ npx vercel dev
 | `js/api.js` | Panggilan `/branches`, `/report` (termasuk `report=purchase` dan `report=gross-profit`), `/invoice`, `/invoices`, `/daily`, `/item-recap`, `/autosync`, dan `/coa`, termasuk pesan error |
 | `js/app.js` | Routing hash, filter kelompok, pencarian, pemilih cabang, filter tanggal, unduh XLSX, modal rincian faktur |
 | `js/audit.js` | Halaman Audit Mutasi BSI: paste/unggah XLSX, CSV, DOCX, atau teks; tab periode, tanda QRIS/EDC/OPS/SETORAN, salin nilai, ekspor DOCX |
+| `js/refund.js`, `js/transaction-marker.js` | Refund Formatter dan Transaction Marker, dipindah dari Pandora tanpa helper `global/` |
+| `js/netzme.js`, `lib/xlsx-read.js` | Rekap Netzme dari XLSX dengan pembaca lokal (tanpa SheetJS/CDN) |
+| `js/recurring-journal.js`, `lib/recurring-core.js` | Jurnal berulang per akhir bulan, ekspor memakai `lib/journal-export.js` |
+| `js/slip-gaji.js`, `js/slip-logos.js` | Generator slip bagi hasil teknisi: PDF via `vendor/jspdf.umd.min.js`, ZIP via `lib/xlsx.js` |
+| `js/tool-shared.js`, `css/tool-shared.css` | Helper bersama tool port: clipboard, download, dan editor layar penuh |
 | `js/journal.js` | Halaman Jurnal BSI: pilih cabang, peran akun, input DOCX/CSV/paste, review, ekspor template Accurate |
 | `js/purchase.js` | Halaman Faktur Pembelian: pilih cabang dan rentang tanggal, gabung hasil beberapa cabang, muat ulang cabang/faktur yang gagal, unduh XLSX |
 | `js/gross-profit.js` | Halaman Gross Profit: pilih rentang tanggal dan cabang (bisa disimpan/dimuat), rekap terpisah per tanggal, unduh XLSX |
