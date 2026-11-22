@@ -599,6 +599,7 @@ function tableMarkup(report, rows, options = {}) {
     ? report.columns.findIndex((column) => column.toLowerCase().includes('nomor faktur'))
     : -1;
   const totalIndex = report.columns.findIndex((column) => column.trim().toLowerCase() === 'total');
+  const dateIndex = report.columns.findIndex((column) => column.trim().toLowerCase() === 'tanggal');
   const matches = options.matches ?? null;
   const withItems = Boolean(matches) && totalIndex >= 0;
 
@@ -614,38 +615,74 @@ function tableMarkup(report, rows, options = {}) {
   }
 
   const head = headers.map((column) => `<th scope="col">${esc(column)}</th>`).join('');
-  const body = rows
-    .map((row) => {
-      const number = numberIndex >= 0 ? String((Array.isArray(row) ? row[numberIndex] : row[report.columns[numberIndex]]) ?? '') : '';
-      const match = withItems ? matches.get(number) : null;
-      const cells = [];
+  const rowValue = (row, index) => (Array.isArray(row) ? row[index] : row[report.columns[index]]) ?? '';
+  const renderRow = (row) => {
+    const number = numberIndex >= 0 ? String(rowValue(row, numberIndex)) : '';
+    const match = withItems ? matches.get(number) : null;
+    const cells = [];
 
-      for (const [index, column] of report.columns.entries()) {
-        const value = Array.isArray(row) ? row[index] ?? '' : row[report.columns[index]] ?? '';
+    for (const [index] of report.columns.entries()) {
+      const value = rowValue(row, index);
 
-        if (withItems && index === totalIndex) {
-          const unitPrice = match?.quantity ? match.total / match.quantity : '';
-          cells.push(`<td class="recap__items">${esc(match?.names ?? '')}</td>`);
-          cells.push(`<td class="recap__num">${match ? esc(formatQuantity(match.quantity)) : ''}</td>`);
-          cells.push(`<td class="recap__num">${unitPrice === '' ? '' : esc(formatAmount(unitPrice))}</td>`);
-          cells.push(`<td class="recap__num">${match ? esc(formatAmount(match.total)) : ''}</td>`);
-          break;
-        }
-
-        if (index === numberIndex && options.branchId && value) {
-          cells.push(
-            `<td><button type="button" class="table__link" data-action="open-invoice" data-branch="${esc(
-              options.branchId
-            )}" data-branch-name="${esc(options.branchName ?? '')}" data-number="${esc(value)}">${esc(value)}</button></td>`
-          );
-        } else {
-          cells.push(`<td>${esc(value)}</td>`);
-        }
+      if (withItems && index === totalIndex) {
+        const unitPrice = match?.quantity ? match.total / match.quantity : '';
+        cells.push(`<td class="recap__items">${esc(match?.names ?? '')}</td>`);
+        cells.push(`<td class="recap__num">${match ? esc(formatQuantity(match.quantity)) : ''}</td>`);
+        cells.push(`<td class="recap__num">${unitPrice === '' ? '' : esc(formatAmount(unitPrice))}</td>`);
+        cells.push(`<td class="recap__num">${match ? esc(formatAmount(match.total)) : ''}</td>`);
+        break;
       }
 
-      return `<tr>${cells.join('')}</tr>`;
-    })
-    .join('');
+      if (index === numberIndex && options.branchId && value) {
+        cells.push(
+          `<td><button type="button" class="table__link" data-action="open-invoice" data-branch="${esc(
+            options.branchId
+          )}" data-branch-name="${esc(options.branchName ?? '')}" data-number="${esc(value)}">${esc(value)}</button></td>`
+        );
+      } else {
+        cells.push(`<td>${esc(value)}</td>`);
+      }
+    }
+
+    return `<tr>${cells.join('')}</tr>`;
+  };
+
+  // Detail per cabang: kelompokkan baris per tanggal dan tutup tiap grup
+  // dengan satu baris subtotal Qty + Total harga.
+  const dailySubtotal = Boolean(options.branchId && withItems && dateIndex >= 0 && rows.length > 1);
+  let body;
+
+  if (dailySubtotal) {
+    const byDate = new Map();
+    for (const row of rows) {
+      const date = String(rowValue(row, dateIndex)).trim();
+      if (!byDate.has(date)) byDate.set(date, []);
+      byDate.get(date).push(row);
+    }
+
+    body = [...byDate.entries()]
+      .map(([date, dayRows]) => {
+        let quantity = 0;
+        let amount = 0;
+        for (const row of dayRows) {
+          const number = numberIndex >= 0 ? String(rowValue(row, numberIndex)) : '';
+          const match = matches.get(number);
+          if (!match) continue;
+          quantity += Number(match.quantity) || 0;
+          amount += Number(match.total) || 0;
+        }
+
+        const cells = Array.from({ length: headers.length }, () => '');
+        cells[dateIndex] = `<strong>Subtotal ${esc(date)}</strong>`;
+        cells[totalIndex + 1] = esc(formatQuantity(quantity));
+        cells[totalIndex + 3] = esc(formatAmount(amount));
+        return `${dayRows.map(renderRow).join('')}
+          <tr class="recap__subtotal">${cells.map((cell) => `<td>${cell}</td>`).join('')}</tr>`;
+      })
+      .join('');
+  } else {
+    body = rows.map(renderRow).join('');
+  }
 
   return `<div class="table-wrap"><table class="data-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
