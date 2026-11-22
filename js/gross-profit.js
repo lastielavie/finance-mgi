@@ -1,6 +1,7 @@
 // Halaman Gross Profit: tarik Jumlah Pendapatan dan Laba Kotor per cabang dari
 // laporan Laba Rugi Accurate, tampilkan rekap terpisah per tanggal sebagai
-// Cabang | Gross | Profit, lalu unduh XLSX dengan satu sheet per tanggal.
+// Cabang | Gross | Profit, lalu unduh XLSX satu sheet untuk semua tanggal
+// (kolom Tanggal ditambahkan supaya baris tetap bisa dibedakan).
 //
 // Penarikan dilakukan per cabang, lalu hasilnya digabung di browser. Cabang
 // tanpa kredensial dilewati, bukan menggagalkan seluruh tarikan.

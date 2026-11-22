@@ -121,7 +121,7 @@ test('grossProfitFileName memakai cabang atau semua-cabang', () => {
   );
 });
 
-test('workbook Gross Profit berisi satu sheet per tanggal', async () => {
+test('workbook Gross Profit menggabung semua tanggal dalam satu sheet', async () => {
   const bytes = await buildGrossProfitWorkbook([
     {
       date: '2026-11-18',
@@ -137,28 +137,28 @@ test('workbook Gross Profit berisi satu sheet per tanggal', async () => {
   ]);
   const files = readZip(bytes);
 
-  const sheet1 = files.get('xl/worksheets/sheet1.xml')?.text ?? '';
-  const sheet2 = files.get('xl/worksheets/sheet2.xml')?.text ?? '';
+  const sheet = files.get('xl/worksheets/sheet1.xml')?.text ?? '';
   const workbook = files.get('xl/workbook.xml')?.text ?? '';
 
-  assert.match(workbook, /name="2026-11-18"/);
-  assert.match(workbook, /name="2026-11-19"/);
+  assert.match(workbook, /name="Gross Profit"/);
+  assert.doesNotMatch(workbook, /name="2026-11-18"/);
+  assert.equal(files.has('xl/worksheets/sheet2.xml'), false);
 
-  for (const sheet of [sheet1, sheet2]) {
-    assert.match(sheet, />Cabang</);
-    assert.match(sheet, />Gross</);
-    assert.match(sheet, />Profit</);
+  for (const header of ['Tanggal', 'Cabang', 'Gross', 'Profit']) {
+    assert.match(sheet, new RegExp(`>${header}<`));
   }
 
-  assert.match(sheet1, /<v>2761000<\/v>/);
-  assert.match(sheet1, /<v>2268418.29<\/v>/);
-  assert.match(sheet1, /<v>-1500.5<\/v>/);
-  assert.match(sheet2, /<v>1000000<\/v>/);
-  assert.match(sheet2, /<v>750000<\/v>/);
+  assert.match(sheet, />2026-11-18</);
+  assert.match(sheet, />2026-11-19</);
+  assert.match(sheet, /<v>2761000<\/v>/);
+  assert.match(sheet, /<v>2268418.29<\/v>/);
+  assert.match(sheet, /<v>-1500.5<\/v>/);
+  assert.match(sheet, /<v>1000000<\/v>/);
+  assert.match(sheet, /<v>750000<\/v>/);
 
   // Sel nominal memakai style 32 (#,##0.00).
-  assert.match(sheet1, /s="32"><v>2761000<\/v>/);
-  assert.match(sheet1, /s="32"><v>-1500.5<\/v>/);
+  assert.match(sheet, /s="32"><v>2761000<\/v>/);
+  assert.match(sheet, /s="32"><v>-1500.5<\/v>/);
 });
 
 test('workbook Gross Profit melewati tanggal tanpa baris', async () => {
@@ -166,10 +166,12 @@ test('workbook Gross Profit melewati tanggal tanpa baris', async () => {
     { date: '2026-11-18', rows: [] },
     { date: '2026-11-19', rows: [{ branch: 'MFlash Cimanggis', gross: 1, profit: 1 }] }
   ]);
-  const workbook = readZip(bytes).get('xl/workbook.xml')?.text ?? '';
+  const files = readZip(bytes);
+  const sheet = files.get('xl/worksheets/sheet1.xml')?.text ?? '';
 
-  assert.doesNotMatch(workbook, /name="2026-11-18"/);
-  assert.match(workbook, /name="2026-11-19"/);
+  assert.doesNotMatch(sheet, />2026-11-18</);
+  assert.match(sheet, />2026-11-19</);
+  assert.equal(files.has('xl/worksheets/sheet2.xml'), false);
 });
 
 test('workbook Gross Profit menolak daftar kosong', async () => {
