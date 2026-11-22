@@ -357,89 +357,44 @@ function currentRoute() {
   if (path.startsWith('/laporan/')) {
     return { view: 'detail', id: path.slice('/laporan/'.length) };
   }
-  if (path.startsWith('/kelompok/')) {
-    const id = path.slice('/kelompok/'.length);
-    return { view: 'list', group: GROUPS.some((group) => group.id === id) ? id : 'semua' };
-  }
-  return { view: 'list', group: 'semua' };
+  return { view: 'list' };
 }
 
-const listHash = () => (state.group === 'semua' ? '#/' : `#/kelompok/${state.group}`);
+const listHash = () => '#/';
 
 /* ---------- list view ---------- */
 
 function filteredReports() {
   const query = state.query.trim().toLowerCase();
   return REPORTS.filter((report) => {
-    if (state.group !== 'semua' && report.group !== state.group) return false;
     if (!query) return true;
     const haystack = `${report.title} ${report.summary} ${report.module} ${groupTitle(report.group)}`.toLowerCase();
     return haystack.includes(query);
   });
 }
 
-function renderGroupTabs() {
-  const tabs = [
-    { id: 'semua', title: 'Semua', count: REPORTS.length, href: '#/' },
-    ...GROUPS.map((group) => ({
-      id: group.id,
-      title: group.title,
-      count: inGroup(group.id),
-      href: `#/kelompok/${group.id}`
-    }))
-  ];
-
-  return `<nav class="group-tabs" aria-label="Kelompok laporan">${tabs
-    .map(
-      (tab) => `<a class="group-tab" href="${tab.href}" aria-current="${state.group === tab.id ? 'page' : 'false'
-        }">
-        <span>${esc(tab.title)}</span><span class="group-tab__n">${tab.count}</span>
-      </a>`
-    )
-    .join('')}</nav>`;
-}
-
 function resultsMarkup(reports) {
   if (!reports.length) {
     return `<div class="state">
       <h2 class="state__title">Tidak ada laporan yang cocok</h2>
-      <p class="state__text">Coba kata kunci lain, atau kembali ke seluruh kelompok laporan.</p>
+      <p class="state__text">Coba kata kunci pencarian lain.</p>
       <div class="panel__actions">
         <button type="button" class="btn btn--quiet" data-action="reset-search">Bersihkan pencarian</button>
       </div>
     </div>`;
   }
 
-  const showGroupHead = state.group === 'semua';
-
-  return GROUPS.map((group) => {
-    const rows = reports.filter((report) => report.group === group.id);
-    if (!rows.length) return '';
-    return `<section class="group" ${showGroupHead ? `aria-labelledby="group-${group.id}"` : `aria-label="${esc(group.title)}"`
-      }>
-      ${showGroupHead
-        ? `<div class="group__head">
-        <span class="group__mark" aria-hidden="true"></span>
-        <h2 class="group__title" id="group-${group.id}">${esc(group.title)}</h2>
-      </div>`
-        : ''
-      }
-      ${rows
-        .map(
-          (report, index) => `<a class="report" href="#/laporan/${report.id}">
-        <span class="report__num" aria-hidden="true">${pad(index + 1)}</span>
-        <span class="report__body">
-          <span class="report__title">${esc(report.title)}</span>
-          <span class="report__desc">${esc(report.summary)}</span>
-        </span>
-        <span class="report__go" aria-hidden="true">
-          <span class="report__go-label">Buka</span><span class="report__go-arrow">&rarr;</span>
-        </span>
+  return `<div class="reports-grid">${reports
+    .map(
+      (report) => `<a class="report-card" href="#/laporan/${report.id}">
+        <div class="report-card__top">
+          <h2 class="report-card__title">${esc(report.title)}</h2>
+          <span class="report-card__arrow" aria-hidden="true">&rarr;</span>
+        </div>
+        <p class="report-card__desc">${esc(report.summary)}</p>
       </a>`
-        )
-        .join('')}
-    </section>`;
-  }).join('');
+    )
+    .join('')}</div>`;
 }
 
 function updateResults() {
@@ -464,11 +419,10 @@ function updateDate() {
 
 function renderList() {
   const reports = filteredReports();
-  const title = state.group === 'semua' ? 'Finance MGI' : groupTitle(state.group);
 
   main.innerHTML = `<div class="catalog-page">
     <header class="catalog__head">
-      <h1 class="view__title" id="view-title" tabindex="-1">${esc(title)}</h1>
+      <h1 class="view__title" id="view-title" tabindex="-1">Finance MGI</h1>
       <div class="catalog__side">
         <div class="catalog__meta">
           <p class="catalog__date" id="today"></p>
@@ -485,12 +439,11 @@ function renderList() {
               <circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"></circle>
               <path d="M13.2 13.2 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
             </svg>
-            <input id="q" type="search" placeholder="Nama, modul, atau kelompok" aria-controls="results" autocomplete="off" spellcheck="false">
+            <input id="q" type="search" placeholder="Cari laporan..." aria-controls="results" autocomplete="off" spellcheck="false">
           </div>
         </div>
       </div>
     </header>
-    ${renderGroupTabs()}
     <div id="results">${resultsMarkup(reports)}</div>
     <p class="visually-hidden" id="results-status" aria-live="polite">${reports.length} laporan ditampilkan.</p>
   </div>`;
