@@ -1,0 +1,158 @@
+/* Tema gelap Finance MGI.
+   Diaktifkan dengan data-theme="dark" pada <html>. Token root ditimpa di sini
+   supaya seluruh halaman mengikuti;Variabel lokal tiap tool juga ditimpa
+   karena sebagian didefinisikan dengan warna terang hardcoded. */
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+
+  --paper: #0b1220;
+  --paper-2: #131f30;
+  --surface-soft: #1b2a3e;
+  --ink: #e6edf7;
+  --ink-soft: #9fb0c5;
+  --rule: #2a3a50;
+  --rule-strong: #3d506b;
+
+  --green: #38bdf8;
+  --green-hover: #0ea5e9;
+  --green-wash: #0c4a6e;
+  --clay: #fb7185;
+  --clay-wash: #4c0519;
+  --warning: #fbbf24;
+  --warning-wash: #422006;
+  --warning-rule: #78350f;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.32);
+  --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.55);
+}
+
+html[data-theme='dark'] body {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* Permukaan umum yang kadang punya warna sendiri. */
+html[data-theme='dark'] .dialog__body,
+html[data-theme='dark'] .modal-backdrop .card,
+html[data-theme='dark'] .slip-panel,
+html[data-theme='dark'] .branch-group,
+html[data-theme='dark'] .report-card,
+html[data-theme='dark'] .status {
+  background: var(--paper-2);
+  border-color: var(--rule);
+  color: var(--ink);
+}
+
+/* Variabel lokal tool hasil port. */
+html[data-theme='dark'] .audit,
+html[data-theme='dark'] .refund,
+html[data-theme='dark'] .transaction-marker,
+html[data-theme='dark'] .netzme,
+html[data-theme='dark'] .recurring-journal,
+html[data-theme='dark'] .slipgaji,
+html[data-theme='dark'] .bulk-transfer,
+html[data-theme='dark'] .gross-profit,
+html[data-theme='dark'] .purchase,
+html[data-theme='dark'] .journal,
+html[data-theme='dark'] .branch-dropdown,
+html[data-theme='dark'] .inline-account-dropdown,
+html[data-theme='dark'] .export-dropdown,
+html[data-theme='dark'] .audit-branch-dropdown,
+html[data-theme='dark'] .rj-dropdown,
+html[data-theme='dark'] .rj-month,
+html[data-theme='dark'] .fs-edit-overlay {
+  --surface: var(--paper-2);
+  --surface-hover: var(--surface-soft);
+  --input-bg: var(--paper-2);
+  --text-main: var(--ink);
+  --text-muted: var(--ink-soft);
+  --text-danger: var(--clay);
+  --text-success: #4ade80;
+  --border-color: var(--rule);
+  --border-hover: var(--rule-strong);
+  --accent-color: var(--green);
+  --accent-end: var(--green-hover);
+  --accent-contrast: #0b1220;
+  --accent-shadow: rgba(56, 189, 248, 0.25);
+  --summary-bg: var(--surface-soft);
+  --copy-success-bg: var(--green-wash);
+  --copy-success-icon: var(--green);
+  --bg-main: var(--paper);
+  --r-md: 12px;
+  --r-sm: 8px;
+  --r-lg: 16px;
+  --r-xl: 20px;
+  --shadow-card: var(--shadow-sm);
+}
+
+/* Chip abu-abu memakai --surface sebagai warna teks; di tema gelap harus terang. */
+html[data-theme='dark'] .netzme .status-chip--muted,
+html[data-theme='dark'] .netzme .recon-badge.info {
+  color: var(--ink);
+}
+
+/* Highlight tabel audit tetap terbaca di latar gelap. */
+html[data-theme='dark'] .audit {
+  --hl-qris-bg: #4a3410;
+  --hl-qris-txt: #fcd34d;
+  --hl-edc-bg: #123d2a;
+  --hl-edc-txt: #86efac;
+  --hl-ops-bg: #0c3a55;
+  --hl-ops-txt: #7dd3fc;
+  --hl-setoran-bg: #4a1538;
+  --hl-setoran-txt: #f9a8d4;
+}
+
+/* Kertas slip adalah dokumen cetak, sengaja tetap putih. */
+
+/* Tombol sakelar tema. */
+.theme-toggle {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid var(--rule-strong);
+  border-radius: 999px;
+  background: var(--paper-2);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+
+.theme-toggle:hover {
+  border-color: var(--green);
+  color: var(--green);
+  transform: translateY(-1px);
+}
+
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.theme-toggle svg {
+  width: 18px;
+  height: 18px;
+}
+
+.theme-toggle .icon-moon { display: none; }
+html[data-theme='dark'] .theme-toggle .icon-sun { display: none; }
+html[data-theme='dark'] .theme-toggle .icon-moon { display: block; }
+
+@media (max-width: 576px) {
+  .theme-toggle {
+    right: 12px;
+    bottom: 12px;
+    width: 38px;
+    height: 38px;
+  }
+}

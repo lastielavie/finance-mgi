@@ -1,3 +1,4 @@
+import { initTheme } from './theme.js';
 import { REPORTS, GROUPS } from './data.js';
 import {
   fetchBranches,
@@ -2239,6 +2240,7 @@ async function initSessionUi() {
 }
 
 function init() {
+  initTheme();
   updateDate();
   updateStatus();
   render();

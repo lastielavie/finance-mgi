@@ -12,6 +12,10 @@ digabung dari beberapa cabang dalam satu file XLSX. Audit Mutasi BSI hadir sebag
 halaman mandiri: statement dipaste atau diunggah, hasilnya bisa diunduh ke DOCX
 tanpa pustaka dari luar.
 
+Tema terang/gelap bisa diganti lewat tombol di pojok kanan bawah. Pilihan
+tersimpan di `localStorage` (`finance-mgi.theme`); kalau belum ada pilihan,
+tema mengikuti preferensi sistem.
+
 ## Menjalankan
 
 Pasang dependensi sekali (dipakai cache sync Neon):
