@@ -1205,6 +1205,33 @@ body.in-detail .masthead {
   flex-wrap: wrap;
 }
 
+.branch-group__days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 18px 12px;
+  background: var(--paper-2);
+}
+
+.branch-day {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-xs);
+  padding: 4px 8px;
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.branch-day strong {
+  color: var(--ink);
+  font-size: 12px;
+}
+
 .branch-stat {
   font-variant-numeric: tabular-nums;
 }

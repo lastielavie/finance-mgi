@@ -594,6 +594,34 @@ function filterMarkup(report) {
   </form>`;
 }
 
+const rowColumnValue = (report, row, index) =>
+  (Array.isArray(row) ? row[index] : row[report.columns[index]]) ?? '';
+
+// Dipakai dua tempat: baris subtotal di tabel dan rekap ringkas di kepala
+// kartu cabang. Satu sumber supaya angkanya tidak bisa berbeda.
+function groupRowsByDate(report, rows, matches) {
+  const numberIndex = report.invoiceDetail
+    ? report.columns.findIndex((column) => column.toLowerCase().includes('nomor faktur'))
+    : -1;
+  const dateIndex = report.columns.findIndex((column) => column.trim().toLowerCase() === 'tanggal');
+  if (!matches || dateIndex < 0) return [];
+
+  const groups = new Map();
+  for (const row of rows) {
+    const date = String(rowColumnValue(report, row, dateIndex)).trim();
+    if (!groups.has(date)) groups.set(date, { date, rows: [], quantity: 0, amount: 0 });
+    const group = groups.get(date);
+    group.rows.push(row);
+
+    const number = numberIndex >= 0 ? String(rowColumnValue(report, row, numberIndex)) : '';
+    const match = matches.get(number);
+    if (!match) continue;
+    group.quantity += Number(match.quantity) || 0;
+    group.amount += Number(match.total) || 0;
+  }
+  return [...groups.values()];
+}
+
 function tableMarkup(report, rows, options = {}) {
   const numberIndex = report.invoiceDetail
     ? report.columns.findIndex((column) => column.toLowerCase().includes('nomor faktur'))
@@ -615,7 +643,7 @@ function tableMarkup(report, rows, options = {}) {
   }
 
   const head = headers.map((column) => `<th scope="col">${esc(column)}</th>`).join('');
-  const rowValue = (row, index) => (Array.isArray(row) ? row[index] : row[report.columns[index]]) ?? '';
+  const rowValue = (row, index) => rowColumnValue(report, row, index);
   const renderRow = (row) => {
     const number = numberIndex >= 0 ? String(rowValue(row, numberIndex)) : '';
     const match = withItems ? matches.get(number) : null;
@@ -653,30 +681,13 @@ function tableMarkup(report, rows, options = {}) {
   let body;
 
   if (dailySubtotal) {
-    const byDate = new Map();
-    for (const row of rows) {
-      const date = String(rowValue(row, dateIndex)).trim();
-      if (!byDate.has(date)) byDate.set(date, []);
-      byDate.get(date).push(row);
-    }
-
-    body = [...byDate.entries()]
-      .map(([date, dayRows]) => {
-        let quantity = 0;
-        let amount = 0;
-        for (const row of dayRows) {
-          const number = numberIndex >= 0 ? String(rowValue(row, numberIndex)) : '';
-          const match = matches.get(number);
-          if (!match) continue;
-          quantity += Number(match.quantity) || 0;
-          amount += Number(match.total) || 0;
-        }
-
+    body = groupRowsByDate(report, rows, matches)
+      .map((day) => {
         const cells = Array.from({ length: headers.length }, () => '');
-        cells[dateIndex] = `<strong>Subtotal ${esc(date)}</strong>`;
-        cells[totalIndex + 1] = esc(formatQuantity(quantity));
-        cells[totalIndex + 3] = esc(formatAmount(amount));
-        return `${dayRows.map(renderRow).join('')}
+        cells[dateIndex] = `<strong>Subtotal ${esc(day.date)}</strong>`;
+        cells[totalIndex + 1] = esc(formatQuantity(day.quantity));
+        cells[totalIndex + 3] = esc(formatAmount(day.amount));
+        return `${day.rows.map(renderRow).join('')}
           <tr class="recap__subtotal">${cells.map((cell) => `<td>${cell}</td>`).join('')}</tr>`;
       })
       .join('');
@@ -953,6 +964,20 @@ function allBranchesMarkup(report, data) {
       const rowsBadge = `<span class="branch-stat branch-stat--rows">${rows.length} baris</span>`;
 
       const stats = [qtyBadge, totalBadge, rowsBadge].filter(Boolean).join('<span class="branch-stat__sep">·</span>');
+      const dayGroups = groupRowsByDate(report, rows, matches);
+      const dayStrip = dayGroups.length
+        ? `<div class="branch-group__days" aria-label="Subtotal per tanggal">
+            ${dayGroups
+              .map(
+                (day) => `<span class="branch-day">
+                  <strong>${esc(formatShortDate(day.date))}</strong>
+                  <span>${esc(formatQuantity(day.quantity))} Qty</span>
+                  <span>${esc(formatRupiah(day.amount))}</span>
+                </span>`
+              )
+              .join('')}
+          </div>`
+        : '';
 
       return `<div class="branch-group" data-branch-id="${esc(group.id)}">
         <div class="branch-group__head" data-action="toggle-branch">
@@ -968,6 +993,7 @@ function allBranchesMarkup(report, data) {
             : '<span class="branch-group__meta">Kosong</span>'
           }
         </div>
+        ${dayStrip}
         ${rows.length
           ? `<div class="branch-group__content" hidden>
               ${tableMarkup(report, rows, {
