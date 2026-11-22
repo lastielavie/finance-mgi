@@ -10,6 +10,7 @@ import {
 } from '../lib/audit-core.js';
 import { buildXlsx } from '../lib/xlsx.js';
 import { buildAuditDocx } from '../lib/audit-export.js';
+import { readZipText } from '../lib/docx.js';
 
 const STATEMENT = [
     '2026-11-15 02:38:00 FT001 BAYAR QRIS MFLASH KLENDER IDR 993,000.00 CR 10,000,000.00',
@@ -118,4 +119,27 @@ test('ekspor XLSX dan DOCX berdiri sendiri', () => {
     ]);
     assert.ok(docx instanceof Uint8Array);
     assert.equal(new TextDecoder().decode(docx.slice(0, 2)), 'PK');
+});
+
+test('DOCX memakai format tabel yang sama dengan Pandora', async () => {
+    const docx = buildAuditDocx([
+        ['Date', 'Amount'],
+        [
+            { text: '2026-11-15', highlight: 'yellow' },
+            { text: '993.000', align: 'right', highlight: 'yellow' }
+        ]
+    ]);
+    const xml = await readZipText(
+        docx.buffer.slice(docx.byteOffset, docx.byteOffset + docx.byteLength),
+        'word/document.xml'
+    );
+
+    assert.match(xml, /<w:tblHeader\/>/);
+    assert.match(xml, /<w:vAlign w:val="center"\/>/);
+    assert.match(xml, /<w:tcMar>/);
+    assert.match(xml, /<w:spacing w:before="0" w:after="0"\/>/);
+    assert.match(xml, /w:fill="00A09D"/);
+    assert.match(xml, /<w:highlight w:val="yellow"\/>/);
+    // Header Pandora tidak tebal.
+    assert.doesNotMatch(xml, /<w:trPr><w:tblHeader\/><\/w:trPr><w:tc><w:tcPr>[\s\S]*?<w:b\/>/);
 });

@@ -922,15 +922,18 @@ function exportWord() {
             highlight
         })).filter(line => line.text);
 
+        // Di Pandora warna highlighter kena semua sel baris, bukan cuma
+        // kolom Description, jadi ikut diteruskan ke tiap sel di sini.
+        const cell = (text, align = 'left') => ({ text, align, highlight });
         rows.push([
-            tx.dt,
-            tx.ft,
-            { lines },
-            tx.cur,
-            { text: tx.iAmt, align: 'right' },
-            { text: tx.typ === 'DB' ? 'DB' : '', align: 'center' },
-            { text: tx.typ === 'CR' ? 'CR' : '', align: 'center' },
-            { text: tx.balI, align: 'right' }
+            cell(tx.dt),
+            cell(tx.ft),
+            { lines, highlight },
+            cell(tx.cur),
+            cell(tx.iAmt, 'right'),
+            cell(tx.typ === 'DB' ? 'DB' : '', 'center'),
+            cell(tx.typ === 'CR' ? 'CR' : '', 'center'),
+            cell(tx.balI, 'right')
         ]);
     });
 
