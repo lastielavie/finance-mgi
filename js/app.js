@@ -17,6 +17,7 @@ import { disposeAuditPage, renderAuditPage } from './audit.js';
 import { disposeRefundPage, renderRefundPage } from './refund.js';
 import { disposeTransactionMarkerPage, renderTransactionMarkerPage } from './transaction-marker.js';
 import { disposeNetzmePage, renderNetzmePage } from './netzme.js';
+import { disposeRecurringJournalPage, renderRecurringJournalPage } from './recurring-journal.js';
 import { disposeJournalPage, renderJournalPage } from './journal.js';
 import { disposePurchasePage, renderPurchasePage } from './purchase.js';
 import { disposeGrossProfitPage, renderGrossProfitPage } from './gross-profit.js';
@@ -1177,6 +1178,11 @@ function renderDetail(id) {
     return;
   }
 
+  if (report.custom === 'recurring-journal') {
+    renderRecurringJournalPage(main);
+    return;
+  }
+
   if (report.custom === 'journal') {
     renderJournalPage(main);
     return;
@@ -1230,6 +1236,10 @@ function render() {
 
   if (!(route.view === 'detail' && reportById(route.id)?.custom === 'netzme')) {
     disposeNetzmePage();
+  }
+
+  if (!(route.view === 'detail' && reportById(route.id)?.custom === 'recurring-journal')) {
+    disposeRecurringJournalPage();
   }
 
   if (!(route.view === 'detail' && reportById(route.id)?.custom === 'journal')) {

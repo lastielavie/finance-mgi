@@ -130,6 +130,17 @@ export const REPORTS = [
     custom: 'netzme'
   },
   {
+    id: 'recurring-journal',
+    title: 'Recurring Journal',
+    group: 'jurnal',
+    module: 'Jurnal',
+    summary: 'Buat jurnal berulang per akhir bulan dari satu transaksi, lalu unduh template impor Accurate.',
+    columns: ['Tanggal', 'Keterangan', 'Debit', 'Kredit', 'Nominal'],
+    cadence: 'Bulanan',
+    dateType: 'none',
+    custom: 'recurring-journal'
+  },
+  {
     id: 'gross-profit',
     title: 'Gross Profit',
     group: 'laba-rugi',
