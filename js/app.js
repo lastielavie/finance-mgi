@@ -810,6 +810,51 @@ function recapMarkup(report) {
   </section>`;
 }
 
+function branchRowSummary(report, rows, matches) {
+  let totalQty = 0;
+  let totalPrice = 0;
+  let hasQty = false;
+
+  const withMatches = Boolean(matches);
+  const numberIndex = report.columns.findIndex((c) => c.toLowerCase().includes('nomor'));
+  const totalIndex = report.columns.findIndex((c) => c.trim().toLowerCase() === 'total');
+  const qtyIndex = report.columns.findIndex((c) => c.toLowerCase().includes('qty') || c.toLowerCase().includes('kuantitas'));
+
+  for (const row of rows) {
+    if (withMatches && numberIndex >= 0) {
+      const number = String((Array.isArray(row) ? row[numberIndex] : row[report.columns[numberIndex]]) ?? '');
+      const match = matches.get(number);
+      if (match) {
+        if (match.quantity !== undefined && match.quantity !== null && Number.isFinite(Number(match.quantity))) {
+          totalQty += Number(match.quantity);
+          hasQty = true;
+        }
+        if (match.total !== undefined && match.total !== null && Number.isFinite(Number(match.total))) {
+          totalPrice += Number(match.total);
+        }
+      }
+    } else {
+      if (qtyIndex >= 0) {
+        const val = Array.isArray(row) ? row[qtyIndex] : row[report.columns[qtyIndex]];
+        const n = Number(String(val ?? '').replace(/\./g, '').replace(',', '.'));
+        if (Number.isFinite(n)) {
+          totalQty += n;
+          hasQty = true;
+        }
+      }
+      if (totalIndex >= 0) {
+        const val = Array.isArray(row) ? row[totalIndex] : row[report.columns[totalIndex]];
+        const n = Number(String(val ?? '').replace(/\./g, '').replace(',', '.'));
+        if (Number.isFinite(n)) {
+          totalPrice += n;
+        }
+      }
+    }
+  }
+
+  return { totalQty, totalPrice, hasQty, rowCount: rows.length };
+}
+
 function allBranchesMarkup(report, data) {
   const groups = data.groups ?? [];
   const ok = data.summary?.ok ?? groups.filter((group) => !group.error).length;
@@ -830,6 +875,10 @@ function allBranchesMarkup(report, data) {
       <p class="panel__text">Permintaan semua cabang tidak mengembalikan satu cabang pun. Isi ACCURATE_BRANCHES di environment server.</p>`;
   }
 
+  let grandTotalQty = 0;
+  let grandTotalPrice = 0;
+  let grandHasQty = false;
+
   const blocks = groups
     .map((group) => {
       if (group.error) {
@@ -838,36 +887,71 @@ function allBranchesMarkup(report, data) {
             <h2 class="branch-group__name">${esc(group.name)}</h2>
             <span class="branch-group__meta">Gagal · ${esc(group.error.code ?? 'ACCURATE_UNKNOWN')}</span>
           </div>
-          <p class="branch-group__text">${esc(group.error.message ?? 'Data cabang ini gagal ditarik.')}</p>
-          <pre class="panel__detail">${esc(group.error.detail ?? group.error.code ?? 'Tidak ada keterangan tambahan.')}</pre>
+          <div class="branch-group__content">
+            <p class="branch-group__text">${esc(group.error.message ?? 'Data cabang ini gagal ditarik.')}</p>
+            <pre class="panel__detail">${esc(group.error.detail ?? group.error.code ?? 'Tidak ada keterangan tambahan.')}</pre>
+          </div>
         </div>`;
       }
 
       const rows = group.rows ?? [];
-      return `<div class="branch-group">
-        <div class="branch-group__head">
-          <h2 class="branch-group__name">${esc(group.name)}</h2>
-          <span class="branch-group__meta">${rows.length} baris</span>
+      const matches = recapMatches(report, group.id);
+      const summary = branchRowSummary(report, rows, matches);
+
+      if (summary.hasQty) {
+        grandTotalQty += summary.totalQty;
+        grandHasQty = true;
+      }
+      grandTotalPrice += summary.totalPrice;
+
+      const qtyBadge = summary.hasQty
+        ? `<span class="branch-stat branch-stat--qty"><strong>${formatQuantity(summary.totalQty)}</strong> Qty</span>`
+        : '';
+      const totalBadge = summary.totalPrice > 0
+        ? `<span class="branch-stat branch-stat--total"><strong>${formatRupiah(summary.totalPrice)}</strong></span>`
+        : '';
+      const rowsBadge = `<span class="branch-stat branch-stat--rows">${rows.length} baris</span>`;
+
+      const stats = [qtyBadge, totalBadge, rowsBadge].filter(Boolean).join('<span class="branch-stat__sep">·</span>');
+
+      return `<div class="branch-group" data-branch-id="${esc(group.id)}">
+        <div class="branch-group__head" data-action="toggle-branch">
+          <div class="branch-group__title-area">
+            <h2 class="branch-group__name">${esc(group.name)}</h2>
+            <div class="branch-group__stats">${stats}</div>
+          </div>
+          ${rows.length
+            ? `<button type="button" class="btn btn--quiet btn--small branch-group__toggle" data-action="toggle-branch" aria-expanded="false">
+                <span class="branch-group__toggle-label">Buka detail</span>
+                <span class="branch-group__toggle-icon" aria-hidden="true">&darr;</span>
+              </button>`
+            : '<span class="branch-group__meta">Kosong</span>'
+          }
         </div>
         ${rows.length
-          ? tableMarkup(report, rows, {
-            branchId: group.id,
-            branchName: group.name,
-            matches: recapMatches(report, group.id)
-          })
-          : '<p class="branch-group__text">Accurate.id merespons, tetapi tidak ada baris pada periode ini.</p>'
+          ? `<div class="branch-group__content" hidden>
+              ${tableMarkup(report, rows, {
+                branchId: group.id,
+                branchName: group.name,
+                matches
+              })}
+            </div>`
+          : ''
         }
       </div>`;
     })
     .join('');
 
+  const grandQtyText = grandHasQty ? ` · ${formatQuantity(grandTotalQty)} Qty` : '';
+  const grandTotalText = grandTotalPrice > 0 ? ` · ${formatRupiah(grandTotalPrice)}` : '';
   const label = failed
-    ? `${ok} dari ${total} cabang, ${failed} gagal, ${rowCount} baris`
-    : `${ok} dari ${total} cabang, ${rowCount} baris`;
+    ? `${ok} dari ${total} cabang, ${failed} gagal, ${rowCount} baris${grandQtyText}${grandTotalText}`
+    : `${ok} dari ${total} cabang, ${rowCount} baris${grandQtyText}${grandTotalText}`;
 
   return `<div class="panel__bar">
       <span class="panel__label">${esc(label)}</span>
       <div class="panel__bar-actions">
+        <button type="button" class="btn btn--quiet btn--small" data-action="toggle-all-branches" data-state="closed">Buka semua detail</button>
         <button type="button" class="btn btn--quiet btn--small" data-action="retry" data-report="${report.id}">Muat ulang semua cabang</button>
         ${exportButton(report)}
       </div>
@@ -954,8 +1038,13 @@ function panelMarkup(report) {
         </div>`;
     }
 
+    const summary = branchRowSummary(report, rows, recapMatches(report, state.branch));
+    const qtyText = summary.hasQty ? ` · ${formatQuantity(summary.totalQty)} Qty` : '';
+    const totalText = summary.totalPrice > 0 ? ` · ${formatRupiah(summary.totalPrice)}` : '';
+    const statsLabel = `${rows.length} baris${qtyText}${totalText}`;
+
     return `${recap}<div class="panel__bar">
-        <span class="panel__label">${rows.length} baris</span>
+        <span class="panel__label">${esc(statsLabel)}</span>
         ${exportButton(report)}
       </div>
       ${tableMarkup(report, rows, {
@@ -1791,6 +1880,42 @@ document.addEventListener('click', (event) => {
   if (action === 'close-dialog') dialog.close();
   if (action === 'logout') logout();
   if (action === 'toggle-recap') toggleRecapGroup(trigger);
+  if (action === 'toggle-branch') {
+    const groupEl = trigger.closest('.branch-group');
+    if (!groupEl) return;
+    const content = groupEl.querySelector('.branch-group__content');
+    const btn = groupEl.querySelector('.branch-group__toggle');
+    const label = btn?.querySelector('.branch-group__toggle-label');
+    const icon = btn?.querySelector('.branch-group__toggle-icon');
+    if (!content) return;
+
+    const isOpen = !content.hidden;
+    content.hidden = isOpen;
+    if (btn) btn.setAttribute('aria-expanded', String(!isOpen));
+    if (label) label.textContent = isOpen ? 'Buka detail' : 'Tutup detail';
+    if (icon) icon.innerHTML = isOpen ? '&darr;' : '&uarr;';
+    groupEl.classList.toggle('branch-group--open', !isOpen);
+  }
+  if (action === 'toggle-all-branches') {
+    const isClosed = trigger.dataset.state !== 'open';
+    const panel = trigger.closest('.panel') || document.getElementById('data-panel');
+    if (!panel) return;
+
+    panel.querySelectorAll('.branch-group').forEach((groupEl) => {
+      const content = groupEl.querySelector('.branch-group__content');
+      const btn = groupEl.querySelector('.branch-group__toggle');
+      const label = btn?.querySelector('.branch-group__toggle-label');
+      const icon = btn?.querySelector('.branch-group__toggle-icon');
+      if (content) content.hidden = !isClosed;
+      if (btn) btn.setAttribute('aria-expanded', String(isClosed));
+      if (label) label.textContent = isClosed ? 'Tutup detail' : 'Buka detail';
+      if (icon) icon.innerHTML = isClosed ? '&uarr;' : '&darr;';
+      groupEl.classList.toggle('branch-group--open', isClosed);
+    });
+
+    trigger.dataset.state = isClosed ? 'open' : 'closed';
+    trigger.textContent = isClosed ? 'Tutup semua detail' : 'Buka semua detail';
+  }
   if (action === 'open-invoice') {
     openInvoiceDetail(trigger.dataset.branch, trigger.dataset.branchName, trigger.dataset.number);
   }

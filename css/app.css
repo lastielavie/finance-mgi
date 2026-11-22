@@ -1147,22 +1147,112 @@ body.in-detail .masthead {
 
 /* Per-cabang blocks when pulling one report across all branches */
 .branch-group {
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--rule-strong);
+  margin-top: 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--paper-2);
+  box-shadow: var(--shadow-xs);
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.branch-group:hover {
+  border-color: var(--rule-strong);
+}
+
+.branch-group--open {
+  border-color: var(--green);
+  box-shadow: var(--shadow-sm);
 }
 
 .branch-group__head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
+  gap: 16px;
+  padding: 13px 18px;
+  background: var(--paper-2);
+  cursor: pointer;
+  user-select: none;
+}
+
+.branch-group__head:hover {
+  background: var(--surface-soft);
+}
+
+.branch-group__title-area {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   flex-wrap: wrap;
+  min-width: 0;
 }
 
 .branch-group__name {
   margin: 0;
-  font-size: 15px;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+
+.branch-group__stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink-soft);
+  flex-wrap: wrap;
+}
+
+.branch-stat {
+  font-variant-numeric: tabular-nums;
+}
+
+.branch-stat strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.branch-stat--qty strong {
+  color: var(--ink);
+}
+
+.branch-stat--total strong {
+  color: var(--green);
+}
+
+.branch-stat__sep {
+  color: var(--rule-strong);
+}
+
+.branch-group__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  font-size: 12px;
+  min-height: 32px;
+  padding: 4px 12px;
+}
+
+.branch-group__toggle-icon {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.branch-group__content {
+  padding: 0 16px 16px;
+  border-top: 1px solid var(--rule);
+  background: var(--paper-2);
+}
+
+.branch-group__content[hidden] {
+  display: none;
+}
+
+.branch-group__content .table-wrap {
+  margin-top: 12px;
 }
 
 .branch-group__meta {
@@ -1173,7 +1263,7 @@ body.in-detail .masthead {
 }
 
 .branch-group__text {
-  margin: 6px 0 0;
+  margin: 10px 0;
   max-width: 64ch;
   color: var(--ink-soft);
   font-size: 13px;
