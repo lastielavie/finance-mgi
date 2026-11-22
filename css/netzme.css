@@ -1,0 +1,454 @@
+/* Netzme — tabel ringkas dan filter meniru tool asli, token warna Finance MGI. */
+
+.netzme {
+  --surface: #ffffff;
+  --surface-hover: #f1f5f9;
+  --input-bg: #ffffff;
+  --border-color: var(--rule);
+  --text-main: var(--ink);
+  --text-muted: var(--ink-soft);
+  --text-danger: var(--clay);
+  --text-success: #15803d;
+  --accent-color: var(--green);
+  --accent-end: var(--green-hover);
+  --accent-shadow: rgba(2, 132, 199, 0.22);
+  --bg-main: var(--paper);
+  --r-sm: 6px;
+  --r-md: 10px;
+  --control-accent-text: color-mix(in srgb, var(--accent-color) 72%, var(--text-main));
+
+  padding: 16px 0 48px;
+  color: var(--text-main);
+  font-family: var(--sans);
+}
+
+.netzme .detail__head {
+  margin-bottom: 12px;
+}
+
+.netzme .layout {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+}
+
+.netzme .panel {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.netzme .start-panel {
+  position: relative;
+  z-index: 10;
+}
+
+.netzme .review-panel {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 10px;
+}
+
+.netzme .toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.netzme .netzme-toolbar {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.netzme .icon-toolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.netzme .btn-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.netzme .btn-icon:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.netzme .btn-icon:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.netzme .btn-delete:hover:not(:disabled) {
+  color: var(--text-danger);
+  border-color: var(--text-danger);
+}
+
+.netzme .btn-icon.success {
+  color: var(--text-success);
+  background: color-mix(in srgb, var(--text-success) 12%, var(--surface));
+  border-color: var(--text-success);
+}
+
+.netzme .upload-button {
+  overflow: hidden;
+}
+
+.netzme .upload-button input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.netzme .toolbar-separator {
+  width: 1px;
+  height: 24px;
+  margin: 0 4px;
+  background: var(--border-color);
+}
+
+.netzme .filter-picker {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--r-md);
+  padding: 4px 8px;
+  background: var(--input-bg);
+  flex-wrap: wrap;
+}
+
+.netzme .filter-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.netzme .filter-picker input[type="date"],
+.netzme .filter-picker select,
+.netzme .compact-search {
+  height: 28px;
+  box-sizing: border-box;
+  border: 1px solid var(--border-color);
+  border-radius: var(--r-sm);
+  padding: 0 8px;
+  background: var(--surface);
+  color: var(--text-main);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.netzme .filter-picker input:focus,
+.netzme .filter-picker select:focus,
+.netzme .compact-search:focus {
+  outline: none;
+  border-color: var(--accent-color);
+  box-shadow: 0 0 0 2px var(--accent-shadow);
+}
+
+.netzme .compact-search {
+  width: 170px;
+}
+
+.netzme .filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+  padding: 0 4px;
+}
+
+.netzme .filter-toggle input {
+  accent-color: var(--accent-color);
+  cursor: pointer;
+}
+
+.netzme .file-status-tag {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 2px;
+}
+
+.netzme .file-status-tag strong {
+  color: var(--text-main);
+}
+
+.netzme .review-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.netzme .status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 25px;
+  border-radius: 999px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.netzme .status-chip--ready,
+.netzme .status-chip--balance {
+  background: linear-gradient(135deg, var(--accent-color), var(--accent-end));
+  color: #fff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.22);
+}
+
+.netzme .status-chip--muted {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--text-muted) 48%, var(--surface)), color-mix(in srgb, var(--text-muted) 72%, var(--surface)));
+  color: var(--surface);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
+}
+
+.netzme .recon-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 25px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.netzme .recon-badge:empty {
+  display: none;
+}
+
+.netzme .recon-badge.info {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--text-muted) 48%, var(--surface)), color-mix(in srgb, var(--text-muted) 72%, var(--surface)));
+  color: var(--surface);
+}
+
+.netzme .recon-badge.ok {
+  background: linear-gradient(135deg, var(--accent-color), var(--accent-end));
+  color: #fff;
+}
+
+.netzme .recon-badge.bad {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--text-danger) 86%, var(--surface)), var(--text-danger));
+  color: #fff;
+}
+
+.netzme .error-panel {
+  margin-top: 8px;
+  color: var(--text-danger);
+  font-size: 12.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.netzme .error-panel[hidden] {
+  display: none;
+}
+
+.netzme .table-panel {
+  border: 1px solid var(--border-color);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  overflow-x: auto;
+}
+
+.netzme .compact-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
+}
+
+.netzme .compact-table th:nth-child(1),
+.netzme .compact-table td:nth-child(1) { width: 34%; }
+.netzme .compact-table th:nth-child(2),
+.netzme .compact-table td:nth-child(2) { width: 12%; }
+.netzme .compact-table th:nth-child(3),
+.netzme .compact-table td:nth-child(3),
+.netzme .compact-table th:nth-child(4),
+.netzme .compact-table td:nth-child(4),
+.netzme .compact-table th:nth-child(5),
+.netzme .compact-table td:nth-child(5) { width: 18%; }
+
+.netzme .compact-table th,
+.netzme .compact-table td {
+  padding: 7px 10px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.netzme .compact-table th {
+  min-height: 24px;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent-color) 40%, var(--border-color));
+  background: color-mix(in srgb, var(--surface-hover) 72%, var(--surface));
+  color: color-mix(in srgb, var(--accent-color) 65%, var(--text-muted));
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.netzme .compact-table td.r,
+.netzme .compact-table th.r {
+  text-align: right;
+}
+
+.netzme .compact-table tr.day {
+  cursor: pointer;
+  border-bottom: 1px solid color-mix(in srgb, var(--border-color) 80%, transparent);
+  transition: background-color 0.1s ease;
+}
+
+.netzme .compact-table tr.day:hover {
+  background: color-mix(in srgb, var(--surface-hover) 45%, var(--surface));
+}
+
+.netzme .compact-table tr.day.zero {
+  color: var(--text-muted);
+  opacity: 0.65;
+}
+
+.netzme .compact-table tr.day td:first-child::before {
+  content: "▸";
+  display: inline-block;
+  width: 1.1em;
+  color: var(--text-muted);
+  transition: transform 0.15s ease;
+}
+
+.netzme .compact-table tr.day.open td:first-child::before {
+  transform: rotate(90deg);
+}
+
+.netzme .compact-table tr.day.zero td:first-child::before {
+  content: "";
+}
+
+.netzme .compact-table tfoot td {
+  font-weight: 800;
+  background: color-mix(in srgb, var(--surface-hover) 72%, var(--surface));
+  border-top: 2px solid var(--border-color);
+  font-size: 12px;
+}
+
+.netzme tr.detail-row > td {
+  padding: 6px 12px 10px 12px;
+  background: var(--bg-main);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.netzme table.in-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  background: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  font-size: 12px;
+}
+
+.netzme table.in-table th:nth-child(1),
+.netzme table.in-table td:nth-child(1) { width: 12%; }
+.netzme table.in-table th:nth-child(2),
+.netzme table.in-table td:nth-child(2) { width: 22%; }
+.netzme table.in-table th:nth-child(3),
+.netzme table.in-table td:nth-child(3) { width: 30%; }
+.netzme table.in-table th:nth-child(4),
+.netzme table.in-table td:nth-child(4),
+.netzme table.in-table th:nth-child(5),
+.netzme table.in-table td:nth-child(5),
+.netzme table.in-table th:nth-child(6),
+.netzme table.in-table td:nth-child(6) { width: 12%; }
+
+.netzme table.in-table th,
+.netzme table.in-table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.netzme table.in-table th {
+  background: color-mix(in srgb, var(--surface-hover) 80%, var(--surface));
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.netzme .cp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  margin-left: 5px;
+  padding: 2px;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--text-muted);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+
+.netzme .cp-btn:hover {
+  color: var(--accent-color);
+  background: var(--surface-hover);
+  border-color: var(--border-color);
+}
+
+.netzme .cp-btn.done {
+  color: var(--text-success);
+}
+
+.netzme .cp-btn svg {
+  width: 12px;
+  height: 12px;
+  display: block;
+}
+
+.netzme .table-empty {
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}

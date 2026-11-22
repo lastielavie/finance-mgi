@@ -119,6 +119,17 @@ export const REPORTS = [
     custom: 'transaction-marker'
   },
   {
+    id: 'netzme',
+    title: 'Netzme',
+    group: 'tools',
+    module: 'Tools',
+    summary: 'Rekap laporan transaksi Netzme per hari, lengkap dengan MDR dan pengecekan terhadap ringkasan laporan.',
+    columns: ['Tanggal', 'Transaksi', 'Nominal', 'MDR', 'Bersih'],
+    cadence: 'Harian',
+    dateType: 'none',
+    custom: 'netzme'
+  },
+  {
     id: 'gross-profit',
     title: 'Gross Profit',
     group: 'laba-rugi',
