@@ -28,6 +28,7 @@
 
 .netzme .layout {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding: 0;
 }
@@ -201,10 +202,20 @@
   align-items: center;
   gap: 4px;
   margin-left: 2px;
+  flex: 1 1 260px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .netzme .file-status-tag strong {
   color: var(--text-main);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .netzme .review-line {
