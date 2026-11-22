@@ -28,6 +28,7 @@
 
 .recurring-journal .layout {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding: 0;
 }
@@ -143,12 +144,24 @@
 .recurring-journal .branch-clear:hover { background: color-mix(in srgb, var(--text-danger) 14%, transparent); color: var(--text-danger); }
 
 .recurring-journal .table-container { min-height: 0; max-height: 300px; overflow: auto; border: 1px solid var(--border-color); border-radius: var(--r-md); }
-.recurring-journal .table-container table { width: 100%; border-collapse: collapse; font-size: 12px; }
-.recurring-journal .table-container th { padding: 5px 8px; font-size: 10px; position: sticky; top: 0; z-index: 1; background: var(--surface-hover); text-align: left; }
-.recurring-journal .table-container td { padding: 4px 8px; white-space: nowrap; border-bottom: 1px solid var(--border-color); }
+.recurring-journal .table-container table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 11px; }
+.recurring-journal .table-container th:nth-child(1),
+.recurring-journal .table-container td:nth-child(1) { width: 84px; }
+.recurring-journal .table-container th:nth-child(2),
+.recurring-journal .table-container td:nth-child(2) { width: 26%; }
+.recurring-journal .table-container th:nth-child(3),
+.recurring-journal .table-container td:nth-child(3) { width: 20%; }
+.recurring-journal .table-container th:nth-child(4),
+.recurring-journal .table-container td:nth-child(4) { width: 20%; }
+.recurring-journal .table-container th:nth-child(5),
+.recurring-journal .table-container td:nth-child(5) { width: 12%; }
+.recurring-journal .table-container th:nth-child(6),
+.recurring-journal .table-container td:nth-child(6) { width: 56px; }
+.recurring-journal .table-container th { padding: 6px 8px; font-size: 10px; position: sticky; top: 0; z-index: 1; background: var(--surface-hover); text-align: left; }
+.recurring-journal .table-container td { padding: 5px 8px; white-space: nowrap; border-bottom: 1px solid var(--border-color); overflow: hidden; text-overflow: ellipsis; }
 .recurring-journal .table-container td.text-right,
 .recurring-journal .table-container th.text-right { text-align: right; }
-.recurring-journal .rj-coa { display: block; max-width: 230px; overflow: hidden; text-overflow: ellipsis; }
+.recurring-journal .rj-coa { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .recurring-journal .rj-coa small { color: var(--text-muted); font-size: 11px; }
 
 .recurring-journal .error-panel { color: var(--text-danger); font-size: 12px; font-weight: 700; }
