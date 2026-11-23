@@ -165,7 +165,9 @@ async function loadBranch(id) {
     if (!Array.isArray(data?.accounts)) throw new Error(`Daftar akun cabang ${id} tidak bisa dimuat.`);
     state.accounts = {
       ...data,
-      accounts: data.accounts.filter((account) => !/^\d{4}$/.test(String(account.code)))
+      // Akun 4 digit boleh jadi akun detail (mis. 2110 Hutang Garansi).
+      // Penentu akun induk memakai flags isParent dari Accurate, bukan panjang kode.
+      accounts: data.accounts.filter((account) => !account.isParent)
     };
     els.branchInfo.textContent = `${state.accounts.accounts.length} akun`;
   } catch (error) {

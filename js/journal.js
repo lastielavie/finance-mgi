@@ -329,15 +329,11 @@ function accountLabel(account) {
   return `${account.code} - ${account.name}`;
 }
 
-function isKepalaAkun(account) {
-  return /^\d{4}$/.test(String(account?.code || ''));
-}
-
 function matchingAccounts(value) {
   const normalized = String(value || '').trim().toLowerCase();
   if (!normalized || !state.accounts?.accounts) return [];
   return state.accounts.accounts
-    .filter(account => !isKepalaAkun(account) && !account.isParent)
+    .filter(account => !account.isParent)
     .filter(account => `${account.code} ${account.name}`.toLowerCase().includes(normalized))
     .slice(0, 12);
 }
@@ -954,7 +950,7 @@ function selectedAccountFromValue(value) {
   const code = raw.includes(' - ')
     ? raw.split(/\s+-\s+/, 1)[0]
     : raw.split(/\s+/, 1)[0];
-  return state.accounts?.accounts?.find(account => account.code === code && !isKepalaAkun(account) && !account.isParent) || null;
+  return state.accounts?.accounts?.find(account => account.code === code && !account.isParent) || null;
 }
 
 function hideInlineAccountDropdown(key) {

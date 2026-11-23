@@ -273,6 +273,17 @@ test('akun induk ditolak saat jadi peran', () => {
   );
 });
 
+test('akun detail berkode 4 digit diterima', () => {
+  const accounts = [...ACCOUNTS, { code: '2110', name: 'Hutang Garansi', isParent: false }];
+  const resolved = resolveAccounts({
+    branch: 'jatimulya',
+    accounts,
+    roles: { ...ROLES, BSI_OPS: '2110' }
+  });
+  assert.equal(resolved.BSI_OPS.code, '2110');
+  assert.equal(resolved.BSI_OPS.name, 'Hutang Garansi');
+});
+
 test('gross manual yang salah tidak menghapus kartu koreksi', () => {
   const [, second] = groupTransactionsByDate(parsePastedStatement(PASTE));
   const classified = classifyTransactions(second.rows);
