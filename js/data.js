@@ -97,6 +97,18 @@ export const REPORTS = [
     branchPicker: true
   },
   {
+    id: 'retur-penjualan',
+    title: 'Retur Penjualan',
+    group: 'penjualan',
+    module: 'Penjualan',
+    summary: 'Tarik item kategori jasa yang ter-retur dari Accurate berdasarkan nomor retur atau nomor faktur, lengkap dengan teknisi di faktur.',
+    columns: ['Nama jasa', 'Kategori', 'Qty', 'Nominal', 'Teknisi'],
+    cadence: 'Harian',
+    dateType: 'none',
+    custom: 'sales-return',
+    branchPicker: true
+  },
+  {
     id: 'refund',
     title: 'Refund Formatter',
     group: 'tools',

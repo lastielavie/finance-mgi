@@ -47,7 +47,7 @@ npx vercel dev
 | `css/app.css` | Seluruh tampilan, termasuk breakpoint 860px dan 620px |
 | `css/audit.css` | Tampilan halaman Audit Mutasi BSI memakai tema Finance MGI |
 | `js/data.js` | 7 laporan dalam 5 kelompok: judul, modul, ringkasan, kolom, frekuensi |
-| `js/api.js` | Panggilan `/branches`, `/report` (termasuk `report=purchase` dan `report=gross-profit`), `/invoice`, `/invoices`, `/daily`, `/item-recap`, `/autosync`, dan `/coa`, termasuk pesan error |
+| `js/api.js` | Panggilan `/branches`, `/report` (termasuk `report=purchase` dan `report=gross-profit`), `/invoice`, `/invoices`, `/sales-return`, `/daily`, `/item-recap`, `/autosync`, dan `/coa`, termasuk pesan error |
 | `js/app.js` | Routing hash, filter kelompok, pencarian, pemilih cabang, filter tanggal, unduh XLSX, modal rincian faktur |
 | `js/audit.js` | Halaman Audit Mutasi BSI: paste/unggah XLSX, CSV, DOCX, atau teks; tab periode, tanda QRIS/EDC/OPS/SETORAN, salin nilai, ekspor DOCX |
 | `js/refund.js`, `js/transaction-marker.js` | Refund Formatter dan Transaction Marker, dipindah dari Pandora tanpa helper `global/` |
@@ -59,10 +59,12 @@ npx vercel dev
 | `js/journal.js` | Halaman Jurnal BSI: pilih cabang, peran akun, input DOCX/CSV/paste, review, ekspor template Accurate |
 | `js/purchase.js` | Halaman Faktur Pembelian: pilih cabang dan rentang tanggal, gabung hasil beberapa cabang, muat ulang cabang/faktur yang gagal, unduh XLSX |
 | `js/gross-profit.js` | Halaman Gross Profit: pilih rentang tanggal dan cabang (bisa disimpan/dimuat), rekap terpisah per tanggal, unduh XLSX |
+| `js/sales-return.js`, `css/sales-return.css` | Halaman Retur Penjualan: pilih cabang, cari nomor retur/faktur, tampilkan item jasa yang ter-retur dan teknisi faktur, salin hasil |
 | `lib/accurate.js` | Tanda tangan request, penemuan host, dan helper baca data per cabang |
 | `lib/fanout.js` | Pembatas konkurensi untuk menarik beberapa cabang sekaligus |
 | `lib/mapping.js` | Pemetaan laporan ke endpoint Accurate, saat ini dua laporan faktur penjualan |
 | `lib/invoice.js` | Helper rincian item, retry untuk 429/5xx/timeout, dan throttle 8 request/detik per cabang |
+| `lib/sales-return.js` | Cari retur dari nomor retur atau nomor faktur, baca custom field teknisi, dan saring item kategori jasa |
 | `lib/xlsx.js` | Generator XLSX minimal tanpa dependensi: multi-sheet, header berwarna, border, angka |
 | `lib/ar-export.js` | Penyusun workbook AR: sheet Dashboard AR + satu sheet per cabang |
 | `lib/invoice-export.js` | Workbook Faktur Penjualan + rincian item, satu sheet per cabang |
@@ -90,6 +92,7 @@ npx vercel dev
 | `api/report.js` | `GET /api/report?branch=&branches=&report=`, satu-satunya pintu data, termasuk `branch=*`, `report=purchase` untuk rincian faktur pembelian (`ids=` memuat ulang faktur tertentu), dan `report=gross-profit` |
 | `api/invoice.js` | `GET /api/invoice?branch=&number=`, rincian item satu faktur |
 | `api/invoices.js` | `POST /api/invoices` dengan `{ branch, numbers }`, rincian hingga 50 faktur sekali jalan |
+| `api/sales-return.js` | `GET /api/sales-return?branch=&number=[&technicianField=&debug=1]`, item jasa ter-retur + teknisi dari custom field faktur |
 | `api/daily.js` | `GET /api/daily?from=&to=&branches=`, uang masuk Kas & Bank per cabang per tanggal |
 | `api/coa.js` | `GET /api/coa?branch=`, COA live + peran akun; `POST /api/coa` menyimpan peran |
 | `scripts/coa-seed.mjs` | Isi `coa_roles` dari `lib/coa-map.js` sekali, supaya angka Daily tidak bergerak |
@@ -97,6 +100,8 @@ npx vercel dev
 | `scripts/test-journal.mjs` | Tes logika jurnal, parser statement, dan export (`node --test scripts/test-journal.mjs`) |
 | `scripts/test-purchase.mjs` | Tes pemetaan kolom, serial tanggal, nama file, dan workbook Faktur Pembelian |
 | `scripts/test-gross-profit.mjs` | Tes penjumlahan akun anak, daftar tanggal, nama file, dan workbook per tanggal |
+| `scripts/test-sales-return.mjs` | Tes pembacaan `charField3`, filter kategori jasa, dan penyusunan hasil retur |
+| `scripts/check-sales-return.mjs` | Uji penarikan retur dari terminal untuk satu cabang dan satu nomor |
 | `scripts/check-accurate.mjs` | Uji API token, host database, dan satu endpoint dari terminal |
 | `serve.mjs` | Server pengujian lokal tanpa dependensi yang menjalankan frontend dan fungsi `/api` |
 
@@ -717,6 +722,42 @@ menampilkan:
 
 Berlaku untuk satu cabang maupun **Semua cabang**; cabang mengikuti blok tempat
 nomor faktur berada.
+
+## Retur Penjualan
+
+Halaman **Retur Penjualan** (kelompok **Penjualan**) memakai
+`GET /api/sales-return`. User memilih satu cabang lalu mengetik satu nomor;
+server mencoba dua kemungkinan:
+
+1. Nomor tersebut adalah **nomor retur** → `sales-return/detail.do?number=…`.
+2. Nomor tersebut adalah **nomor faktur** → `sales-return/list.do` mencari retur
+   yang menempel lewat `invoiceNumber`, lalu rinciannya diambil per id.
+
+Rincian dokumen retur dipetakan menjadi baris **item kategori jasa**. Detail
+retur hanya membawa `itemCategoryId`, jadi nama kategori diambil sekali per
+cabang dari `item-category/list.do?fields=id,name` (cache 30 menit). Item ikut
+terpilih kalau nama kategori mengandung "jasa"/"service" atau `itemType:
+SERVICE`; di database MFlash kategori `JASA` (id 152) dipakai untuk jasa service.
+
+Nama teknisi dibaca dari `charField3` pada faktur yang tersisip di
+`sales-return/detail.do` (API Accurate tidak mengekspos label custom field). Ini
+bisa diganti lewat `ACCURATE_TECHNICIAN_FIELD` di environment, kolom "Nama field
+teknisi" di halaman, atau parameter `technicianField` — misalnya `charField4`.
+Field lain yang masih mendekati pola "teknisi" dan catatan berbentuk
+`Teknisi: Nama` juga tetap dicoba sebagai fallback.
+
+Respons berisi `invoice` (nomor, pelanggan, tanggal, teknisi), `returns`,
+`items` (hanya jasa, lengkap dengan nomor retur asal), `total`, dan `notes`
+berisi peringatan bila data tidak lengkap. Tambahkan `debug=1` untuk menyertakan
+payload mentah Accurate dan daftar `charField` yang tersedia. Tidak ada
+penulisan data ke Accurate; endpoint ini hanya membaca.
+
+Untuk mencoba dari terminal tanpa membuka dashboard:
+
+```bash
+node --env-file=.env.local scripts/check-sales-return.mjs cimanggis MF-FP.0120
+node --env-file=.env.local scripts/check-sales-return.mjs cimanggis SRT.2026.11.00002 charField4
+```
 
 ## Gross Profit
 

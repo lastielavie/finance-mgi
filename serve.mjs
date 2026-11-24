@@ -39,11 +39,13 @@ async function getApiHandlers() {
       const coa = (await import('./api/coa.js')).default;
       const login = (await import('./api/login.js')).default;
       const session = (await import('./api/session.js')).default;
+      const salesReturn = (await import('./api/sales-return.js')).default;
       apiHandlers = {
         '/api/branches': branches,
         '/api/report': report,
         '/api/invoice': invoice,
         '/api/invoices': invoices,
+        '/api/sales-return': salesReturn,
         '/api/item-recap': itemRecap,
         '/api/daily': daily,
         '/api/sync': sync,

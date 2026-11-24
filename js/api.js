@@ -172,6 +172,23 @@ export async function fetchInvoice(branchId, number) {
   };
 }
 
+export async function fetchSalesReturn(branchId, number, { technicianField = '', debug = false } = {}) {
+  if (!connection.configured || !connection.baseUrl) {
+    throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
+  }
+
+  const params = new URLSearchParams({ branch: branchId, number });
+  if (technicianField) params.set('technicianField', technicianField);
+  if (debug) params.set('debug', '1');
+
+  const response = await fetch(`${connection.baseUrl}/sales-return?${params}`, {
+    headers: { Accept: 'application/json' }
+  });
+
+  if (!response.ok) throw await readError(response);
+  return response.json();
+}
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function isTransient(error) {
