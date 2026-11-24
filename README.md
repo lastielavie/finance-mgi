@@ -739,10 +739,12 @@ nomor tidak menggagalkan yang lain. Tiap nomor dicoba dua kemungkinan:
    yang menempel lewat `invoiceNumber`, lalu rinciannya diambil per id.
 
 Rincian dokumen retur dipetakan menjadi baris **item kategori jasa**. Detail
-retur hanya membawa `itemCategoryId`, jadi nama kategori diambil sekali per
-cabang dari `item-category/list.do?fields=id,name` (cache 30 menit). Item ikut
-terpilih kalau nama kategori mengandung "jasa"/"service" atau `itemType:
-SERVICE`; di database MFlash kategori `JASA` (id 152) dipakai untuk jasa service.
+retur hanya membawa `itemCategoryId`, jadi tiap item dilengkapi dari master
+**Barang & Jasa** lewat `item/detail.do?id=…` — `itemCategory.name` di sinilah
+sumber kebenaran (cache 30 menit per cabang). Item ikut terpilih hanya kalau
+nama kategori mengandung "jasa"/"service". `itemType: SERVICE` **tidak** dipakai
+sebagai pengganti, karena item "PENGIRIMAN PESANAN" juga bertipe SERVICE tetapi
+kategorinya bukan JASA. Nama item tidak pernah dipakai untuk menebak kategori.
 
 Nama teknisi dibaca dari `charField3` pada faktur yang tersisip di
 `sales-return/detail.do` (API Accurate tidak mengekspos label custom field). Ini

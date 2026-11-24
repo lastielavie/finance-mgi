@@ -70,11 +70,53 @@ test('extractTechnician memakai charField3 pada faktur Accurate', () => {
   });
 });
 
-test('isJasaItem mengenali kategori jasa, tipe service, dan nama', () => {
-  assert.equal(isJasaItem({ category: 'Jasa Service HP', itemType: '', name: 'Ganti LCD' }), true);
-  assert.equal(isJasaItem({ category: '', itemType: 'SERVICE', name: 'Service' }), true);
-  assert.equal(isJasaItem({ category: '', itemType: '', name: 'Jasa Pasang' }), true);
-  assert.equal(isJasaItem({ category: 'Barang', itemType: 'INVENTORY', name: 'Kabel' }), false);
+test('isJasaItem hanya memakai Kategori Barang dari master', () => {
+  assert.equal(isJasaItem({ category: 'JASA', itemType: 'NON_INVENTORY', name: 'JS LP ENGSEL' }), true);
+  assert.equal(isJasaItem({ category: 'Pendapatan Jasa QC', itemType: '', name: 'QC' }), true);
+  // itemType SERVICE bukan jasa: ini item pengiriman di database Jatirawaring.
+  assert.equal(
+    isJasaItem({
+      category: 'CCTV',
+      itemType: 'SERVICE',
+      name: 'PENGIRIMAN PESANAN (WAJIB DIHAPUS SAAT FAKTUR)'
+    }),
+    false
+  );
+  assert.equal(isJasaItem({ category: '', itemType: 'NON_INVENTORY', name: 'JS HP - MATI TOTAL' }), false);
+  assert.equal(isJasaItem({ category: 'AKSESORIS', itemType: 'INVENTORY', name: 'LUNA CHARGING CABLE' }), false);
+});
+
+test('kategori dari master Barang & Jasa dipakai saat memetakan item', () => {
+  const resolved = {
+    matchedBy: 'returnNumber',
+    invoiceNumber: 'MF-FP.5815',
+    attempts: [],
+    itemMasters: new Map([
+      ['101521', { name: 'JS HP - MATI TOTAL', category: 'JASA', itemType: 'NON_INVENTORY' }],
+      ['101734', { name: 'LUNA CHARGING CABLE', category: 'AKSESORIS', itemType: 'INVENTORY' }]
+    ]),
+    categoryNames: new Map(),
+    returns: [
+      {
+        id: 1,
+        number: 'SRT.2026.11.00001',
+        doc: {
+          number: 'SRT.2026.11.00001',
+          invoice: { number: 'MF-FP.5815' },
+          detailItem: [
+            { item: { id: 101521, itemCategoryId: 152 }, detailName: 'JS HP - MATI TOTAL', totalPrice: 800000 },
+            { item: { id: 101734, itemCategoryId: 100 }, detailName: 'LUNA CHARGING CABLE', totalPrice: 20000 }
+          ]
+        }
+      }
+    ]
+  };
+
+  const result = toSalesReturnResult({ branch: 'test', input: 'MF-FP.5815', resolved, invoice: {} });
+  assert.equal(result.items.length, 1);
+  assert.equal(result.items[0].name, 'JS HP - MATI TOTAL');
+  assert.equal(result.items[0].category, 'JASA');
+  assert.equal(result.items[0].amount, 800000);
 });
 
 test('toSalesReturnResult hanya mengembalikan item jasa dan teknisi faktur', () => {
