@@ -757,8 +757,9 @@ Alurnya:
 1. Pilih cabang. COA ditarik dari `glaccount/list.do` cabang itu, disimpan di
    `coa_accounts` dengan masa berlaku 12 jam (`COA_TTL_MINUTES`, `?refresh=1`
    untuk memaksa tarik ulang). Halaman jurnal sudah memanaskan COA di latar
-   belakang sebelum cabang dipilih, dan browser menyimpan salinannya, jadi
-   pemilihan cabang berikutnya langsung tampil. Kalau Accurate sedang gagal,
+   belakang sebelum cabang dipilih, dan browser menyimpan salinannya. Salinan
+   yang sudah kedaluwarsa tetap dipakai dulu (pemilihan cabang tidak menunggu),
+   lalu diperbarui diam-diam di latar belakang. Kalau Accurate sedang gagal,
    cache lama dipakai dan ditandai.
 2. Konfirmasi **peran akun** sekali per cabang: `BSI_OPS`, `KAS`, `EDC`,
    `QRIS`, `BELANJA`, `ADMIN_BANK`, `OV`, `AR`. Akun induk ditolak; tebakan
