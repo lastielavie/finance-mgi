@@ -9,6 +9,13 @@ import {
   MAX_RETRY_INVOICE_IDS
 } from '../lib/purchase.js';
 import { fetchGrossProfit, MAX_GROSS_PROFIT_DAYS } from '../lib/gross-profit.js';
+import {
+  resolveSalesReturn,
+  hydrateReturns,
+  hydrateCategories,
+  fetchInvoiceRaw,
+  toSalesReturnResult
+} from '../lib/sales-return.js';
 import { requireSession } from '../lib/auth.js';
 
 const FANOUT_LIMIT = 4;
@@ -233,6 +240,51 @@ async function handleGrossProfit(req, res) {
   }
 }
 
+// Retur penjualan menumpang /api/report seperti faktur pembelian: menambah
+// api/sales-return.js akan melewati batas 12 Serverless Function paket Hobby.
+async function handleSalesReturn(req, res) {
+  const branch = String(req.query.branch ?? '').trim();
+  const number = String(req.query.number ?? '').trim();
+  const technicianField = String(req.query.technicianField ?? '').trim();
+  const debug = String(req.query.debug ?? '').toLowerCase() === '1';
+
+  if (!branch || !number) {
+    res.status(400).json({
+      error: 'PARAMETER_MISSING',
+      detail: 'Parameter branch dan number wajib diisi.'
+    });
+    return;
+  }
+
+  try {
+    const session = await getSession(branch);
+    let resolved = await resolveSalesReturn(session, number);
+    resolved = await hydrateReturns(session, resolved);
+    resolved = await hydrateCategories(session, resolved);
+
+    // detail.do sudah menyisipkan faktur asli di `invoice`. Pakai itu dulu
+    // supaya teknisi tetap terbaca walau pemanggilan faktur terpisah gagal.
+    const invoiceNumber = resolved.invoiceNumber || number;
+    const embedded = (resolved.returns ?? []).find((entry) => entry.doc?.invoice)?.doc.invoice ?? null;
+    const invoice = embedded ?? (await fetchInvoiceRaw(session, invoiceNumber));
+
+    res.status(200).json(
+      toSalesReturnResult({ branch, input: number, resolved, invoice, technicianField, debug })
+    );
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'SALES_RETURN_NOT_FOUND') {
+      res.status(404).json({ error: error.code, detail: error.message, note: error.detail });
+      return;
+    }
+
+    const status = error instanceof ApiError && error.code === 'BRANCH_NOT_CONFIGURED' ? 503 : 502;
+    res.status(status).json({
+      error: error instanceof ApiError ? error.code : 'ACCURATE_UNKNOWN',
+      detail: error instanceof ApiError ? error.detail ?? error.message : String(error?.message ?? error)
+    });
+  }
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
 
@@ -251,6 +303,11 @@ export default async function handler(req, res) {
 
   if (String(req.query.report ?? '').trim() === 'gross-profit') {
     await handleGrossProfit(req, res);
+    return;
+  }
+
+  if (String(req.query.report ?? '').trim() === 'sales-return') {
+    await handleSalesReturn(req, res);
     return;
   }
 

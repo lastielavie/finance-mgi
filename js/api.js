@@ -177,11 +177,13 @@ export async function fetchSalesReturn(branchId, number, { technicianField = '',
     throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
   }
 
-  const params = new URLSearchParams({ branch: branchId, number });
+  // Menumpang /api/report supaya jumlah Serverless Function Vercel tidak
+  // bertambah (batas Hobby: 12 fungsi per deployment).
+  const params = new URLSearchParams({ branch: branchId, number, report: 'sales-return' });
   if (technicianField) params.set('technicianField', technicianField);
   if (debug) params.set('debug', '1');
 
-  const response = await fetch(`${connection.baseUrl}/sales-return?${params}`, {
+  const response = await fetch(`${connection.baseUrl}/report?${params}`, {
     headers: { Accept: 'application/json' }
   });
 

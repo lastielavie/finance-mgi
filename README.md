@@ -47,7 +47,7 @@ npx vercel dev
 | `css/app.css` | Seluruh tampilan, termasuk breakpoint 860px dan 620px |
 | `css/audit.css` | Tampilan halaman Audit Mutasi BSI memakai tema Finance MGI |
 | `js/data.js` | 7 laporan dalam 5 kelompok: judul, modul, ringkasan, kolom, frekuensi |
-| `js/api.js` | Panggilan `/branches`, `/report` (termasuk `report=purchase` dan `report=gross-profit`), `/invoice`, `/invoices`, `/sales-return`, `/daily`, `/item-recap`, `/autosync`, dan `/coa`, termasuk pesan error |
+| `js/api.js` | Panggilan `/branches`, `/report` (termasuk `report=purchase`, `report=gross-profit`, dan `report=sales-return`), `/invoice`, `/invoices`, `/daily`, `/item-recap`, `/autosync`, dan `/coa`, termasuk pesan error |
 | `js/app.js` | Routing hash, filter kelompok, pencarian, pemilih cabang, filter tanggal, unduh XLSX, modal rincian faktur |
 | `js/audit.js` | Halaman Audit Mutasi BSI: paste/unggah XLSX, CSV, DOCX, atau teks; tab periode, tanda QRIS/EDC/OPS/SETORAN, salin nilai, ekspor DOCX |
 | `js/refund.js`, `js/transaction-marker.js` | Refund Formatter dan Transaction Marker, dipindah dari Pandora tanpa helper `global/` |
@@ -89,10 +89,9 @@ npx vercel dev
 | `api/autosync.js` | `POST /api/autosync`, sinkron ringan saat Faktur penjualan dimuat untuk cabang terpilih (sesi login, kunci 5 menit per cabang) |
 | `scripts/sync-backfill.mjs` | Backfill dan sync dari terminal tanpa batas durasi serverless |
 | `api/branches.js` | `GET /api/branches[?scope=jurnal]`, daftar cabang tanpa kredensial; `scope=jurnal` ikut menampilkan cabang khusus Jurnal BSI |
-| `api/report.js` | `GET /api/report?branch=&branches=&report=`, satu-satunya pintu data, termasuk `branch=*`, `report=purchase` untuk rincian faktur pembelian (`ids=` memuat ulang faktur tertentu), dan `report=gross-profit` |
+| `api/report.js` | `GET /api/report?branch=&branches=&report=`, satu-satunya pintu data, termasuk `branch=*`, `report=purchase` (`ids=` memuat ulang faktur), `report=gross-profit`, dan `report=sales-return` (`number=`, `technicianField=`, `debug=1`) |
 | `api/invoice.js` | `GET /api/invoice?branch=&number=`, rincian item satu faktur |
 | `api/invoices.js` | `POST /api/invoices` dengan `{ branch, numbers }`, rincian hingga 50 faktur sekali jalan |
-| `api/sales-return.js` | `GET /api/sales-return?branch=&number=[&technicianField=&debug=1]`, item jasa ter-retur + teknisi dari custom field faktur |
 | `api/daily.js` | `GET /api/daily?from=&to=&branches=`, uang masuk Kas & Bank per cabang per tanggal |
 | `api/coa.js` | `GET /api/coa?branch=`, COA live + peran akun; `POST /api/coa` menyimpan peran |
 | `scripts/coa-seed.mjs` | Isi `coa_roles` dari `lib/coa-map.js` sekali, supaya angka Daily tidak bergerak |
@@ -726,7 +725,10 @@ nomor faktur berada.
 ## Retur Penjualan
 
 Halaman **Retur Penjualan** (kelompok **Penjualan**) memakai
-`GET /api/sales-return`. User memilih satu cabang lalu mengetik satu nomor;
+`GET /api/report?branch=&report=sales-return&number=`. Endpoint ini menumpang di
+`/api/report` seperti `report=purchase`, supaya jumlah Serverless Function tidak
+melewati batas 12 fungsi paket Hobby Vercel. User memilih satu cabang lalu
+mengetik satu nomor;
 server mencoba dua kemungkinan:
 
 1. Nomor tersebut adalah **nomor retur** → `sales-return/detail.do?number=…`.
