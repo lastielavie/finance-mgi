@@ -104,6 +104,17 @@ create table if not exists coa_accounts (
 
 create index if not exists coa_accounts_branch_parent_idx on coa_accounts (branch) where is_parent = false;
 
+-- Field teknisi per cabang. Accurate API hanya memberi kunci charField1..10,
+-- jadi hasil deteksi/pilihan user disimpan supaya tidak menebak ulang.
+-- Dibuat juga otomatis oleh lib/technician-field.js saat pertama dipakai.
+create table if not exists technician_field_map (
+  branch text primary key,
+  field text not null,
+  sample_value text,
+  source text not null default 'auto',
+  updated_at timestamptz not null default now()
+);
+
 -- Pemetaan peran akun per cabang. Satu baris per peran, diisi sekali saat
 -- cabang pertama kali dipakai, lalu dipakai ulang oleh jurnal dan daily.
 create table if not exists coa_roles (

@@ -16,6 +16,7 @@ import {
   fetchInvoiceRaw,
   toSalesReturnResult
 } from '../lib/sales-return.js';
+import { resolveTechnicianField } from '../lib/technician-field.js';
 import { requireSession } from '../lib/auth.js';
 
 const FANOUT_LIMIT = 4;
@@ -262,8 +263,17 @@ async function pullSalesReturn(session, branch, number, technicianField, debug) 
   const invoiceNumber = resolved.invoiceNumber || number;
   const embedded = (resolved.returns ?? []).find((entry) => entry.doc?.invoice)?.doc.invoice ?? null;
   const invoice = embedded ?? (await fetchInvoiceRaw(session, invoiceNumber));
+  const technician = await resolveTechnicianField(branch, invoice, technicianField);
 
-  return toSalesReturnResult({ branch, input: number, resolved, invoice, technicianField, debug });
+  return toSalesReturnResult({
+    branch,
+    input: number,
+    resolved,
+    invoice,
+    technicianField: technician.field,
+    technicianSource: technician.source,
+    debug
+  });
 }
 
 async function handleSalesReturn(req, res) {

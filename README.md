@@ -65,6 +65,7 @@ npx vercel dev
 | `lib/mapping.js` | Pemetaan laporan ke endpoint Accurate, saat ini dua laporan faktur penjualan |
 | `lib/invoice.js` | Helper rincian item, retry untuk 429/5xx/timeout, dan throttle 8 request/detik per cabang |
 | `lib/sales-return.js` | Cari retur dari nomor retur atau nomor faktur, baca custom field teknisi, dan saring item kategori jasa |
+| `lib/technician-field.js` | Deteksi field teknisi per cabang, simpan ke `technician_field_map` di Neon, dan baca ulang di pemakaian berikutnya |
 | `lib/xlsx.js` | Generator XLSX minimal tanpa dependensi: multi-sheet, header berwarna, border, angka |
 | `lib/ar-export.js` | Penyusun workbook AR: sheet Dashboard AR + satu sheet per cabang |
 | `lib/invoice-export.js` | Workbook Faktur Penjualan + rincian item, satu sheet per cabang |
@@ -84,7 +85,7 @@ npx vercel dev
 | `lib/db.js` | Klien Neon/Vercel Postgres (`DATABASE_URL`) untuk cache hasil sync |
 | `lib/sync.js` | Backfill per rentang, rekonsiliasi outstanding, dan penarikan rincian item ke cache |
 | `lib/cache.js` | Baca cache Faktur penjualan, termasuk fallback ke live |
-| `db/schema.sql` | Skema tabel `invoices`, `invoice_items`, `daily_cash`, `coa_accounts`, `coa_roles`, `sync_state`, `sync_runs` |
+| `db/schema.sql` | Skema tabel `invoices`, `invoice_items`, `daily_cash`, `coa_accounts`, `coa_roles`, `sync_state`, `sync_runs`, `technician_field_map` |
 | `api/sync.js` | `POST /api/sync`, endpoint tulis cache dengan proteksi `SYNC_SECRET` |
 | `api/autosync.js` | `POST /api/autosync`, sinkron ringan saat Faktur penjualan dimuat untuk cabang terpilih (sesi login, kunci 5 menit per cabang) |
 | `scripts/sync-backfill.mjs` | Backfill dan sync dari terminal tanpa batas durasi serverless |
@@ -746,12 +747,16 @@ nama kategori mengandung "jasa"/"service". `itemType: SERVICE` **tidak** dipakai
 sebagai pengganti, karena item "PENGIRIMAN PESANAN" juga bertipe SERVICE tetapi
 kategorinya bukan JASA. Nama item tidak pernah dipakai untuk menebak kategori.
 
-Nama teknisi dibaca dari `charField3` pada faktur yang tersisip di
-`sales-return/detail.do` (API Accurate tidak mengekspos label custom field). Ini
-bisa diganti lewat `ACCURATE_TECHNICIAN_FIELD` di environment, kolom "Nama field
-teknisi" di halaman, atau parameter `technicianField` — misalnya `charField4`.
-Field lain yang masih mendekati pola "teknisi" dan catatan berbentuk
-`Teknisi: Nama` juga tetap dicoba sebagai fallback.
+Nama teknisi dibaca dari faktur yang tersisip di `sales-return/detail.do`. Karena
+API Accurate tidak mengekspos label custom field (cuma `charField1..10`), field
+tiap cabang **dipelajari otomatis pada pemakaian pertama**: nilai yang bentuknya
+seperti nama orang dipilih, lalu disimpan ke tabel `technician_field_map` di Neon
+(atau cache memori bila `DATABASE_URL` belum ada). Pemakaian berikutnya langsung
+memakai field tersimpan. Urutan keputusannya: parameter `technicianField` (kolom
+"Field teknisi" di halaman — juga menyimpan pilihan manual) → field tersimpan →
+`ACCURATE_TECHNICIAN_FIELD_<SLUG>` / `ACCURATE_TECHNICIAN_FIELD` / `charField3`
+yang memang terisi → deteksi otomatis. Catatan berbentuk `Teknisi: Nama` tetap
+jadi fallback terakhir.
 
 Respons satu nomor berisi `invoice` (nomor, pelanggan, tanggal, teknisi),
 `returns`, `items` (hanya jasa, lengkap dengan nomor retur asal), `total`, dan

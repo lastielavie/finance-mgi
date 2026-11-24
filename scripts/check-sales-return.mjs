@@ -16,6 +16,7 @@ import {
   fetchInvoiceRaw,
   toSalesReturnResult
 } from '../lib/sales-return.js';
+import { resolveTechnicianField } from '../lib/technician-field.js';
 
 const [slug, input, technicianField = ''] = process.argv.slice(2);
 
@@ -44,20 +45,22 @@ try {
 
   const embedded = (resolved.returns ?? []).find((entry) => entry.doc?.invoice)?.doc.invoice ?? null;
   const invoice = embedded ?? (await fetchInvoiceRaw(session, resolved.invoiceNumber || input));
+  const technician = await resolveTechnicianField(slug, invoice, technicianField);
 
   const result = toSalesReturnResult({
     branch: slug,
     input,
     resolved,
     invoice,
-    technicianField,
+    technicianField: technician.field,
+    technicianSource: technician.source,
     debug: true
   });
 
   console.log(`Cabang: ${branch.name} (${slug})`);
   console.log(`Pencarian: ${result.input} -> ${result.matchedBy === 'returnNumber' ? 'nomor retur' : 'nomor faktur'}`);
   console.log(`Faktur: ${result.invoice.number || '-'} | Pelanggan: ${result.invoice.customer || '-'} | ${result.invoice.date || '-'}`);
-  console.log(`Teknisi: ${result.invoice.technician || '-'} (dari ${result.invoice.technicianField || '-'})`);
+  console.log(`Teknisi: ${result.invoice.technician || '-'} (dari ${result.invoice.technicianField || '-'}, sumber: ${technician.source})`);
   console.log(`Retur: ${result.returns.map((entry) => entry.number).join(', ') || '-'}`);
   console.log('Item jasa:');
   for (const item of result.items) {

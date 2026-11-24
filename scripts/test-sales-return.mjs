@@ -10,6 +10,10 @@ import {
   toSalesReturnResult
 } from '../lib/sales-return.js';
 import { parseSalesReturnNumbers } from '../api/report.js';
+import {
+  detectTechnicianField,
+  resolveTechnicianField
+} from '../lib/technician-field.js';
 
 const invoice = {
   number: 'FJ-2601-0099',
@@ -68,6 +72,34 @@ test('extractTechnician memakai charField3 pada faktur Accurate', () => {
     technician: 'Didi Siswandi',
     field: 'charField3'
   });
+});
+
+test('detectTechnicianField memilih field bernilai nama teknisi', () => {
+  const invoice = {
+    charField1: 'SERVICE HP',
+    charField3: 'Rendi Hidayat',
+    charField4: 'Raffi Al Khafidh',
+    charField5: 'QRIS',
+    charField6: 'N/A'
+  };
+  assert.equal(detectTechnicianField(invoice)?.name, 'charField3');
+
+  const otherBranch = { charField3: '', charField7: 'Didi Siswandi', charField4: 'Iyas Arya Islama' };
+  assert.equal(detectTechnicianField(otherBranch)?.name, 'charField4');
+});
+
+test('resolveTechnicianField mengingat pilihan manual per cabang', async () => {
+  const branch = `uji-${Date.now()}`;
+  const invoice = { charField3: 'Budi', charField4: 'Siti' };
+
+  const first = await resolveTechnicianField(branch, invoice, 'charField4');
+  assert.deepEqual(
+    { field: first.field, source: first.source },
+    { field: 'charField4', source: 'manual' }
+  );
+
+  const second = await resolveTechnicianField(branch, invoice, '');
+  assert.equal(second.field, 'charField4');
 });
 
 test('isJasaItem hanya memakai Kategori Barang dari master', () => {

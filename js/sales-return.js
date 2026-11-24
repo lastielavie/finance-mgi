@@ -366,8 +366,9 @@ function pageMarkup() {
               <input id="debug" type="checkbox"> Sertakan data mentah
             </label>
             <p class="sr-form__help">
-              Teknisi dibaca otomatis dari <code>charField3</code> di faktur. Kosongkan saja untuk cabang ini.
-              Isi hanya kalau cabang lain menyimpan teknisi di field berbeda, misalnya <code>charField4</code>.
+              Kosongkan saja. Sistem mencari sendiri field teknisi tiap cabang pada pemakaian pertama, lalu
+              menyimpannya di database supaya tidak menebak ulang. Isi manual hanya kalau hasil deteksi salah,
+              misalnya <code>charField4</code>.
             </p>
           </div>
         </form>
