@@ -728,8 +728,11 @@ Halaman **Retur Penjualan** (kelompok **Penjualan**) memakai
 `GET /api/report?branch=&report=sales-return&number=`. Endpoint ini menumpang di
 `/api/report` seperti `report=purchase`, supaya jumlah Serverless Function tidak
 melewati batas 12 fungsi paket Hobby Vercel. User memilih satu cabang lalu
-mengetik satu nomor;
-server mencoba dua kemungkinan:
+menempel satu atau banyak nomor (dipisah baris baru, koma, atau titik koma;
+maksimal 50 nomor, duplikat dibuang). Untuk banyak nomor, parameter yang
+dipakai `numbers=`; dengan satu nomor, `number=` seperti sebelumnya. Server
+memproses berurutan dan mengembalikan `{ results, summary }` — kegagalan satu
+nomor tidak menggagalkan yang lain. Tiap nomor dicoba dua kemungkinan:
 
 1. Nomor tersebut adalah **nomor retur** → `sales-return/detail.do?number=…`.
 2. Nomor tersebut adalah **nomor faktur** → `sales-return/list.do` mencari retur
@@ -748,11 +751,19 @@ teknisi" di halaman, atau parameter `technicianField` — misalnya `charField4`.
 Field lain yang masih mendekati pola "teknisi" dan catatan berbentuk
 `Teknisi: Nama` juga tetap dicoba sebagai fallback.
 
-Respons berisi `invoice` (nomor, pelanggan, tanggal, teknisi), `returns`,
-`items` (hanya jasa, lengkap dengan nomor retur asal), `total`, dan `notes`
-berisi peringatan bila data tidak lengkap. Tambahkan `debug=1` untuk menyertakan
-payload mentah Accurate dan daftar `charField` yang tersedia. Tidak ada
-penulisan data ke Accurate; endpoint ini hanya membaca.
+Respons satu nomor berisi `invoice` (nomor, pelanggan, tanggal, teknisi),
+`returns`, `items` (hanya jasa, lengkap dengan nomor retur asal), `total`, dan
+`notes` berisi peringatan bila data tidak lengkap. Respons banyak nomor
+menambahkan `summary` dan tiap entri memuat `input` serta kemungkinan `error`.
+Tambahkan `debug=1` untuk menyertakan payload mentah Accurate dan daftar
+`charField` yang tersedia. Tidak ada penulisan data ke Accurate; endpoint ini
+hanya membaca.
+
+Contoh banyak nomor:
+
+```text
+GET /api/report?branch=cimanggis&report=sales-return&numbers=MF-FP.28575,MF-FP.28449,MF-FP.28038
+```
 
 Untuk mencoba dari terminal tanpa membuka dashboard:
 

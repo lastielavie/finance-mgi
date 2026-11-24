@@ -179,7 +179,12 @@ export async function fetchSalesReturn(branchId, number, { technicianField = '',
 
   // Menumpang /api/report supaya jumlah Serverless Function Vercel tidak
   // bertambah (batas Hobby: 12 fungsi per deployment).
-  const params = new URLSearchParams({ branch: branchId, number, report: 'sales-return' });
+  const list = Array.isArray(number) ? number : [number];
+  const params = new URLSearchParams({
+    branch: branchId,
+    report: 'sales-return',
+    ...(list.length === 1 ? { number: list[0] } : { numbers: list.join(',') })
+  });
   if (technicianField) params.set('technicianField', technicianField);
   if (debug) params.set('debug', '1');
 

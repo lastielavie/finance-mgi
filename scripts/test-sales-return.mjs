@@ -9,6 +9,7 @@ import {
   isJasaItem,
   toSalesReturnResult
 } from '../lib/sales-return.js';
+import { parseSalesReturnNumbers } from '../api/report.js';
 
 const invoice = {
   number: 'FJ-2601-0099',
@@ -18,6 +19,23 @@ const invoice = {
     { name: 'Sumber', value: 'Tokopedia' }
   ]
 };
+
+test('parseSalesReturnNumbers menerima banyak nomor dari paste', () => {
+  const req = {
+    query: { numbers: 'MF-FP.28575\nMF-FP.28449, MF-FP.28038;MF-FP.28575\n' }
+  };
+  assert.deepEqual(parseSalesReturnNumbers(req), [
+    'MF-FP.28575',
+    'MF-FP.28449',
+    'MF-FP.28038'
+  ]);
+});
+
+test('parseSalesReturnNumbers still menerima parameter number tunggal', () => {
+  assert.deepEqual(parseSalesReturnNumbers({ query: { number: ' SRT.2026.11.00002 ' } }), [
+    'SRT.2026.11.00002'
+  ]);
+});
 
 test('extractTechnician mengambil custom field bernama teknisi', () => {
   assert.deepEqual(extractTechnician(invoice), {

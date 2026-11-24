@@ -1,17 +1,16 @@
-// Halaman Retur Penjualan: pilih cabang, ketik nomor retur atau nomor faktur,
-// lalu tampilkan item kategori jasa yang ter-retur beserta teknisi di fakturnya.
-//
-// Semua pemetaan data ada di server (lib/sales-return.js). Halaman ini hanya
-// mengirim input dan merapikan hasilnya untuk dibaca atau disalin.
+// Halaman Retur Penjualan: pilih cabang, tempel satu atau banyak nomor retur /
+// nomor faktur, lalu tampilkan item kategori jasa yang ter-retur dan teknisi di
+// fakturnya. Semua pemetaan data ada di server (lib/sales-return.js).
 
 import { fetchBranches, fetchSalesReturn } from './api.js';
 import { escapeHtml, copyToClipboard, flashSuccess } from './tool-shared.js';
 
 const BRANCHES_PREF_KEY = 'finance-mgi.branches';
+const MAX_NUMBERS = 50;
 
 let els = {};
 let controller = null;
-let lastResult = null;
+let lastPayload = null;
 let runId = 0;
 
 export function renderSalesReturnPage(container) {
@@ -20,21 +19,21 @@ export function renderSalesReturnPage(container) {
   els = {};
   for (const node of container.querySelectorAll('[id]')) els[node.id] = node;
 
-  lastResult = null;
+  lastPayload = null;
   controller = new AbortController();
   const on = (element, type, handler) =>
     element?.addEventListener(type, handler, { signal: controller.signal });
 
   on(els.form, 'submit', run);
   on(els.btnCopy, 'click', () => {
-    const text = formatClipboard(lastResult);
+    const text = formatClipboard(lastPayload);
     if (!text) return;
     copyToClipboard(text);
     flashSuccess(els.btnCopy);
   });
 
   loadBranches();
-  els.number?.focus();
+  els.numbers?.focus();
 }
 
 export function disposeSalesReturnPage() {
@@ -42,7 +41,7 @@ export function disposeSalesReturnPage() {
   controller = null;
   runId += 1;
   els = {};
-  lastResult = null;
+  lastPayload = null;
 }
 
 function readStoredBranch() {
@@ -83,33 +82,46 @@ async function loadBranches() {
   }
 }
 
+function parseNumbers(raw) {
+  return [...new Set(String(raw ?? '').split(/[\n\r,;]+/).map((part) => part.trim()).filter(Boolean))];
+}
+
 async function run(event) {
   event?.preventDefault();
 
   const branch = String(els.branchSelect?.value ?? '').trim();
-  const number = String(els.number?.value ?? '').trim();
+  const numbers = parseNumbers(els.numbers?.value);
   const technicianField = String(els.technicianField?.value ?? '').trim();
   const debug = Boolean(els.debug?.checked);
 
-  if (!branch || !number) {
-    showMessage('Pilih cabang dan isi nomor retur / nomor faktur terlebih dahulu.', 'warn');
+  if (!branch || !numbers.length) {
+    showMessage('Pilih cabang dan isi minimal satu nomor retur / nomor faktur.', 'warn');
+    return;
+  }
+  if (numbers.length > MAX_NUMBERS) {
+    showMessage(`Maksimal ${MAX_NUMBERS} nomor sekali jalan. Saat ini ${numbers.length} nomor.`, 'warn');
     return;
   }
 
   rememberBranch(branch);
   const currentRun = ++runId;
   setBusy(true);
-  showMessage('Menarik data retur dari Accurate…', 'loading');
+  showMessage(
+    numbers.length === 1
+      ? 'Menarik data retur dari Accurate…'
+      : `Memproses ${numbers.length} nomor dari Accurate…`,
+    'loading'
+  );
   els.result.hidden = true;
   els.copyBar.hidden = true;
-  lastResult = null;
+  lastPayload = null;
 
   try {
-    const result = await fetchSalesReturn(branch, number, { technicianField, debug });
+    const payload = await fetchSalesReturn(branch, numbers, { technicianField, debug });
     if (currentRun !== runId) return;
 
-    lastResult = result;
-    paintResult(result);
+    lastPayload = payload;
+    paintResults(payload);
     els.result.hidden = false;
     els.copyBar.hidden = false;
     setMessage('', '');
@@ -124,7 +136,7 @@ async function run(event) {
 
 function setBusy(busy) {
   if (els.btnRun) els.btnRun.disabled = busy;
-  if (els.number) els.number.disabled = busy;
+  if (els.numbers) els.numbers.disabled = busy;
 }
 
 function setMessage(message, kind) {
@@ -149,7 +161,53 @@ function money(value) {
   }).format(number);
 }
 
-function paintResult(result) {
+function entriesOf(payload) {
+  return Array.isArray(payload?.results) ? payload.results : [payload];
+}
+
+function paintResults(payload) {
+  const entries = entriesOf(payload);
+  const batch = Array.isArray(payload?.results);
+  const ok = entries.filter((entry) => !entry.error).length;
+  const totalItems = entries.reduce((sum, entry) => sum + (entry.items?.length ?? 0), 0);
+  const totalAmount = entries.reduce((sum, entry) => sum + Number(entry.total || 0), 0);
+
+  if (!batch && entries[0] && !entries[0].error) {
+    paintSingle(entries[0]);
+  } else {
+    els.summary.innerHTML = `
+      <p class="sr-summary__meta">
+        ${entries.length} nomor diproses · ${ok} berhasil · ${entries.length - ok} gagal ·
+        ${totalItems} item jasa · total ${money(totalAmount)}
+      </p>`;
+  }
+
+  if (batch || entries.some((entry) => entry.error)) paintBatchTable(entries);
+
+  const notes = [];
+  for (const entry of entries) {
+    if (entry.error) {
+      notes.push(`${entry.input}: ${entry.error.message ?? entry.error.code}${entry.error.detail ? ` — ${entry.error.detail}` : ''}`);
+      continue;
+    }
+    for (const note of entry.notes ?? []) notes.push(`${entry.input}: ${note}`);
+  }
+  els.notes.innerHTML = notes.length
+    ? `<ul>${notes.map((note) => `<li>${escapeHtml(note)}</li>`).join('')}</ul>`
+    : '';
+  els.notes.hidden = !notes.length;
+
+  const debugPayloads = entries.filter((entry) => entry.debug).map((entry) => ({ input: entry.input, ...entry.debug }));
+  if (debugPayloads.length) {
+    els.debugWrap.hidden = false;
+    els.debug.textContent = JSON.stringify(debugPayloads, null, 2);
+  } else {
+    els.debugWrap.hidden = true;
+    els.debug.textContent = '';
+  }
+}
+
+function paintSingle(result) {
   const invoice = result.invoice ?? {};
   els.summary.innerHTML = `
     <dl class="sr-summary__grid">
@@ -167,67 +225,112 @@ function paintResult(result) {
   const items = result.items ?? [];
   if (!items.length) {
     els.tableWrap.innerHTML = '<p class="sr-empty">Tidak ada item kategori jasa yang ter-retur pada nomor ini.</p>';
-  } else {
-    const rows = items
-      .map(
-        (item, index) => `<tr>
+    return;
+  }
+
+  els.tableWrap.innerHTML = `
+    <table class="sr-table">
+      <thead><tr>
+        <th scope="col">#</th>
+        <th scope="col">Nama barang / jasa</th>
+        <th scope="col">Kategori</th>
+        <th scope="col">Qty</th>
+        <th scope="col">Nominal</th>
+      </tr></thead>
+      <tbody>${items.map((item, index) => `
+        <tr>
           <td class="sr-num">${index + 1}</td>
           <td>${escapeHtml(item.name || '—')}</td>
           <td>${escapeHtml(item.category || '—')}</td>
           <td class="sr-num">${escapeHtml(item.quantity ?? '')}</td>
           <td class="sr-money">${money(item.amount)}</td>
-        </tr>`
-      )
-      .join('');
-
-    els.tableWrap.innerHTML = `
-      <table class="sr-table">
-        <thead><tr>
-          <th scope="col">#</th>
-          <th scope="col">Nama barang / jasa</th>
-          <th scope="col">Kategori</th>
-          <th scope="col">Qty</th>
-          <th scope="col">Nominal</th>
-        </tr></thead>
-        <tbody>${rows}</tbody>
-        <tfoot><tr>
-          <td colspan="4">Total</td>
-          <td class="sr-money">${money(result.total)}</td>
-        </tr></tfoot>
-      </table>`;
-  }
-
-  const notes = (result.notes ?? []).filter(Boolean);
-  els.notes.innerHTML = notes.length
-    ? `<ul>${notes.map((note) => `<li>${escapeHtml(note)}</li>`).join('')}</ul>`
-    : '';
-  els.notes.hidden = !notes.length;
-
-  if (result.debug) {
-    els.debugWrap.hidden = false;
-    els.debug.textContent = JSON.stringify(result.debug, null, 2);
-  } else {
-    els.debugWrap.hidden = true;
-    els.debug.textContent = '';
-  }
+        </tr>`).join('')}</tbody>
+      <tfoot><tr>
+        <td colspan="4">Total</td>
+        <td class="sr-money">${money(result.total)}</td>
+      </tr></tfoot>
+    </table>`;
 }
 
-function formatClipboard(result) {
-  if (!result) return '';
-  const invoice = result.invoice ?? {};
-  const lines = [
-    `No. Faktur: ${invoice.number || '-'}`,
-    `Teknisi: ${invoice.technician || '-'}`,
-    `Pelanggan: ${invoice.customer || '-'}`,
-    '',
-    ...(result.returns ?? []).map((entry) => `No. Retur: ${entry.number || '-'}`),
-    '',
-    ...(result.items ?? []).map(
-      (item) => `${item.name || '-'}\t${item.category || '-'}\t${money(item.amount)}`
-    ),
-    '',
-    `Total: ${money(result.total)}`
-  ];
+function paintBatchTable(entries) {
+  const rows = [];
+
+  for (const entry of entries) {
+    if (entry.error) {
+      rows.push(`
+        <tr class="sr-row--error">
+          <td>${escapeHtml(entry.input)}</td>
+          <td colspan="6">${escapeHtml(entry.error.message ?? entry.error.code)}</td>
+        </tr>`);
+      continue;
+    }
+
+    const technician = escapeHtml(entry.invoice?.technician || '—');
+    if (!(entry.items ?? []).length) {
+      rows.push(`
+        <tr>
+          <td>${escapeHtml(entry.input)}</td>
+          <td>${technician}</td>
+          <td colspan="4">Tidak ada item jasa</td>
+        </tr>`);
+      continue;
+    }
+
+    for (const item of entry.items) {
+      rows.push(`
+        <tr>
+          <td>${escapeHtml(entry.input)}</td>
+          <td>${technician}</td>
+          <td>${escapeHtml(item.returnNumber || '—')}</td>
+          <td>${escapeHtml(item.name || '—')}</td>
+          <td>${escapeHtml(item.category || '—')}</td>
+          <td class="sr-num">${escapeHtml(item.quantity ?? '')}</td>
+          <td class="sr-money">${money(item.amount)}</td>
+        </tr>`);
+    }
+  }
+
+  const total = entries.reduce((sum, entry) => sum + Number(entry.total || 0), 0);
+  els.tableWrap.innerHTML = `
+    <table class="sr-table sr-table--batch">
+      <thead><tr>
+        <th scope="col">Input</th>
+        <th scope="col">Teknisi</th>
+        <th scope="col">No. retur</th>
+        <th scope="col">Nama jasa</th>
+        <th scope="col">Kategori</th>
+        <th scope="col">Qty</th>
+        <th scope="col">Nominal</th>
+      </tr></thead>
+      <tbody>${rows.join('')}</tbody>
+      <tfoot><tr>
+        <td colspan="6">Total</td>
+        <td class="sr-money">${money(total)}</td>
+      </tr></tfoot>
+    </table>`;
+}
+
+function formatClipboard(payload) {
+  if (!payload) return '';
+  const lines = [];
+
+  for (const entry of entriesOf(payload)) {
+    if (entry.error) {
+      lines.push(`${entry.input}\tGAGAL: ${entry.error.message ?? entry.error.code}`);
+      continue;
+    }
+    const invoice = entry.invoice ?? {};
+    lines.push(`No. Faktur: ${invoice.number || '-'}`);
+    lines.push(`Input: ${entry.input} | No. Retur: ${(entry.returns ?? []).map((r) => r.number).join(', ') || '-'}`);
+    lines.push(`Teknisi: ${invoice.technician || '-'}`);
+    lines.push(`Pelanggan: ${invoice.customer || '-'}`);
+    for (const item of entry.items ?? []) {
+      lines.push(`${item.name || '-'}\t${item.category || '-'}\t${money(item.amount)}`);
+    }
+    lines.push(`Total: ${money(entry.total)}`);
+    lines.push('');
+  }
+
   return lines.join('\n');
 }
 
@@ -241,7 +344,7 @@ function pageMarkup() {
     </div>
     <div class="detail__body">
       <section class="panel sr-panel">
-        <p class="panel-desc">Tarik item kategori jasa yang ter-retur dari Accurate. Nomor boleh nomor retur atau nomor faktur asli.</p>
+        <p class="panel-desc">Tempel satu atau banyak nomor (satu per baris, boleh dipisah koma). Nomor boleh nomor retur atau nomor faktur asli.</p>
         <form id="form" class="sr-form">
           <div class="sr-form__row">
             <label class="sr-field">
@@ -250,14 +353,14 @@ function pageMarkup() {
             </label>
             <label class="sr-field sr-field--grow">
               <span>Nomor retur / faktur</span>
-              <input id="number" class="sr-input" type="text" autocomplete="off" spellcheck="false" placeholder="Contoh: RPJ-2601-0042" required>
+              <textarea id="numbers" class="sr-input sr-textarea" rows="4" autocomplete="off" spellcheck="false" placeholder="MF-FP.28575&#10;MF-FP.28449&#10;SRT.2026.11.00002" required></textarea>
             </label>
             <button id="btnRun" class="btn btn--primary" type="submit">Tarik data</button>
           </div>
           <div class="sr-form__advanced">
             <label class="sr-field">
               <span>Nama field teknisi <small>(opsional)</small></span>
-              <input id="technicianField" class="sr-input" type="text" autocomplete="off" placeholder="Teknisi">
+              <input id="technicianField" class="sr-input" type="text" autocomplete="off" placeholder="charField3">
             </label>
             <label class="sr-check">
               <input id="debug" type="checkbox"> Sertakan data mentah

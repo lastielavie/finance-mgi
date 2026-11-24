@@ -68,6 +68,14 @@
   border-color: var(--green);
 }
 
+.sales-return .sr-textarea {
+  min-height: 104px;
+  resize: vertical;
+  line-height: 1.5;
+  font-family: var(--mono);
+  font-size: 13px;
+}
+
 .sales-return .sr-check {
   display: inline-flex;
   align-items: center;
@@ -194,6 +202,11 @@
 
 .sales-return .sr-table tbody tr:hover {
   background: var(--surface-soft);
+}
+
+.sales-return .sr-row--error td {
+  color: var(--clay);
+  background: var(--clay-wash);
 }
 
 .sales-return .sr-table tfoot td {
