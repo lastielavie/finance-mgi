@@ -14,30 +14,43 @@
 }
 
 .sales-return .sr-form__row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: flex-end;
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: start;
+}
+
+.sales-return .sr-form__row > .btn {
+  align-self: end;
 }
 
 .sales-return .sr-form__advanced {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  align-items: flex-end;
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) auto;
+  gap: 10px 14px;
+  align-items: end;
   padding-top: 12px;
   border-top: 1px solid var(--rule);
+}
+
+.sales-return .sr-form__help {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.sales-return .sr-form__help code {
+  font-family: var(--mono);
+  font-size: 11.5px;
 }
 
 .sales-return .sr-field {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  min-width: 190px;
-}
-
-.sales-return .sr-field--grow {
-  flex: 1 1 280px;
+  min-width: 0;
 }
 
 .sales-return .sr-field > span {
@@ -271,8 +284,13 @@
   white-space: pre-wrap;
 }
 
-@media (max-width: 640px) {
-  .sales-return .sr-form__row .btn {
-    width: 100%;
+@media (max-width: 860px) {
+  .sales-return .sr-form__row,
+  .sales-return .sr-form__advanced {
+    grid-template-columns: 1fr;
+  }
+
+  .sales-return .sr-form__row > .btn {
+    align-self: stretch;
   }
 }

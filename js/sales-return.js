@@ -359,12 +359,16 @@ function pageMarkup() {
           </div>
           <div class="sr-form__advanced">
             <label class="sr-field">
-              <span>Nama field teknisi <small>(opsional)</small></span>
+              <span>Field teknisi <small>(opsional)</small></span>
               <input id="technicianField" class="sr-input" type="text" autocomplete="off" placeholder="charField3">
             </label>
             <label class="sr-check">
               <input id="debug" type="checkbox"> Sertakan data mentah
             </label>
+            <p class="sr-form__help">
+              Teknisi dibaca otomatis dari <code>charField3</code> di faktur. Kosongkan saja untuk cabang ini.
+              Isi hanya kalau cabang lain menyimpan teknisi di field berbeda, misalnya <code>charField4</code>.
+            </p>
           </div>
         </form>
         <p id="hint" class="sr-hint"></p>
