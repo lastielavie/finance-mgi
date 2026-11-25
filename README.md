@@ -45,6 +45,7 @@ npx vercel dev
 | `login.html` | Halaman masuk satu password, tampil sebelum aplikasi terbuka |
 | `middleware.js` | Gerbang login di Vercel: halaman dialihkan ke `/login.html`, API tanpa sesi dijawab 401 |
 | `css/app.css` | Seluruh tampilan, termasuk breakpoint 860px dan 620px |
+| `css/catalog.css` | Sidebar navigasi grup, kartu ringkas, dan command palette `⌘K` pada halaman daftar laporan |
 | `css/audit.css` | Tampilan halaman Audit Mutasi BSI memakai tema Finance MGI |
 | `js/data.js` | 7 laporan dalam 5 kelompok: judul, modul, ringkasan, kolom, frekuensi |
 | `js/api.js` | Panggilan `/branches`, `/report` (termasuk `report=purchase`, `report=gross-profit`, dan `report=sales-return`), `/invoice`, `/invoices`, `/daily`, `/item-recap`, `/autosync`, dan `/coa`, termasuk pesan error |
@@ -104,6 +105,20 @@ npx vercel dev
 | `scripts/check-sales-return.mjs` | Uji penarikan retur dari terminal untuk satu cabang dan satu nomor |
 | `scripts/check-accurate.mjs` | Uji API token, host database, dan satu endpoint dari terminal |
 | `serve.mjs` | Server pengujian lokal tanpa dependensi yang menjalankan frontend dan fungsi `/api` |
+
+## Navigasi laporan
+
+Halaman daftar memakai sidebar grup permanen (kiri) + konten di kanan. Grup
+berasal dari `GROUPS` di `js/data.js` dengan ikon dan jumlah laporan; klik nama
+grup untuk memfilter, klik item untuk membuka laporan. Bagian **Sering dipakai**
+diisi otomatis dari `localStorage` (`finance-mgi.frequent-reports`) berdasarkan
+laporan yang dibuka, jadi rutinitas harian tidak perlu dicari ulang.
+
+Pencarian tetap tersedia di kanan atas dan kini menampilkan satu bagian "Hasil
+pencarian". Tombol **Cari laporan…** di sidebar atau `⌘K` / `Ctrl+K` membuka
+command palette: ketik nama laporan, `↑`/`↓` memilih, `Enter` membuka, `Esc`
+menutup. Hash URL (`#/laporan/<id>`) tidak berubah supaya bookmark tetap valid.
+Pada layar sempit sidebar berubah jadi blok di atas konten.
 
 ## Model cabang
 

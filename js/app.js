@@ -109,6 +109,89 @@ function saveStoredBranches(ids) {
   writeStorage(BRANCHES_PREF_KEY, JSON.stringify(unique));
 }
 
+/* ---------- katalog: navigasi grup, sering dipakai, command palette ---------- */
+
+const FREQ_PREF_KEY = 'finance-mgi.frequent-reports';
+
+const SVG_SEARCH = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="9" cy="9" r="5.5"></circle><path d="M13.2 13.2 17 17" stroke-linecap="round"></path></svg>';
+const SVG_GRID = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"></rect><rect x="11" y="3" width="6" height="6" rx="1"></rect><rect x="3" y="11" width="6" height="6" rx="1"></rect><rect x="11" y="11" width="6" height="6" rx="1"></rect></svg>';
+
+const GROUP_ICONS = {
+  penjualan: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h12v14l-2-1.2-2 1.2-2-1.2-2 1.2-2-1.2L4 17z"></path><path d="M7.5 7.5h5M7.5 10.5h5"></path></svg>',
+  pembelian: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l7-4 7 4v6l-7 4-7-4z"></path><path d="M3 7l7 4 7-4M10 11v6"></path></svg>',
+  'kas-bank': '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="14" height="10" rx="2"></rect><path d="M3 9h14M13.5 12h1"></path></svg>',
+  jurnal: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11v14H5z"></path><path d="M5 3a2 2 0 0 0-2 2v12h2M8 7h5M8 10h5"></path></svg>',
+  'laba-rugi': '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16V9M9 16V5M14 16v-7M18 16H2"></path></svg>',
+  tools: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3a4 4 0 0 0 4.6 5.2L17 12.6a1.7 1.7 0 0 1-2.4 2.4l-4.4-4.4A4 4 0 0 0 4 5l2.5 2.5L8 6l-1-3z"></path></svg>'
+};
+
+function readFrequent() {
+  try {
+    const parsed = JSON.parse(readStorage(FREQ_PREF_KEY) ?? '{}');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function trackReportVisit(id) {
+  if (!reportById(id)) return;
+  const counts = readFrequent();
+  counts[id] = (Number(counts[id]) || 0) + 1;
+  writeStorage(FREQ_PREF_KEY, JSON.stringify(counts));
+}
+
+function frequentReports(limit = 5) {
+  return Object.entries(readFrequent())
+    .filter(([id]) => reportById(id))
+    .sort((left, right) => right[1] - left[1])
+    .slice(0, limit)
+    .map(([id]) => reportById(id));
+}
+
+let paletteMatches = [];
+let paletteIndex = 0;
+
+function renderPalette() {
+  const input = document.getElementById('paletteQuery');
+  const list = document.getElementById('paletteList');
+  if (!input || !list) return;
+
+  const query = input.value.trim().toLowerCase();
+  paletteMatches = REPORTS.filter((report) =>
+    !query || `${report.title} ${report.summary} ${groupTitle(report.group)}`.toLowerCase().includes(query)
+  );
+  paletteIndex = Math.max(0, Math.min(paletteIndex, paletteMatches.length - 1));
+
+  list.innerHTML =
+    paletteMatches
+      .map(
+        (report, index) => `<button type="button" class="palette-item${index === paletteIndex ? ' selected' : ''}"
+          data-action="palette-open" data-report="${esc(report.id)}">
+          <span class="palette-item__icon">${GROUP_ICONS[report.group] ?? SVG_GRID}</span>
+          <span>${esc(report.title)}</span>
+          <span class="palette-item__group">${esc(groupTitle(report.group))}</span>
+        </button>`
+      )
+      .join('') || '<p class="palette-empty">Tidak ada laporan yang cocok.</p>';
+}
+
+function openPalette() {
+  const overlay = document.getElementById('commandPalette');
+  const input = document.getElementById('paletteQuery');
+  if (!overlay || !input) return;
+  overlay.hidden = false;
+  input.value = '';
+  paletteIndex = 0;
+  renderPalette();
+  input.focus();
+}
+
+function closePalette() {
+  const overlay = document.getElementById('commandPalette');
+  if (overlay) overlay.hidden = true;
+}
+
 function reportBranchSelection(report) {
   const applied = reportFilters(report.id).branches;
   if (Array.isArray(applied) && applied.length) return applied;
@@ -378,9 +461,11 @@ const listHash = () => '#/';
 function filteredReports() {
   const query = state.query.trim().toLowerCase();
   return REPORTS.filter((report) => {
-    if (!query) return true;
-    const haystack = `${report.title} ${report.summary} ${report.module} ${groupTitle(report.group)}`.toLowerCase();
-    return haystack.includes(query);
+    if (query) {
+      const haystack = `${report.title} ${report.summary} ${report.module} ${groupTitle(report.group)}`.toLowerCase();
+      return haystack.includes(query);
+    }
+    return state.group === 'semua' || report.group === state.group;
   });
 }
 
@@ -395,17 +480,39 @@ function resultsMarkup(reports) {
     </div>`;
   }
 
-  return `<div class="reports-grid">${reports
-    .map(
-      (report) => `<a class="report-card" href="#/laporan/${report.id}">
-        <div class="report-card__top">
-          <h2 class="report-card__title">${esc(report.title)}</h2>
-          <span class="report-card__arrow" aria-hidden="true">&rarr;</span>
-        </div>
-        <p class="report-card__desc">${esc(report.summary)}</p>
-      </a>`
-    )
-    .join('')}</div>`;
+  const card = (report) => `<a class="report-card" href="#/laporan/${esc(report.id)}" title="${esc(report.summary)}">
+    <div class="report-card__top">
+      <h2 class="report-card__title">${esc(report.title)}</h2>
+      <span class="report-card__arrow" aria-hidden="true">&rarr;</span>
+    </div>
+    <p class="report-card__desc">${esc(clip(report.summary, 96))}</p>
+  </a>`;
+
+  const grid = (items) => `<div class="reports-grid">${items.map(card).join('')}</div>`;
+  const section = (title, items, icon = '') => `<section class="catalog-section">
+    <div class="section-head">
+      ${icon ? `<span class="section-head__icon">${icon}</span>` : ''}
+      <h2>${esc(title)}</h2>
+      <span class="section-head__count">${items.length} laporan</span>
+    </div>
+    ${grid(items)}
+  </section>`;
+
+  if (state.query.trim()) return section('Hasil pencarian', reports);
+
+  if (state.group !== 'semua') {
+    const group = GROUPS.find((item) => item.id === state.group);
+    return section(group?.title ?? groupTitle(state.group), reports, GROUP_ICONS[state.group] ?? '');
+  }
+
+  const frequent = frequentReports(4);
+  const frequentSection = frequent.length ? section('Sering dipakai', frequent) : '';
+  const groups = GROUPS.map((group) => {
+    const items = REPORTS.filter((report) => report.group === group.id);
+    return items.length ? section(group.title, items, GROUP_ICONS[group.id] ?? '') : '';
+  }).join('');
+
+  return frequentSection + groups;
 }
 
 function updateResults() {
@@ -428,10 +535,66 @@ function updateDate() {
   }).format(new Date());
 }
 
+function sidebarMarkup() {
+  const groups = GROUPS.map((group) => {
+    const items = REPORTS.filter((report) => report.group === group.id);
+    if (!items.length) return '';
+
+    const links = items
+      .map(
+        (report) => `<a class="nav-link" href="#/laporan/${esc(report.id)}" title="${esc(report.summary)}">
+          <span class="nav-link__dot"></span><span>${esc(report.title)}</span>
+        </a>`
+      )
+      .join('');
+
+    const active = state.group === group.id;
+    return `<nav class="nav-group" aria-label="${esc(group.title)}">
+      <button type="button" class="nav-group__head${active ? ' active' : ''}" data-action="select-group" data-group="${esc(group.id)}">
+        <span class="nav-group__icon">${GROUP_ICONS[group.id] ?? SVG_GRID}</span>
+        <span>${esc(group.title)}</span>
+        <span class="nav-link__count">${items.length}</span>
+      </button>
+      <div class="nav-group__items">${links}</div>
+    </nav>`;
+  }).join('');
+
+  const frequent = frequentReports(5);
+  const frequentMarkup = frequent.length
+    ? `<div class="nav-section">
+        <p class="nav-section__title">Sering dipakai</p>
+        <div class="nav-list">${frequent
+          .map(
+            (report) => `<a class="nav-link" href="#/laporan/${esc(report.id)}" title="${esc(report.summary)}">
+              <span class="nav-link__dot"></span><span>${esc(report.title)}</span>
+            </a>`
+          )
+          .join('')}</div>
+      </div>`
+    : '';
+
+  return `<aside class="catalog-sidebar" aria-label="Navigasi laporan">
+    <div class="catalog-brand">
+      <span class="catalog-brand__mark" aria-hidden="true">&#9670;</span>
+      <span><span class="catalog-brand__name">Finance MGI</span><span class="catalog-brand__sub">Ruang kerja laporan</span></span>
+    </div>
+    <button type="button" class="palette-trigger" data-action="open-palette">
+      ${SVG_SEARCH}<span>Cari laporan…</span><kbd>&#8984;K</kbd>
+    </button>
+    <button type="button" class="nav-link${state.group === 'semua' ? ' active' : ''}" data-action="select-group" data-group="semua">
+      ${SVG_GRID}<span>Semua laporan</span><span class="nav-link__count">${REPORTS.length}</span>
+    </button>
+    ${frequentMarkup}
+    <div class="nav-section">${groups}</div>
+  </aside>`;
+}
+
 function renderList() {
   const reports = filteredReports();
 
-  main.innerHTML = `<div class="catalog-page">
+  main.innerHTML = `<div class="catalog-layout">
+    ${sidebarMarkup()}
+    <div class="catalog-main catalog-page">
     <header class="catalog__head">
       <h1 class="view__title" id="view-title" tabindex="-1">Finance MGI</h1>
       <div class="catalog__side">
@@ -457,6 +620,7 @@ function renderList() {
     </header>
     <div id="results">${resultsMarkup(reports)}</div>
     <p class="visually-hidden" id="results-status" aria-live="polite">${reports.length} laporan ditampilkan.</p>
+    </div>
   </div>`;
 
   const input = document.getElementById('q');
@@ -1239,7 +1403,7 @@ function render() {
   state.panel = { status: 'idle' };
   state.recap = { status: 'idle' };
   const route = currentRoute();
-  state.group = route.view === 'list' ? route.group : state.group;
+  state.group = route.view === 'list' ? route.group ?? 'semua' : state.group;
 
   if (!(route.view === 'detail' && reportById(route.id)?.custom === 'audit')) {
     disposeAuditPage();
@@ -2028,10 +2192,32 @@ async function exportReport(reportId, buttonEl) {
 }
 
 document.addEventListener('click', (event) => {
+  const reportLink = event.target.closest('a[href^="#/laporan/"]');
+  if (reportLink) trackReportVisit(reportLink.getAttribute('href').replace('#/laporan/', ''));
+
   const trigger = event.target.closest('[data-action]');
   if (!trigger) return;
   const action = trigger.dataset.action;
 
+  if (action === 'select-group') {
+    state.group = String(trigger.dataset.group ?? 'semua');
+    state.query = '';
+    const input = document.getElementById('q');
+    if (input) input.value = '';
+    document.querySelectorAll('[data-action="select-group"]').forEach((item) => {
+      item.classList.toggle('active', item.dataset.group === state.group);
+    });
+    updateResults();
+  }
+  if (action === 'open-palette') openPalette();
+  if (action === 'close-palette') closePalette();
+  if (action === 'palette-open') {
+    const report = reportById(trigger.dataset.report);
+    if (!report) return;
+    closePalette();
+    trackReportVisit(report.id);
+    location.hash = `#/laporan/${report.id}`;
+  }
   if (action === 'open-connect') dialog.showModal();
   if (action === 'close-dialog') dialog.close();
   if (action === 'logout') logout();
@@ -2184,6 +2370,14 @@ document.addEventListener('submit', (event) => {
 // Dropdown cabang dan pencarian hanya menyaring hasil yang sudah ada, jadi
 // panel digambar ulang tanpa memanggil Accurate.
 document.addEventListener('input', (event) => {
+  if (event.target.id === 'paletteQuery') {
+    paletteIndex = 0;
+    renderPalette();
+    return;
+  }
+});
+
+document.addEventListener('input', (event) => {
   const inputEl = event.target.closest('input[name="q"]');
   const form = inputEl?.closest('form.filters');
   if (!form) return;
@@ -2209,6 +2403,42 @@ document.addEventListener('change', (event) => {
   paintPanel(report);
 });
 
+document.addEventListener('keydown', (event) => {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault();
+    openPalette();
+    return;
+  }
+
+  const overlay = document.getElementById('commandPalette');
+  if (!overlay || overlay.hidden) return;
+
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    closePalette();
+    return;
+  }
+
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    if (!paletteMatches.length) return;
+    const step = event.key === 'ArrowDown' ? 1 : -1;
+    paletteIndex = (paletteIndex + step + paletteMatches.length) % paletteMatches.length;
+    renderPalette();
+    document.querySelector('.palette-item.selected')?.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+
+  if (event.key === 'Enter' && paletteMatches.length) {
+    const report = paletteMatches[paletteIndex];
+    if (!report) return;
+    event.preventDefault();
+    closePalette();
+    trackReportVisit(report.id);
+    location.hash = `#/laporan/${report.id}`;
+  }
+});
+
 // Enter di kolom pencarian tidak perlu menarik ulang data.
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && event.target.closest('input[name="q"]')) event.preventDefault();
@@ -2222,6 +2452,10 @@ document.addEventListener('keydown', (event) => {
 
 dialog?.addEventListener('click', (event) => {
   if (event.target === dialog) dialog.close();
+});
+
+document.getElementById('commandPalette')?.addEventListener('click', (event) => {
+  if (event.target.id === 'commandPalette') closePalette();
 });
 
 invoiceDialog?.addEventListener('click', (event) => {

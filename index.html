@@ -18,6 +18,7 @@
   })();
 </script>
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/catalog.css">
 <link rel="stylesheet" href="css/tool-shared.css">
 <link rel="stylesheet" href="css/audit.css">
 <link rel="stylesheet" href="css/refund.css">
@@ -46,6 +47,14 @@
 </button>
 
 <main id="main" class="wrap" tabindex="-1"></main>
+
+<div id="commandPalette" class="palette-overlay" hidden>
+  <div class="palette" role="dialog" aria-modal="true" aria-label="Cari laporan">
+    <input id="paletteQuery" type="search" placeholder="Cari laporan…" autocomplete="off" spellcheck="false">
+    <div id="paletteList" class="palette-list"></div>
+    <div class="palette-foot">&uarr;&darr; pilih &middot; Enter buka &middot; Esc tutup</div>
+  </div>
+</div>
 
 <dialog id="connect-dialog" class="dialog" aria-labelledby="connect-title">
   <div class="dialog__head">
