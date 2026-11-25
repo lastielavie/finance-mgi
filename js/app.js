@@ -33,7 +33,7 @@ const invoiceBody = document.getElementById('invoice-body');
 let invoiceRequestId = 0;
 
 const state = {
-  group: 'semua',
+  group: 'favorit',
   query: '',
   branches: [],
   branch: '',
@@ -113,18 +113,6 @@ function saveStoredBranches(ids) {
 
 const FAVORITES_PREF_KEY = 'finance-mgi.favorites';
 
-const SVG_SEARCH = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="9" cy="9" r="5.5"></circle><path d="M13.2 13.2 17 17" stroke-linecap="round"></path></svg>';
-const SVG_GRID = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"></rect><rect x="11" y="3" width="6" height="6" rx="1"></rect><rect x="3" y="11" width="6" height="6" rx="1"></rect><rect x="11" y="11" width="6" height="6" rx="1"></rect></svg>';
-
-const GROUP_ICONS = {
-  penjualan: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h12v14l-2-1.2-2 1.2-2-1.2-2 1.2-2-1.2L4 17z"></path><path d="M7.5 7.5h5M7.5 10.5h5"></path></svg>',
-  pembelian: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l7-4 7 4v6l-7 4-7-4z"></path><path d="M3 7l7 4 7-4M10 11v6"></path></svg>',
-  'kas-bank': '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="14" height="10" rx="2"></rect><path d="M3 9h14M13.5 12h1"></path></svg>',
-  jurnal: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11v14H5z"></path><path d="M5 3a2 2 0 0 0-2 2v12h2M8 7h5M8 10h5"></path></svg>',
-  'laba-rugi': '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16V9M9 16V5M14 16v-7M18 16H2"></path></svg>',
-  tools: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3a4 4 0 0 0 4.6 5.2L17 12.6a1.7 1.7 0 0 1-2.4 2.4l-4.4-4.4A4 4 0 0 0 4 5l2.5 2.5L8 6l-1-3z"></path></svg>'
-};
-
 function readFavorites() {
   try {
     const parsed = JSON.parse(readStorage(FAVORITES_PREF_KEY) ?? '[]');
@@ -169,7 +157,6 @@ function renderPalette() {
       .map(
         (report, index) => `<button type="button" class="palette-item${index === paletteIndex ? ' selected' : ''}"
           data-action="palette-open" data-report="${esc(report.id)}">
-          <span class="palette-item__icon">${GROUP_ICONS[report.group] ?? SVG_GRID}</span>
           <span>${esc(report.title)}</span>
           <span class="palette-item__group">${esc(groupTitle(report.group))}</span>
         </button>`
@@ -461,59 +448,50 @@ const listHash = () => '#/';
 
 function filteredReports() {
   const query = state.query.trim().toLowerCase();
-  return REPORTS.filter((report) => {
-    if (query) {
+  if (query) {
+    return REPORTS.filter((report) => {
       const haystack = `${report.title} ${report.summary} ${report.module} ${groupTitle(report.group)}`.toLowerCase();
       return haystack.includes(query);
-    }
-    return state.group === 'semua' || report.group === state.group;
-  });
+    });
+  }
+  if (state.group === 'favorit') return favoriteReports();
+  if (state.group === 'semua') return REPORTS;
+  return REPORTS.filter((report) => report.group === state.group);
 }
 
 function resultsMarkup(reports) {
   if (!reports.length) {
-    return `<div class="state">
-      <h2 class="state__title">Tidak ada laporan yang cocok</h2>
-      <p class="state__text">Coba kata kunci pencarian lain.</p>
-      <div class="panel__actions">
-        <button type="button" class="btn btn--quiet" data-action="reset-search">Bersihkan pencarian</button>
-      </div>
+    const isFavoriteTab = state.group === 'favorit' && !state.query.trim();
+    return `<div class="empty-state">
+      <p class="empty-state__title">${isFavoriteTab ? 'Belum ada laporan favorit' : 'Tidak ada laporan yang cocok'}</p>
+      <p class="empty-state__text">${isFavoriteTab ? 'Klik ☆ pada laporan untuk menyimpan di sini.' : 'Coba kata kunci pencarian lain.'}</p>
+      <button type="button" class="btn btn--quiet" data-action="${isFavoriteTab ? 'select-group' : 'reset-search'}"${isFavoriteTab ? ' data-group="semua"' : ''}>${isFavoriteTab ? 'Lihat semua laporan' : 'Bersihkan pencarian'}</button>
     </div>`;
   }
 
-  const card = (report) => `<div class="report-card" title="${esc(report.summary)}">
-    <a class="report-card__link" href="#/laporan/${esc(report.id)}">
-      <span class="report-card__title">${esc(report.title)}</span>
-      <span class="report-card__arrow" aria-hidden="true">&rarr;</span>
-    </a>
-    ${favoriteButton(report)}
-  </div>`;
+  const row = (report) => `<a class="report-row" href="#/laporan/${esc(report.id)}" title="${esc(report.summary)}">
+    <span class="report-row__title">${esc(report.title)}</span>
+    <span class="report-row__meta">${esc(report.cadence || 'Harian')}</span>
+    ${favoriteStar(report)}
+    <span class="report-row__arrow" aria-hidden="true">&rarr;</span>
+  </a>`;
 
-  const grid = (items) => `<div class="reports-grid">${items.map(card).join('')}</div>`;
-  const section = (title, items, icon = '') => `<section class="catalog-section">
-    <div class="section-head">
-      ${icon ? `<span class="section-head__icon">${icon}</span>` : ''}
-      <h2>${esc(title)}</h2>
-      <span class="section-head__count">${items.length} laporan</span>
-    </div>
-    ${grid(items)}
+  const section = (title, items) => `<section class="catalog-section">
+    <div class="section-label"><h2>${esc(title)}</h2><span class="section-label__n">${String(items.length).padStart(2, '0')}</span></div>
+    <div class="report-list">${items.map(row).join('')}</div>
   </section>`;
 
   if (state.query.trim()) return section('Hasil pencarian', reports);
-
+  if (state.group === 'favorit') return section('Favorit', reports);
   if (state.group !== 'semua') {
     const group = GROUPS.find((item) => item.id === state.group);
-    return section(group?.title ?? groupTitle(state.group), reports, GROUP_ICONS[state.group] ?? '');
+    return section(group?.title ?? groupTitle(state.group), reports);
   }
 
-  const favorites = favoriteReports();
-  const favoriteSection = favorites.length ? section('Favorit', favorites) : '';
-  const groups = GROUPS.map((group) => {
+  return GROUPS.map((group) => {
     const items = REPORTS.filter((report) => report.group === group.id);
-    return items.length ? section(group.title, items, GROUP_ICONS[group.id] ?? '') : '';
+    return items.length ? section(group.title, items) : '';
   }).join('');
-
-  return favoriteSection + groups;
 }
 
 function updateResults() {
@@ -536,101 +514,50 @@ function updateDate() {
   }).format(new Date());
 }
 
-function favoriteButton(report) {
+function favoriteStar(report) {
   const active = isFavorite(report.id);
-  return `<button type="button" class="card-fav${active ? ' active' : ''}" data-action="toggle-favorite"
+  return `<button type="button" class="fav-star${active ? ' on' : ''}" data-action="toggle-favorite"
     data-report="${esc(report.id)}" aria-pressed="${active}"
-    aria-label="${active ? 'Hapus dari favorit' : 'Tambah ke favorit'}">${active ? '\u2665' : '\u2661'}</button>`;
+    aria-label="${active ? 'Hapus dari favorit' : 'Tambah ke favorit'}">${active ? '\u2605' : '\u2606'}</button>`;
 }
 
-function navItem(report) {
-  return `<div class="nav-item">
-    <a class="nav-link" href="#/laporan/${esc(report.id)}" title="${esc(report.summary)}">
-      <span class="nav-link__dot"></span><span>${esc(report.title)}</span>
-    </a>
-    ${favoriteButton(report)}
-  </div>`;
-}
+function filterTabs() {
+  const tabs = [
+    { id: 'favorit', title: 'Favorit', count: favoriteReports().length },
+    { id: 'semua', title: 'Semua', count: REPORTS.length },
+    ...GROUPS.map((group) => ({ id: group.id, title: group.title, count: inGroup(group.id) }))
+  ];
 
-function sidebarFavoriteMarkup() {
-  const favorites = favoriteReports();
-  if (!favorites.length) {
-    return `<p class="nav-section__title">Favorit</p>
-      <p class="nav-empty">Klik &#9825; pada laporan untuk menyimpan di sini.</p>`;
-  }
-
-  return `<p class="nav-section__title">Favorit</p>
-    <div class="nav-list">${favorites.map(navItem).join('')}</div>`;
-}
-
-function updateSidebarFavorites() {
-  const section = document.querySelector('.catalog-sidebar .nav-section[data-favorites]');
-  if (section) section.innerHTML = sidebarFavoriteMarkup();
-}
-
-function sidebarMarkup() {
-  const groups = GROUPS.map((group) => {
-    const items = REPORTS.filter((report) => report.group === group.id);
-    if (!items.length) return '';
-
-    const active = state.group === group.id;
-    return `<nav class="nav-group" aria-label="${esc(group.title)}">
-      <button type="button" class="nav-group__head${active ? ' active' : ''}" data-action="select-group" data-group="${esc(group.id)}">
-        <span class="nav-group__icon">${GROUP_ICONS[group.id] ?? SVG_GRID}</span>
-        <span>${esc(group.title)}</span>
-        <span class="nav-link__count">${items.length}</span>
-      </button>
-      <div class="nav-group__items">${items.map(navItem).join('')}</div>
-    </nav>`;
-  }).join('');
-
-  return `<aside class="catalog-sidebar" aria-label="Navigasi laporan">
-    <div class="catalog-brand">
-      <span class="catalog-brand__mark" aria-hidden="true">&#9670;</span>
-      <span><span class="catalog-brand__name">Finance MGI</span><span class="catalog-brand__sub">Ruang kerja laporan</span></span>
-    </div>
-    <button type="button" class="palette-trigger" data-action="open-palette">
-      ${SVG_SEARCH}<span>Cari laporan…</span><kbd>&#8984;K</kbd>
-    </button>
-    <button type="button" class="nav-link nav-link--all${state.group === 'semua' ? ' active' : ''}" data-action="select-group" data-group="semua">
-      <span>${SVG_GRID}</span><span>Semua laporan</span><span class="nav-link__count">${REPORTS.length}</span>
-    </button>
-    <div class="nav-section" data-favorites>${sidebarFavoriteMarkup()}</div>
-    <div class="nav-section">${groups}</div>
-  </aside>`;
+  return tabs
+    .map(
+      (tab) => `<button type="button" class="filter-tab${state.group === tab.id ? ' on' : ''}"
+        data-action="select-group" data-group="${esc(tab.id)}">${esc(tab.title)} <small>${tab.count}</small></button>`
+    )
+    .join('');
 }
 
 function renderList() {
   const reports = filteredReports();
 
-  main.innerHTML = `<div class="catalog-layout">
-    ${sidebarMarkup()}
-    <div class="catalog-main catalog-page">
-    <header class="catalog__head">
-      <h1 class="view__title" id="view-title" tabindex="-1">Finance MGI</h1>
-      <div class="catalog__side">
-        <div class="catalog__meta">
-          <p class="catalog__date" id="today"></p>
-          <p class="status">
-            <span class="status__dot" aria-hidden="true"></span>
-            <span id="status-text">Belum tersambung ke Accurate.id</span>
-          </p>
-          <button type="button" class="btn btn--quiet catalog__logout" data-action="logout"${state.sessionEnabled ? '' : ' hidden'}>Keluar</button>
-        </div>
-        <div class="catalog__search">
-          <label class="search__label visually-hidden" for="q">Cari laporan</label>
-          <div class="search">
-            <svg class="search__icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-              <circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"></circle>
-              <path d="M13.2 13.2 17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
-            </svg>
-            <input id="q" type="search" placeholder="Cari laporan..." aria-controls="results" autocomplete="off" spellcheck="false">
-          </div>
-        </div>
+  main.innerHTML = `<div class="catalog-page catalog-typography">
+    <header class="type-header">
+      <div class="type-brand">Finance MGI</div>
+      <label class="visually-hidden" for="q">Cari laporan</label>
+      <input id="q" class="type-search" type="search" placeholder="Cari laporan…" aria-controls="results" autocomplete="off" spellcheck="false">
+      <kbd class="type-kbd">&#8984;K</kbd>
+      <div class="type-meta">
+        <p class="catalog__date" id="today"></p>
+        <p class="status"><span class="status__dot" aria-hidden="true"></span><span id="status-text">Belum tersambung ke Accurate.id</span></p>
+        <button type="button" class="type-logout" data-action="logout"${state.sessionEnabled ? '' : ' hidden'}>Keluar</button>
       </div>
     </header>
-    <div id="results">${resultsMarkup(reports)}</div>
-    <p class="visually-hidden" id="results-status" aria-live="polite">${reports.length} laporan ditampilkan.</p>
+    <div class="type-body">
+      <h1 class="view__title" id="view-title" tabindex="-1">Laporan<span class="type-count">${REPORTS.length}</span></h1>
+      <p class="type-lede">Pilih dari daftar, atau ketik saja nama laporannya.</p>
+      <nav class="type-tabs" aria-label="Filter laporan">${filterTabs()}</nav>
+      <div id="results">${resultsMarkup(reports)}</div>
+      <p class="visually-hidden" id="results-status" aria-live="polite">${reports.length} laporan ditampilkan.</p>
+      <p class="type-hint">Tekan <kbd>&#8984;K</kbd> untuk command palette. Klik <span>&#9734;</span> untuk menyimpan laporan ke Favorit.</p>
     </div>
   </div>`;
 
@@ -1414,7 +1341,7 @@ function render() {
   state.panel = { status: 'idle' };
   state.recap = { status: 'idle' };
   const route = currentRoute();
-  state.group = route.view === 'list' ? route.group ?? 'semua' : state.group;
+  state.group = route.view === 'list' ? route.group ?? 'favorit' : state.group;
 
   if (!(route.view === 'detail' && reportById(route.id)?.custom === 'audit')) {
     disposeAuditPage();
@@ -2208,12 +2135,12 @@ document.addEventListener('click', (event) => {
   const action = trigger.dataset.action;
 
   if (action === 'select-group') {
-    state.group = String(trigger.dataset.group ?? 'semua');
+    state.group = String(trigger.dataset.group ?? 'favorit');
     state.query = '';
     const input = document.getElementById('q');
     if (input) input.value = '';
     document.querySelectorAll('[data-action="select-group"]').forEach((item) => {
-      item.classList.toggle('active', item.dataset.group === state.group);
+      item.classList.toggle('on', item.dataset.group === state.group);
     });
     updateResults();
   }
@@ -2231,12 +2158,13 @@ document.addEventListener('click', (event) => {
     const added = toggleFavorite(trigger.dataset.report);
     updateResults();
     document.querySelectorAll(`[data-action="toggle-favorite"][data-report="${trigger.dataset.report}"]`).forEach((button) => {
-      button.classList.toggle('active', added);
+      button.classList.toggle('on', added);
       button.setAttribute('aria-pressed', String(added));
-      button.textContent = added ? '\u2665' : '\u2661';
+      button.textContent = added ? '\u2605' : '\u2606';
       button.setAttribute('aria-label', added ? 'Hapus dari favorit' : 'Tambah ke favorit');
     });
-    updateSidebarFavorites();
+    const favCount = document.querySelector('[data-group="favorit"] small');
+    if (favCount) favCount.textContent = String(favoriteReports().length);
   }
   if (action === 'open-connect') dialog.showModal();
   if (action === 'close-dialog') dialog.close();

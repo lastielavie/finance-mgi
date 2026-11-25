@@ -45,7 +45,7 @@ npx vercel dev
 | `login.html` | Halaman masuk satu password, tampil sebelum aplikasi terbuka |
 | `middleware.js` | Gerbang login di Vercel: halaman dialihkan ke `/login.html`, API tanpa sesi dijawab 401 |
 | `css/app.css` | Seluruh tampilan, termasuk breakpoint 860px dan 620px |
-| `css/catalog.css` | Sidebar navigasi grup, kartu ringkas, dan command palette `⌘K` pada halaman daftar laporan |
+| `css/catalog.css` | Katalog typography-first (tanpa sidebar/kartu), tab teks, bintang favorit, dan command palette `⌘K` |
 | `css/audit.css` | Tampilan halaman Audit Mutasi BSI memakai tema Finance MGI |
 | `js/data.js` | 7 laporan dalam 5 kelompok: judul, modul, ringkasan, kolom, frekuensi |
 | `js/api.js` | Panggilan `/branches`, `/report` (termasuk `report=purchase`, `report=gross-profit`, dan `report=sales-return`), `/invoice`, `/invoices`, `/daily`, `/item-recap`, `/autosync`, dan `/coa`, termasuk pesan error |
@@ -108,21 +108,21 @@ npx vercel dev
 
 ## Navigasi laporan
 
-Halaman daftar memakai sidebar grup permanen (kiri) + konten di kanan. Grup
-berasal dari `GROUPS` di `js/data.js` dengan ikon dan jumlah laporan; klik nama
-grup untuk memfilter, klik item untuk membuka laporan. Kartu sengaja **compact**:
-cuma judul, panah, dan tombol hati kecil — deskripsi lengkap ada di tooltip.
+Halaman daftar memakai gaya **typography-first**: tanpa sidebar, logo, kartu,
+atau ikon. Hierarki dibangun dari ukuran/weight teks, garis tipis, dan jarak.
+Judul "Laporan" diikuti tab teks: **Favorit · Semua · Penjualan · Pembelian ·
+Kas & Bank · Jurnal · Laba Rugi · Tools**. Grup berasal dari `GROUPS` di
+`js/data.js`; tiap tab menampilkan daftar baris `nama laporan · frekuensi · ☆`,
 
-**Favorit** dipilih manual: klik ikon `♡` di kartu atau di item sidebar, maka
-langsung masuk daftar **Favorit** (dan ikon berubah jadi `♥`). Pilihan disimpan
-di `localStorage` (`finance-mgi.favorites`) per browser, tidak dihitung otomatis
-dari klik biasa. Klik `♥` lagi untuk menghapus.
+Tab **Favorit** adalah **tampilan default** saat web dibuka. Favorit dipilih
+manual: klik `☆` pada baris laporan, berubah jadi `★` dan langsung masuk tab
+Favorit. Klik `★` lagi untuk menghapus. Pilihan disimpan di `localStorage`
+(`finance-mgi.favorites`) per browser. Saat Favorit kosong, tampil pesan singkat
+"Klik ☆ pada laporan untuk menyimpan di sini" plus tombol ke Semua.
 
-Pencarian tetap tersedia di kanan atas dan menampilkan satu bagian "Hasil
-pencarian". Tombol **Cari laporan…** di sidebar atau `⌘K` / `Ctrl+K` membuka
-command palette: ketik nama laporan, `↑`/`↓` memilih, `Enter` membuka, `Esc`
-menutup. Hash URL (`#/laporan/<id>`) tidak berubah supaya bookmark tetap valid.
-Pada layar sempit sidebar berubah jadi blok di atas konten.
+Kolom cari di header dan `⌘K` / `Ctrl+K` membuka command palette berisi teks
+nama laporan: `↑`/`↓` memilih, `Enter` membuka, `Esc` menutup. Hash URL
+(`#/laporan/<id>`) tidak berubah supaya bookmark tetap valid.
 
 ## Model cabang
 
