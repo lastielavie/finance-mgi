@@ -110,11 +110,15 @@ npx vercel dev
 
 Halaman daftar memakai sidebar grup permanen (kiri) + konten di kanan. Grup
 berasal dari `GROUPS` di `js/data.js` dengan ikon dan jumlah laporan; klik nama
-grup untuk memfilter, klik item untuk membuka laporan. Bagian **Sering dipakai**
-diisi otomatis dari `localStorage` (`finance-mgi.frequent-reports`) berdasarkan
-laporan yang dibuka, jadi rutinitas harian tidak perlu dicari ulang.
+grup untuk memfilter, klik item untuk membuka laporan. Kartu sengaja **compact**:
+cuma judul, panah, dan tombol hati kecil — deskripsi lengkap ada di tooltip.
 
-Pencarian tetap tersedia di kanan atas dan kini menampilkan satu bagian "Hasil
+**Favorit** dipilih manual: klik ikon `♡` di kartu atau di item sidebar, maka
+langsung masuk daftar **Favorit** (dan ikon berubah jadi `♥`). Pilihan disimpan
+di `localStorage` (`finance-mgi.favorites`) per browser, tidak dihitung otomatis
+dari klik biasa. Klik `♥` lagi untuk menghapus.
+
+Pencarian tetap tersedia di kanan atas dan menampilkan satu bagian "Hasil
 pencarian". Tombol **Cari laporan…** di sidebar atau `⌘K` / `Ctrl+K` membuka
 command palette: ketik nama laporan, `↑`/`↓` memilih, `Enter` membuka, `Esc`
 menutup. Hash URL (`#/laporan/<id>`) tidak berubah supaya bookmark tetap valid.

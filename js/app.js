@@ -111,7 +111,7 @@ function saveStoredBranches(ids) {
 
 /* ---------- katalog: navigasi grup, sering dipakai, command palette ---------- */
 
-const FREQ_PREF_KEY = 'finance-mgi.frequent-reports';
+const FAVORITES_PREF_KEY = 'finance-mgi.favorites';
 
 const SVG_SEARCH = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="9" cy="9" r="5.5"></circle><path d="M13.2 13.2 17 17" stroke-linecap="round"></path></svg>';
 const SVG_GRID = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"></rect><rect x="11" y="3" width="6" height="6" rx="1"></rect><rect x="3" y="11" width="6" height="6" rx="1"></rect><rect x="11" y="11" width="6" height="6" rx="1"></rect></svg>';
@@ -125,28 +125,29 @@ const GROUP_ICONS = {
   tools: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3a4 4 0 0 0 4.6 5.2L17 12.6a1.7 1.7 0 0 1-2.4 2.4l-4.4-4.4A4 4 0 0 0 4 5l2.5 2.5L8 6l-1-3z"></path></svg>'
 };
 
-function readFrequent() {
+function readFavorites() {
   try {
-    const parsed = JSON.parse(readStorage(FREQ_PREF_KEY) ?? '{}');
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    const parsed = JSON.parse(readStorage(FAVORITES_PREF_KEY) ?? '[]');
+    return Array.isArray(parsed) ? [...new Set(parsed.map(String))].filter((id) => reportById(id)) : [];
   } catch {
-    return {};
+    return [];
   }
 }
 
-function trackReportVisit(id) {
-  if (!reportById(id)) return;
-  const counts = readFrequent();
-  counts[id] = (Number(counts[id]) || 0) + 1;
-  writeStorage(FREQ_PREF_KEY, JSON.stringify(counts));
+function isFavorite(id) {
+  return readFavorites().includes(id);
 }
 
-function frequentReports(limit = 5) {
-  return Object.entries(readFrequent())
-    .filter(([id]) => reportById(id))
-    .sort((left, right) => right[1] - left[1])
-    .slice(0, limit)
-    .map(([id]) => reportById(id));
+function toggleFavorite(id) {
+  if (!reportById(id)) return false;
+  const favorites = readFavorites();
+  const next = favorites.includes(id) ? favorites.filter((item) => item !== id) : [...favorites, id];
+  writeStorage(FAVORITES_PREF_KEY, JSON.stringify(next));
+  return next.includes(id);
+}
+
+function favoriteReports() {
+  return readFavorites().map((id) => reportById(id)).filter(Boolean);
 }
 
 let paletteMatches = [];
@@ -480,13 +481,13 @@ function resultsMarkup(reports) {
     </div>`;
   }
 
-  const card = (report) => `<a class="report-card" href="#/laporan/${esc(report.id)}" title="${esc(report.summary)}">
-    <div class="report-card__top">
-      <h2 class="report-card__title">${esc(report.title)}</h2>
+  const card = (report) => `<div class="report-card" title="${esc(report.summary)}">
+    <a class="report-card__link" href="#/laporan/${esc(report.id)}">
+      <span class="report-card__title">${esc(report.title)}</span>
       <span class="report-card__arrow" aria-hidden="true">&rarr;</span>
-    </div>
-    <p class="report-card__desc">${esc(clip(report.summary, 96))}</p>
-  </a>`;
+    </a>
+    ${favoriteButton(report)}
+  </div>`;
 
   const grid = (items) => `<div class="reports-grid">${items.map(card).join('')}</div>`;
   const section = (title, items, icon = '') => `<section class="catalog-section">
@@ -505,14 +506,14 @@ function resultsMarkup(reports) {
     return section(group?.title ?? groupTitle(state.group), reports, GROUP_ICONS[state.group] ?? '');
   }
 
-  const frequent = frequentReports(4);
-  const frequentSection = frequent.length ? section('Sering dipakai', frequent) : '';
+  const favorites = favoriteReports();
+  const favoriteSection = favorites.length ? section('Favorit', favorites) : '';
   const groups = GROUPS.map((group) => {
     const items = REPORTS.filter((report) => report.group === group.id);
     return items.length ? section(group.title, items, GROUP_ICONS[group.id] ?? '') : '';
   }).join('');
 
-  return frequentSection + groups;
+  return favoriteSection + groups;
 }
 
 function updateResults() {
@@ -535,18 +536,42 @@ function updateDate() {
   }).format(new Date());
 }
 
+function favoriteButton(report) {
+  const active = isFavorite(report.id);
+  return `<button type="button" class="card-fav${active ? ' active' : ''}" data-action="toggle-favorite"
+    data-report="${esc(report.id)}" aria-pressed="${active}"
+    aria-label="${active ? 'Hapus dari favorit' : 'Tambah ke favorit'}">${active ? '\u2665' : '\u2661'}</button>`;
+}
+
+function navItem(report) {
+  return `<div class="nav-item">
+    <a class="nav-link" href="#/laporan/${esc(report.id)}" title="${esc(report.summary)}">
+      <span class="nav-link__dot"></span><span>${esc(report.title)}</span>
+    </a>
+    ${favoriteButton(report)}
+  </div>`;
+}
+
+function sidebarFavoriteMarkup() {
+  const favorites = favoriteReports();
+  if (!favorites.length) {
+    return `<p class="nav-section__title">Favorit</p>
+      <p class="nav-empty">Klik &#9825; pada laporan untuk menyimpan di sini.</p>`;
+  }
+
+  return `<p class="nav-section__title">Favorit</p>
+    <div class="nav-list">${favorites.map(navItem).join('')}</div>`;
+}
+
+function updateSidebarFavorites() {
+  const section = document.querySelector('.catalog-sidebar .nav-section[data-favorites]');
+  if (section) section.innerHTML = sidebarFavoriteMarkup();
+}
+
 function sidebarMarkup() {
   const groups = GROUPS.map((group) => {
     const items = REPORTS.filter((report) => report.group === group.id);
     if (!items.length) return '';
-
-    const links = items
-      .map(
-        (report) => `<a class="nav-link" href="#/laporan/${esc(report.id)}" title="${esc(report.summary)}">
-          <span class="nav-link__dot"></span><span>${esc(report.title)}</span>
-        </a>`
-      )
-      .join('');
 
     const active = state.group === group.id;
     return `<nav class="nav-group" aria-label="${esc(group.title)}">
@@ -555,23 +580,9 @@ function sidebarMarkup() {
         <span>${esc(group.title)}</span>
         <span class="nav-link__count">${items.length}</span>
       </button>
-      <div class="nav-group__items">${links}</div>
+      <div class="nav-group__items">${items.map(navItem).join('')}</div>
     </nav>`;
   }).join('');
-
-  const frequent = frequentReports(5);
-  const frequentMarkup = frequent.length
-    ? `<div class="nav-section">
-        <p class="nav-section__title">Sering dipakai</p>
-        <div class="nav-list">${frequent
-          .map(
-            (report) => `<a class="nav-link" href="#/laporan/${esc(report.id)}" title="${esc(report.summary)}">
-              <span class="nav-link__dot"></span><span>${esc(report.title)}</span>
-            </a>`
-          )
-          .join('')}</div>
-      </div>`
-    : '';
 
   return `<aside class="catalog-sidebar" aria-label="Navigasi laporan">
     <div class="catalog-brand">
@@ -581,10 +592,10 @@ function sidebarMarkup() {
     <button type="button" class="palette-trigger" data-action="open-palette">
       ${SVG_SEARCH}<span>Cari laporan…</span><kbd>&#8984;K</kbd>
     </button>
-    <button type="button" class="nav-link${state.group === 'semua' ? ' active' : ''}" data-action="select-group" data-group="semua">
-      ${SVG_GRID}<span>Semua laporan</span><span class="nav-link__count">${REPORTS.length}</span>
+    <button type="button" class="nav-link nav-link--all${state.group === 'semua' ? ' active' : ''}" data-action="select-group" data-group="semua">
+      <span>${SVG_GRID}</span><span>Semua laporan</span><span class="nav-link__count">${REPORTS.length}</span>
     </button>
-    ${frequentMarkup}
+    <div class="nav-section" data-favorites>${sidebarFavoriteMarkup()}</div>
     <div class="nav-section">${groups}</div>
   </aside>`;
 }
@@ -2192,9 +2203,6 @@ async function exportReport(reportId, buttonEl) {
 }
 
 document.addEventListener('click', (event) => {
-  const reportLink = event.target.closest('a[href^="#/laporan/"]');
-  if (reportLink) trackReportVisit(reportLink.getAttribute('href').replace('#/laporan/', ''));
-
   const trigger = event.target.closest('[data-action]');
   if (!trigger) return;
   const action = trigger.dataset.action;
@@ -2215,8 +2223,20 @@ document.addEventListener('click', (event) => {
     const report = reportById(trigger.dataset.report);
     if (!report) return;
     closePalette();
-    trackReportVisit(report.id);
     location.hash = `#/laporan/${report.id}`;
+  }
+  if (action === 'toggle-favorite') {
+    event.preventDefault();
+    event.stopPropagation();
+    const added = toggleFavorite(trigger.dataset.report);
+    updateResults();
+    document.querySelectorAll(`[data-action="toggle-favorite"][data-report="${trigger.dataset.report}"]`).forEach((button) => {
+      button.classList.toggle('active', added);
+      button.setAttribute('aria-pressed', String(added));
+      button.textContent = added ? '\u2665' : '\u2661';
+      button.setAttribute('aria-label', added ? 'Hapus dari favorit' : 'Tambah ke favorit');
+    });
+    updateSidebarFavorites();
   }
   if (action === 'open-connect') dialog.showModal();
   if (action === 'close-dialog') dialog.close();
@@ -2434,7 +2454,6 @@ document.addEventListener('keydown', (event) => {
     if (!report) return;
     event.preventDefault();
     closePalette();
-    trackReportVisit(report.id);
     location.hash = `#/laporan/${report.id}`;
   }
 });
