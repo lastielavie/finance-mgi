@@ -506,6 +506,72 @@
   flex-direction: column;
 }
 
+/* modal template Mflash Care */
+
+.bulk-transfer .care-modal-content {
+  width: 100%;
+  max-width: 620px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.bulk-transfer .care-note {
+  margin: 0 0 12px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.bulk-transfer .care-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.bulk-transfer .care-branches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 6px 16px;
+  max-height: 46vh;
+  overflow-y: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--r-md);
+  background: var(--input-bg);
+}
+
+.bulk-transfer .care-branch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.bulk-transfer .care-branch input {
+  margin: 0;
+  accent-color: var(--accent-color);
+}
+
+.bulk-transfer .care-branch__name {
+  flex: 1 1 auto;
+}
+
+.bulk-transfer .care-branch__code {
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.bulk-transfer .care-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 12px;
+}
+
 .bulk-transfer .results-area {
   background: var(--input-bg);
   border-top: 1px solid var(--border-color);

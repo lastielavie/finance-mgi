@@ -45,6 +45,12 @@ export const BELANJA_ACCOUNTS = [
   { "name": "Belanja MFlash Pejaten", "code": "9000009463" }
 ];
 
+// Rekening BSI yang dipakai template Mflash Care.
+export const CARE_ACCOUNTS = {
+  cadangan: { code: '6000003725', name: 'Cadangan Garansi' },
+  mmt: { code: '1210002223', name: 'Madinah Multimedia Telekomunikasi' }
+};
+
 export const SUPPLIER_ACCOUNTS = [
     { "name": "BROOKLYN KARYA SEJAHTERA", "code": "1980283611", "alias": "BROOKLYN" },
     { "name": "NEXLINK BERSAMA NUSANTAR", "code": "6590269962", "alias": "NEXLINK" },

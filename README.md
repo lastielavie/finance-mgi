@@ -52,7 +52,7 @@ npx vercel dev
 | `js/audit.js` | Halaman Audit Mutasi BSI: paste/unggah XLSX, CSV, DOCX, atau teks; tab periode, tanda QRIS/EDC/OPS/SETORAN, salin nilai, ekspor DOCX |
 | `js/refund.js`, `js/transaction-marker.js` | Refund Formatter dan Transaction Marker, dipindah dari Pandora tanpa helper `global/` |
 | `js/netzme.js`, `lib/xlsx-read.js` | Rekap Netzme dari XLSX dengan pembaca lokal (tanpa SheetJS/CDN) |
-| `js/bulk-transfer.js`, `js/bulk-data.js` | Bulk Transfer: grid transfer, template, autocomplete bank, ekspor TXT pipe-delimited 28 kolom |
+| `js/bulk-transfer.js`, `js/bulk-data.js` | Bulk Transfer: grid transfer, template (termasuk **Mflash Care** dengan pilihan cabang + simpan/muat), autocomplete bank, ekspor TXT pipe-delimited 28 kolom |
 | `js/recurring-journal.js`, `lib/recurring-core.js` | Jurnal berulang per akhir bulan, ekspor memakai `lib/journal-export.js` |
 | `js/slip-gaji.js`, `js/slip-logos.js` | Generator slip bagi hasil teknisi: PDF via `vendor/jspdf.umd.min.js`, ZIP via `lib/xlsx.js` |
 | `js/tool-shared.js`, `css/tool-shared.css` | Helper bersama tool port: clipboard, download, dan editor layar penuh |
@@ -778,6 +778,26 @@ Untuk mencoba dari terminal tanpa membuka dashboard:
 node --env-file=.env.local scripts/check-sales-return.mjs cimanggis MF-FP.0120
 node --env-file=.env.local scripts/check-sales-return.mjs cimanggis SRT.2026.11.00002 charField4
 ```
+
+## Bulk Transfer — template Mflash Care
+
+Template **Mflash Care** di menu Template tidak langsung menulis tabel. Saat
+dipilih, muncul dialog daftar cabang (`OPS_ACCOUNTS`) dengan checkbox, tombol
+**Pilih semua**, **Kosongkan**, **Simpan**, **Muat simpan**, dan **Jalankan**.
+Pilihan cabang disimpan di `localStorage` (`finance-mgi.bulk-care-branches`),
+jadi bisa dipakai ulang; hanya cabang yang dicentang yang diproses.
+
+Setiap cabang yang dipilih menghasilkan **3 baris** BSI (`Transfer Type: PB`,
+bank `BANK BSI` / `451`, `Subject: MFLASH CARE`, nominal dikosongkan untuk diisi
+kemudian):
+
+1. `cabang` → `6000003725` — Cadangan Garansi
+2. `cabang` → `1210002223` — Madinah Multimedia Telekomunikasi
+3. `1210002223 - Madinah Multimedia Telekomunikasi` → rekening cabang
+
+Rekening Cadangan Garansi dan MMT ada di `CARE_ACCOUNTS` (`js/bulk-data.js`).
+Template lain (`Top-up Sparepart`, `PB > MMT`, `Solution`, `Payroll`, supplier)
+tidak berubah.
 
 ## Gross Profit
 

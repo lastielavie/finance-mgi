@@ -14,6 +14,7 @@ import {
   OPS_ACCOUNTS,
   BELANJA_ACCOUNTS,
   SUPPLIER_ACCOUNTS,
+  CARE_ACCOUNTS,
   ONL_BANKS,
   SWIFT_BANKS
 } from './bulk-data.js';
@@ -151,6 +152,9 @@ export function renderBulkTransferPage(container) {
   on(els.resultModal, 'click', (event) => {
     if (event.target === els.resultModal) toggleResultModal();
   });
+  on(els.careModal, 'click', (event) => {
+    if (event.target === els.careModal) closeCareModal();
+  });
 
   onDocument('mousedown', handleDocumentMousedown);
   on(els.dataTableWrap, 'scroll', closeAllDropdowns);
@@ -270,6 +274,7 @@ function pageMarkup() {
               <div class="bulk-dd-menu" id="templateMenu">
                 ${templateItem('topup', 'Top-up Sparepart')}
                 ${templateItem('pb-mmt', 'PB &gt; MMT')}
+                ${templateItem('mflash-care', 'Mflash Care')}
                 ${templateItem('solution', 'Solution')}
                 ${templateItem('payroll', 'Payroll')}
                 ${SUPPLIER_ACCOUNTS.map((sup, idx) => templateItem('supplier', esc(sup.alias), idx)).join('')}
@@ -300,6 +305,29 @@ function pageMarkup() {
           </table>
         </div>
       </section>
+      <div id="careModal" class="modal-overlay care-modal">
+        <div class="card care-modal-content">
+          <div class="card-head">
+            <span class="card-title">Mflash Care — pilih cabang</span>
+            <div class="toolbar">
+              <button class="btn btn-ghost" type="button" data-action="close-care">Close</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <p class="care-note">Tiap cabang yang dipilih menghasilkan 3 transaksi: cabang &gt; Cadangan Garansi, cabang &gt; MMT, dan MMT &gt; cabang.</p>
+            <div class="care-toolbar" role="toolbar" aria-label="Pilihan cabang Mflash Care">
+              <button class="btn btn-ghost" type="button" data-action="care-select-all">Pilih semua</button>
+              <button class="btn btn-ghost" type="button" data-action="care-clear">Kosongkan</button>
+              <button class="btn btn-ghost" type="button" data-action="care-save">Simpan</button>
+              <button class="btn btn-ghost" type="button" data-action="care-load">Muat simpan</button>
+            </div>
+            <div id="careBranches" class="care-branches"></div>
+            <div class="care-footer">
+              <button class="btn btn-primary" type="button" data-action="care-apply">Jalankan</button>
+            </div>
+          </div>
+        </div>
+      </div>
       <div id="resultModal" class="modal-overlay">
         <div class="card result-modal-content">
           <div class="card-head">
@@ -325,6 +353,7 @@ function pageMarkup() {
 const TEMPLATES = {
   topup: () => applyTemplateTopup(),
   'pb-mmt': () => applyTemplatePBMmt(),
+  'mflash-care': () => openCareModal(),
   solution: () => applyTemplateSolution(),
   payroll: () => applyTemplatePayroll(),
   supplier: (idx) => applyTemplateSupplier(idx)
@@ -339,6 +368,18 @@ function handleActionClick(event) {
     els.templateMenu.classList.toggle('open');
   } else if (action === 'toggle-result') {
     toggleResultModal();
+  } else if (action === 'close-care') {
+    closeCareModal();
+  } else if (action === 'care-select-all') {
+    setCareSelection(OPS_ACCOUNTS.map((ops) => ops.code));
+  } else if (action === 'care-clear') {
+    setCareSelection([]);
+  } else if (action === 'care-save') {
+    saveCareSelection(trigger);
+  } else if (action === 'care-load') {
+    loadCareSelection(trigger);
+  } else if (action === 'care-apply') {
+    applyCareSelection(trigger);
   } else if (action === 'template') {
     TEMPLATES[trigger.dataset.template]?.(Number(trigger.dataset.idx || 0));
     els.templateMenu.classList.remove('open');
@@ -1024,6 +1065,127 @@ function simpleTemplate(destAccount, destName) {
 
 function applyTemplatePBMmt() {
   simpleTemplate('1210002223', 'Madinah Multimedia Telekomunikasi');
+}
+
+/* ---------- template Mflash Care ---------- */
+
+const CARE_PREF_KEY = 'finance-mgi.bulk-care-branches';
+
+function readCarePref() {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(CARE_PREF_KEY) ?? 'null');
+    return Array.isArray(parsed) ? parsed.map(String) : null;
+  } catch {
+    return null;
+  }
+}
+
+function setCareSelection(codes) {
+  const wanted = new Set(codes);
+  for (const input of els.careBranches?.querySelectorAll('input[type="checkbox"]') ?? []) {
+    input.checked = wanted.has(input.value);
+  }
+}
+
+function checkedCareCodes() {
+  return Array.from(els.careBranches?.querySelectorAll('input[type="checkbox"]:checked') ?? []).map(
+    (input) => input.value
+  );
+}
+
+function openCareModal() {
+  if (!OPS_ACCOUNTS?.length || !CARE_ACCOUNTS) {
+    alert('Data akun cabang atau rekening Mflash Care tidak ditemukan');
+    return;
+  }
+
+  const initial = readCarePref() ?? OPS_ACCOUNTS.map((ops) => ops.code);
+  els.careBranches.innerHTML = OPS_ACCOUNTS.map(
+    (ops) => `<label class="care-branch">
+      <input type="checkbox" value="${esc(ops.code)}"${initial.includes(ops.code) ? ' checked' : ''}>
+      <span class="care-branch__name">${esc(ops.name)}</span>
+      <span class="care-branch__code">${esc(ops.code)}</span>
+    </label>`
+  ).join('');
+
+  els.careModal.classList.add('open');
+}
+
+function closeCareModal() {
+  els.careModal?.classList.remove('open');
+}
+
+function saveCareSelection(button) {
+  try {
+    window.localStorage.setItem(CARE_PREF_KEY, JSON.stringify(checkedCareCodes()));
+    showActionSuccess(button);
+  } catch {
+    alert('Pilihan cabang tidak bisa disimpan di browser ini.');
+  }
+}
+
+function loadCareSelection(button) {
+  const saved = readCarePref();
+  if (!saved) {
+    alert('Belum ada pilihan cabang yang disimpan.');
+    return;
+  }
+  setCareSelection(saved);
+  showActionSuccess(button);
+}
+
+function applyCareSelection(button) {
+  const codes = checkedCareCodes();
+  if (!codes.length) {
+    alert('Pilih minimal satu cabang.');
+    return;
+  }
+
+  const selected = OPS_ACCOUNTS.filter((ops) => codes.includes(ops.code));
+  const cadangan = CARE_ACCOUNTS.cadangan;
+  const mmt = CARE_ACCOUNTS.mmt;
+  const mmtSource = `${mmt.code} - ${mmt.name}`;
+
+  rows = [];
+  rowCounter = 0;
+
+  for (const ops of selected) {
+    const cabangSource = `${ops.code} - ${ops.name}`;
+
+    const add = (destination, beneficiary) => {
+      rowCounter += 1;
+      rows.push({
+        id: rowCounter,
+        subject: 'MFLASH CARE',
+        type: 'PB',
+        srcAcct: cabangSource,
+        dest: destination,
+        benefName: beneficiary,
+        bankName: 'BANK BSI',
+        bankCode: '451'
+      });
+    };
+
+    add(cadangan.code, cadangan.name);
+    add(mmt.code, mmt.name);
+
+    rowCounter += 1;
+    rows.push({
+      id: rowCounter,
+      subject: 'MFLASH CARE',
+      type: 'PB',
+      srcAcct: mmtSource,
+      dest: ops.code,
+      benefName: ops.name,
+      bankName: 'BANK BSI',
+      bankCode: '451'
+    });
+  }
+
+  closeCareModal();
+  renderTable();
+  refreshResults();
+  showActionSuccess(button);
 }
 
 function applyTemplateSolution() {
