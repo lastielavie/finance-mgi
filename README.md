@@ -795,9 +795,15 @@ kemudian):
 2. `cabang` → `1210002223` — Madinah Multimedia Telekomunikasi
 3. `1210002223 - Madinah Multimedia Telekomunikasi` → rekening cabang
 
+Setelah dijalankan, tabel transaksi menampilkan **tab per cabang** (3 baris per
+tab). Tab hanya memfilter tampilan; `buildResultLines()` tetap membaca seluruh
+`rows` memakai nilai state sebagai fallback untuk baris di tab lain, jadi
+**hasil unduhan tetap satu file TXT** berisi semua cabang. Tombol **Jalankan**
+kini berada di dalam kartu dialog (daftar cabang saja yang digulir).
+
 Rekening Cadangan Garansi dan MMT ada di `CARE_ACCOUNTS` (`js/bulk-data.js`).
 Template lain (`Top-up Sparepart`, `PB > MMT`, `Solution`, `Payroll`, supplier)
-tidak berubah.
+tidak berubah dan tetap menampilkan satu tabel tanpa tab.
 
 ## Gross Profit
 

@@ -28,6 +28,8 @@ const timers = new Set();
 
 let rows = [];
 let rowCounter = 0;
+let branchTabs = [];
+let activeBranch = '';
 let openDropdownOnFocus = false;
 
 let fillActive = false;
@@ -221,6 +223,8 @@ export function disposeBulkTransferPage() {
   els = {};
   rows = [];
   rowCounter = 0;
+  branchTabs = [];
+  activeBranch = '';
   openDropdownOnFocus = false;
   fillActive = false;
   fillField = null;
@@ -286,6 +290,7 @@ function pageMarkup() {
             <button class="btn btn-primary" type="button" data-action="add-row">${SVG_ADD} Add Row</button>
           </div>
         </div>
+        <div id="branchTabs" class="branch-tabs" role="tablist" aria-label="Cabang" hidden></div>
         <div class="table-wrap" id="dataTableWrap" hidden>
           <table id="dataTable">
             <thead>
@@ -380,6 +385,10 @@ function handleActionClick(event) {
     loadCareSelection(trigger);
   } else if (action === 'care-apply') {
     applyCareSelection(trigger);
+  } else if (action === 'branch-tab') {
+    activeBranch = String(trigger.dataset.code ?? '');
+    renderBranchTabs();
+    renderTable();
   } else if (action === 'template') {
     TEMPLATES[trigger.dataset.template]?.(Number(trigger.dataset.idx || 0));
     els.templateMenu.classList.remove('open');
@@ -515,10 +524,35 @@ function handlePaste(event) {
 
 /* ---------- tabel & baris ---------- */
 
+function clearBranchTabs() {
+  branchTabs = [];
+  activeBranch = '';
+  if (els.branchTabs) {
+    els.branchTabs.hidden = true;
+    els.branchTabs.innerHTML = '';
+  }
+}
+
+function renderBranchTabs() {
+  const wrap = els.branchTabs;
+  if (!wrap) return;
+  wrap.hidden = branchTabs.length === 0;
+  wrap.innerHTML = branchTabs
+    .map(
+      (tab) => `<button type="button" class="branch-tab${tab.code === activeBranch ? ' active' : ''}"
+        data-action="branch-tab" data-code="${esc(tab.code)}" role="tab"
+        aria-selected="${tab.code === activeBranch}">
+        ${esc(tab.name)} <small>${esc(tab.code)}</small>
+      </button>`
+    )
+    .join('');
+}
+
 function resetTable(button) {
   if (rows.length === 0) return;
   rows = [];
   rowCounter = 0;
+  clearBranchTabs();
   renderTable();
   refreshResults();
   showActionSuccess(button);
@@ -536,7 +570,7 @@ function batchAddRows(n) {
 function addRow(data = {}) {
   rowCounter++;
   const id = rowCounter;
-  rows.push({ id, ...data });
+  rows.push({ id, ...(activeBranch ? { group: activeBranch } : {}), ...data });
   renderTable();
   refreshResults();
 }
@@ -581,6 +615,8 @@ function renderTable() {
   if (rows.length === 0) return;
 
   rows.forEach((row, idx) => {
+    if (activeBranch && row.group !== activeBranch) return;
+
     const tr = document.createElement('tr');
     tr.setAttribute('data-id', row.id);
 
@@ -685,7 +721,7 @@ function onTypeChange(id) {
 function syncRowData(id) {
   const data = getRowData(id);
   const idx = rows.findIndex((row) => row.id === id);
-  if (idx > -1) rows[idx] = { id, ...data };
+  if (idx > -1) rows[idx] = { ...rows[idx], ...data };
 }
 
 /* ---------- dropdown bank / akun operasional ---------- */
@@ -904,25 +940,25 @@ function buildResultLines() {
   const date = dateVal || '';
 
   const allRows = rows.map((r, idx) => {
+    // Baris di tab lain tidak punya DOM, jadi nilainya diambil dari state rows.
     const dom = rowEl(r.id);
-    if (!dom) return null;
-    const rawSrcAcct = dom.querySelector('[data-f="srcAcct"]')?.value || '';
-    const srcAcct = rawSrcAcct.split(' - ')[0].trim();
-    const rawAmount = (dom.querySelector('[data-f="amount"]')?.value || '').replace(/\./g, '');
+    const value = (field) => dom?.querySelector(`[data-f="${field}"]`)?.value ?? r[field] ?? '';
+    const srcAcct = value('srcAcct').split(' - ')[0].trim();
+    const rawAmount = value('amount').replace(/\./g, '');
     if (!srcAcct && !rawAmount) return null;
     return {
       no: idx + 1,
-      subject: (dom.querySelector('[data-f="subject"]')?.value || '').substring(0, 50),
-      type: dom.querySelector('[data-f="type"]')?.value || '',
+      subject: value('subject').substring(0, 50),
+      type: value('type'),
       srcAcct,
       srcCcy: 'IDR',
-      dest: dom.querySelector('[data-f="dest"]')?.value || '',
+      dest: value('dest'),
       benefType: 'BENEFICIARY ACCOUNT',
-      benefName: dom.querySelector('[data-f="benefName"]')?.value || '',
+      benefName: value('benefName'),
       creditCcy: 'IDR',
       amount: rawAmount,
-      bankName: dom.querySelector('[data-f="bankName"]')?.value || '',
-      bankCode: dom.querySelector('[data-f="bankCode"]')?.value || '',
+      bankName: value('bankName'),
+      bankCode: value('bankCode'),
       city: 'JAKARTA',
       citizenship: 'R',
       nationality: 'W',
@@ -1011,6 +1047,7 @@ function applyTemplateTopup() {
 
   rows = [];
   rowCounter = 0;
+  clearBranchTabs();
 
   const count = Math.min(OPS_ACCOUNTS.length, BELANJA_ACCOUNTS.length);
   for (let i = 0; i < count; i++) {
@@ -1043,6 +1080,7 @@ function simpleTemplate(destAccount, destName) {
 
   rows = [];
   rowCounter = 0;
+  clearBranchTabs();
 
   OPS_ACCOUNTS.forEach((ops) => {
     rowCounter++;
@@ -1149,6 +1187,9 @@ function applyCareSelection(button) {
   rows = [];
   rowCounter = 0;
 
+  branchTabs = selected.map((ops) => ({ code: ops.code, name: ops.name }));
+  activeBranch = branchTabs[0]?.code ?? '';
+
   for (const ops of selected) {
     const cabangSource = `${ops.code} - ${ops.name}`;
 
@@ -1156,6 +1197,7 @@ function applyCareSelection(button) {
       rowCounter += 1;
       rows.push({
         id: rowCounter,
+        group: ops.code,
         subject: 'MFLASH CARE',
         type: 'PB',
         srcAcct: cabangSource,
@@ -1172,6 +1214,7 @@ function applyCareSelection(button) {
     rowCounter += 1;
     rows.push({
       id: rowCounter,
+      group: ops.code,
       subject: 'MFLASH CARE',
       type: 'PB',
       srcAcct: mmtSource,
@@ -1183,6 +1226,7 @@ function applyCareSelection(button) {
   }
 
   closeCareModal();
+  renderBranchTabs();
   renderTable();
   refreshResults();
   showActionSuccess(button);
@@ -1204,6 +1248,7 @@ function applyTemplateSupplier(idx) {
 
   rows = [];
   rowCounter = 0;
+  clearBranchTabs();
 
   const supplier = SUPPLIER_ACCOUNTS[idx];
 

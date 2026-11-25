@@ -514,6 +514,19 @@
   max-height: 85vh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+}
+
+.bulk-transfer .care-modal-content .card-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.bulk-transfer .care-modal-content .care-branches {
+  flex: 1 1 auto;
+  min-height: 120px;
 }
 
 .bulk-transfer .care-note {
@@ -569,7 +582,49 @@
 .bulk-transfer .care-footer {
   display: flex;
   justify-content: flex-end;
+  flex: 0 0 auto;
   padding-top: 12px;
+}
+
+/* tab per cabang pada tabel transaksi */
+
+.bulk-transfer .branch-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 12px 20px 0;
+}
+
+.bulk-transfer .branch-tab {
+  border: 1px solid var(--border-color);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text-main);
+  padding: 7px 12px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.bulk-transfer .branch-tab small {
+  margin-left: 6px;
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: 10.5px;
+}
+
+.bulk-transfer .branch-tab:hover {
+  border-color: var(--accent-color);
+}
+
+.bulk-transfer .branch-tab.active {
+  border-color: var(--accent-color);
+  background: var(--accent-color);
+  color: var(--accent-contrast);
+}
+
+.bulk-transfer .branch-tab.active small {
+  color: inherit;
+  opacity: 0.8;
 }
 
 .bulk-transfer .results-area {
