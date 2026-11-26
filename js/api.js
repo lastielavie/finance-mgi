@@ -172,7 +172,11 @@ export async function fetchInvoice(branchId, number) {
   };
 }
 
-export async function fetchSalesReturn(branchId, number, { technicianField = '', debug = false } = {}) {
+export async function fetchSalesReturn(
+  branchId,
+  number,
+  { technicianField = '', debug = false, resetTechnician = false } = {}
+) {
   if (!connection.configured || !connection.baseUrl) {
     throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
   }
@@ -187,6 +191,7 @@ export async function fetchSalesReturn(branchId, number, { technicianField = '',
   });
   if (technicianField) params.set('technicianField', technicianField);
   if (debug) params.set('debug', '1');
+  if (resetTechnician) params.set('resetTechnicianField', '1');
 
   const response = await fetch(`${connection.baseUrl}/report?${params}`, {
     headers: { Accept: 'application/json' }

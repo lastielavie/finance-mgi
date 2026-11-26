@@ -12,6 +12,7 @@ let els = {};
 let controller = null;
 let lastPayload = null;
 let runId = 0;
+let resetRequested = false;
 
 export function renderSalesReturnPage(container) {
   disposeSalesReturnPage();
@@ -30,6 +31,11 @@ export function renderSalesReturnPage(container) {
     if (!text) return;
     copyToClipboard(text);
     flashSuccess(els.btnCopy);
+  });
+  on(els.btnResetField, 'click', () => {
+    els.technicianField.value = '';
+    resetRequested = true;
+    run();
   });
 
   loadBranches();
@@ -93,6 +99,8 @@ async function run(event) {
   const numbers = parseNumbers(els.numbers?.value);
   const technicianField = String(els.technicianField?.value ?? '').trim();
   const debug = Boolean(els.debug?.checked);
+  const pendingReset = resetRequested;
+  resetRequested = false;
 
   if (!branch || !numbers.length) {
     showMessage('Pilih cabang dan isi minimal satu nomor retur / nomor faktur.', 'warn');
@@ -117,7 +125,11 @@ async function run(event) {
   lastPayload = null;
 
   try {
-    const payload = await fetchSalesReturn(branch, numbers, { technicianField, debug });
+    const payload = await fetchSalesReturn(branch, numbers, {
+      technicianField,
+      debug,
+      resetTechnician: pendingReset
+    });
     if (currentRun !== runId) return;
 
     lastPayload = payload;
@@ -362,13 +374,14 @@ function pageMarkup() {
               <span>Field teknisi <small>(opsional)</small></span>
               <input id="technicianField" class="sr-input" type="text" autocomplete="off" placeholder="charField3">
             </label>
+            <button id="btnResetField" class="btn btn--quiet btn--small" type="button">Reset ke otomatis</button>
             <label class="sr-check">
               <input id="debug" type="checkbox"> Sertakan data mentah
             </label>
             <p class="sr-form__help">
-              Kosongkan saja. Sistem mencari sendiri field teknisi tiap cabang pada pemakaian pertama, lalu
-              menyimpannya di database supaya tidak menebak ulang. Isi manual hanya kalau hasil deteksi salah,
-              misalnya <code>charField4</code>.
+              Kosongkan saja: sistem memakai <code>charField3</code> bila terisi, atau mencari field teknisi
+              per transaksi. Hanya pilihan manual yang disimpan untuk cabang ini. Kalau hasilnya salah,
+              isi field yang benar lalu klik <strong>Tarik data</strong>, atau klik <strong>Reset ke otomatis</strong>.
             </p>
           </div>
         </form>

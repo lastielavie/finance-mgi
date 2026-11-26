@@ -767,15 +767,19 @@ sebagai pengganti, karena item "PENGIRIMAN PESANAN" juga bertipe SERVICE tetapi
 kategorinya bukan JASA. Nama item tidak pernah dipakai untuk menebak kategori.
 
 Nama teknisi dibaca dari faktur yang tersisip di `sales-return/detail.do`. Karena
-API Accurate tidak mengekspos label custom field (cuma `charField1..10`), field
-tiap cabang **dipelajari otomatis pada pemakaian pertama**: nilai yang bentuknya
-seperti nama orang dipilih, lalu disimpan ke tabel `technician_field_map` di Neon
-(atau cache memori bila `DATABASE_URL` belum ada). Pemakaian berikutnya langsung
-memakai field tersimpan. Urutan keputusannya: parameter `technicianField` (kolom
-"Field teknisi" di halaman — juga menyimpan pilihan manual) → field tersimpan →
+API Accurate tidak mengekspos label custom field (cuma `charField1..10`), urutan
+keputusannya: parameter `technicianField` (kolom "Field teknisi" di halaman) →
+**cuma pilihan manual** yang tersimpan di tabel `technician_field_map` →
 `ACCURATE_TECHNICIAN_FIELD_<SLUG>` / `ACCURATE_TECHNICIAN_FIELD` / `charField3`
-yang memang terisi → deteksi otomatis. Catatan berbentuk `Teknisi: Nama` tetap
-jadi fallback terakhir.
+yang memang terisi → deteksi otomatis per transaksi. Catatan berbentuk
+`Teknisi: Nama` tetap jadi fallback terakhir.
+
+Deteksi otomatis **sengaja tidak disimpan**: satu faktur bisa kosong di
+`charField3` sehingga deteksi memilih field kasir, lalu field itu salah dipakai
+untuk semua faktur cabang (kasus `charField4` di Cimanggis). Baris lama dengan
+`source = auto/default` otomatis diabaikan. Tombol **Reset ke otomatis** di
+halaman mengirim `resetTechnicianField=1` untuk menghapus override manual cabang
+tersebut; setelah itu `MF-FP.0120` kembali memakai `charField3` (teknisi asli).
 
 Respons satu nomor berisi `invoice` (nomor, pelanggan, tanggal, teknisi),
 `returns`, `items` (hanya jasa, lengkap dengan nomor retur asal), `total`, dan

@@ -16,7 +16,7 @@ import {
   fetchInvoiceRaw,
   toSalesReturnResult
 } from '../lib/sales-return.js';
-import { resolveTechnicianField } from '../lib/technician-field.js';
+import { resolveTechnicianField, forgetTechnicianField } from '../lib/technician-field.js';
 import { requireSession } from '../lib/auth.js';
 
 const FANOUT_LIMIT = 4;
@@ -281,6 +281,7 @@ async function handleSalesReturn(req, res) {
   const numbers = parseSalesReturnNumbers(req);
   const technicianField = String(req.query.technicianField ?? '').trim();
   const debug = String(req.query.debug ?? '').toLowerCase() === '1';
+  const resetTechnician = String(req.query.resetTechnicianField ?? '').toLowerCase() === '1';
 
   if (!branch || !numbers.length) {
     res.status(400).json({
@@ -300,6 +301,7 @@ async function handleSalesReturn(req, res) {
 
   try {
     const session = await getSession(branch);
+    if (resetTechnician) await forgetTechnicianField(branch);
     const results = [];
 
     // Berurutan: throttle di lib/accurate sudah mengatur jarak antar request,

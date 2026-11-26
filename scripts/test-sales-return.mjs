@@ -12,7 +12,8 @@ import {
 import { parseSalesReturnNumbers } from '../api/report.js';
 import {
   detectTechnicianField,
-  resolveTechnicianField
+  resolveTechnicianField,
+  forgetTechnicianField
 } from '../lib/technician-field.js';
 
 const invoice = {
@@ -100,6 +101,24 @@ test('resolveTechnicianField mengingat pilihan manual per cabang', async () => {
 
   const second = await resolveTechnicianField(branch, invoice, '');
   assert.equal(second.field, 'charField4');
+});
+
+test('deteksi otomatis tidak dipersisten antar transaksi', async () => {
+  const branch = `auto-${Date.now()}`;
+  const first = await resolveTechnicianField(branch, { charField3: 'Didi Siswandi', charField4: 'Raffi Al Khafidh' }, '');
+  assert.equal(first.field, 'charField3');
+
+  const second = await resolveTechnicianField(branch, { charField4: 'Raffi Al Khafidh' }, '');
+  assert.equal(second.field, 'charField4');
+});
+
+test('reset menghapus pilihan manual per cabang', async () => {
+  const branch = `reset-${Date.now()}`;
+  await resolveTechnicianField(branch, { charField3: 'Didi Siswandi', charField4: 'Raffi Al Khafidh' }, 'charField4');
+  await forgetTechnicianField(branch);
+
+  const after = await resolveTechnicianField(branch, { charField3: 'Didi Siswandi', charField4: 'Raffi Al Khafidh' }, '');
+  assert.equal(after.field, 'charField3');
 });
 
 test('isJasaItem hanya memakai Kategori Barang dari master', () => {
