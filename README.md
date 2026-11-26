@@ -852,15 +852,17 @@ lebih panjang ditolak dengan `DATE_RANGE_TOO_LARGE`. Unduhan XLSX berisi **dua
 sheet**, keduanya memuat Gross dan Profit:
 
 1. `Detail per Tanggal` — baris 1 berisi nomor tanggal yang **di-merge** menutupi
-   pasangan kolom gross/profit, baris 2 kosong, baris 3 header
+   pasangan kolom gross/profit dengan band hijau muda, baris 2 header gelap
    `No | cabang | gross | profit | gross | profit | …` (satu pasangan kolom per
-   tanggal), lalu satu baris per cabang. Lebar kolom dihitung dari isi angka
-   supaya tidak muncul `#######`.
-2. `Total` — keterangan `range date (1-25)` di atas header `No | cabang | gross |
-   profit`, berisi total Gross/Profit per cabang selama seluruh tanggal terpilih.
+   tanggal), lalu satu baris per cabang dengan latar zebra abu muda. Lebar kolom
+   dihitung dari isi angka supaya tidak muncul `#######`.
+2. `Total` — keterangan `range date (1-25)` di band hijau di atas header `No |
+   cabang | gross | profit`, berisi total Gross/Profit per cabang selama seluruh
+   tanggal terpilih.
 
-Nominal dua desimal (`#,##0.00`). Sel yang tidak ada transaksi dikosongkan,
-bukan diisi nol.
+Urutan baris cabang mengikuti urutan daftar cabang (`ACCURATE_BRANCHES`), dengan
+**Klender** selalu di baris pertama. Nominal dua desimal (`#,##0.00`). Sel yang
+tidak ada transaksi dikosongkan, bukan diisi nol.
 
 Pilihan cabang bisa disimpan dan dimuat kembali lewat tombol **Simpan** /
 **Muat tersimpan**, sama seperti laporan lain. Cabang tanpa kredensial dilewati

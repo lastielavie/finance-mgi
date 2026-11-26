@@ -145,10 +145,10 @@ test('workbook Gross Profit: sheet 1 rincian per tanggal, sheet 2 total range', 
   assert.match(workbook, /name="Total"/);
   assert.equal(files.has('xl/worksheets/sheet2.xml'), true);
 
-  // Sheet 1: baris 1 nomor tanggal di C1/E1, baris 2 kosong, baris 3 header.
-  assert.match(grossSheet, /<c r="C1"[^>]*><is><t[^>]*>18<\/t>/);
-  assert.match(grossSheet, /<c r="E1"[^>]*><is><t[^>]*>19<\/t>/);
-  assert.match(grossSheet, /<row r="2"\/>/);
+  // Sheet 1: baris 1 nomor tanggal di C1/E1 (band hijau), baris 2 header.
+  assert.match(grossSheet, /<c r="C1" s="49"[^>]*><is><t[^>]*>18<\/t>/);
+  assert.match(grossSheet, /<c r="E1" s="49"[^>]*><is><t[^>]*>19<\/t>/);
+  assert.match(grossSheet, /<row r="2" ht="20" customHeight="1">/);
   // Nomor tanggal di-merge menutupi pasangan kolom gross/profit.
   assert.match(
     grossSheet,
@@ -168,12 +168,40 @@ test('workbook Gross Profit: sheet 1 rincian per tanggal, sheet 2 total range', 
   assert.match(grossSheet, /<v>750000<\/v>/);
   assert.match(grossSheet, /<v>-1500.5<\/v>/);
   assert.doesNotMatch(grossSheet, /TOTAL/); // rincian tidak punya baris total
+  // Baris kedua (indeks 1) diberi latar zebra: teks 50, nomor 52, uang 51.
+  assert.match(grossSheet, /<c r="A4" s="52"><v>2<\/v><\/c>/);
+  assert.match(grossSheet, /<c r="B4" s="50"[^>]*><is><t[^>]*>MGI LIMA<\/t>/);
 
-  // Sheet 2: keterangan range di C2, header No/cabang/gross/profit, total per cabang.
-  assert.match(profitSheet, /<c r="C2"[^>]*><is><t[^>]*>range date \(18-19\)<\/t>/);
+  // Sheet 2: keterangan range di A1 (merge A1:D1), header No/cabang/gross/profit.
+  assert.match(profitSheet, /<c r="A1" s="49"[^>]*><is><t[^>]*>range date \(18-19\)<\/t>/);
+  assert.match(profitSheet, /<mergeCells count="1"><mergeCell ref="A1:D1"\/><\/mergeCells>/);
   assert.match(profitSheet, /<v>3761000<\/v>/); // gross Cimanggis untuk seluruh range
   assert.match(profitSheet, /<v>3018418.29<\/v>/); // profit Cimanggis
   assert.match(profitSheet, /<v>-1500.5<\/v>/); // profit MGI LIMA
+});
+
+test('workbook Gross Profit menaruh Klender di baris pertama', async () => {
+  const bytes = await buildGrossProfitWorkbook([
+    {
+      date: '2026-11-18',
+      rows: [
+        { branch: 'MFlash Ceger', gross: 1, profit: 1 },
+        { branch: 'MFlash Klender', gross: 2, profit: 2 },
+        { branch: 'MFlash Bintara', gross: 3, profit: 3 }
+      ]
+    }
+  ]);
+  const files = readZip(bytes);
+  const sheet = files.get('xl/worksheets/sheet1.xml')?.text ?? '';
+  const order = ['MFlash Klender', 'MFlash Ceger', 'MFlash Bintara'].map((name) =>
+    sheet.indexOf(`>${name}<`)
+  );
+
+  assert.ok(order.every((position) => position >= 0), 'nama cabang tidak ditemukan');
+  assert.ok(
+    order[0] < order[1] && order[1] < order[2],
+    `urutan cabang salah: ${order.join(', ')}`
+  );
 });
 
 test('workbook Gross Profit melewati tanggal tanpa baris', async () => {
