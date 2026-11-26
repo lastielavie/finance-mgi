@@ -141,7 +141,7 @@ test('workbook Gross Profit menggabung semua tanggal di sheet pertama', async ()
   const workbook = files.get('xl/workbook.xml')?.text ?? '';
 
   assert.match(workbook, /name="Gross Profit"/);
-  assert.match(workbook, /name="Total Gross Profit"/);
+  assert.match(workbook, /name="Total per Cabang"/);
   assert.doesNotMatch(workbook, /name="2026-11-18"/);
   assert.equal(files.has('xl/worksheets/sheet2.xml'), true);
 
@@ -165,14 +165,17 @@ test('workbook Gross Profit menggabung semua tanggal di sheet pertama', async ()
   assert.match(sheet, /s="41" t="inlineStr"/);
 
   const totalSheet = files.get('xl/worksheets/sheet2.xml')?.text ?? '';
-  for (const header of ['Tanggal', 'Gross', 'Profit']) {
+  for (const header of ['Cabang', 'Gross', 'Profit']) {
     assert.match(totalSheet, new RegExp(`>${header}<`));
   }
-  assert.match(totalSheet, />2026-11-18</);
-  assert.match(totalSheet, />2026-11-19</);
+  assert.match(totalSheet, />MFlash Cimanggis</);
+  assert.match(totalSheet, />MGI LIMA</);
   assert.match(totalSheet, />TOTAL</);
-  assert.match(totalSheet, /<v>3761000<\/v>/); // 2761000 + 1000000
-  assert.match(totalSheet, /<v>3016917.79<\/v>/); // 2268418.29 - 1500.5 + 750000
+  assert.match(totalSheet, /<v>3761000<\/v>/); // Cimanggis: 2761000 + 1000000
+  assert.match(totalSheet, /<v>3018418.29<\/v>/); // Cimanggis: 2268418.29 + 750000
+  assert.match(totalSheet, /<v>-1500.5<\/v>/); // MGI LIMA
+  assert.match(totalSheet, /<v>3016917.79<\/v>/); // TOTAL: 3018418.29 - 1500.5
+  assert.doesNotMatch(totalSheet, />2026-11-18</);
 });
 
 test('workbook Gross Profit melewati tanggal tanpa baris', async () => {

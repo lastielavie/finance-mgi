@@ -854,8 +854,8 @@ sheet**:
 1. `Gross Profit` — semua tanggal dengan kolom Tanggal/Cabang/Gross/Profit dan
    nominal dua desimal (`#,##0.00`). Baris tiap tanggal diberi blok warna kalem
    yang berurutan supaya mudah dibedakan.
-2. `Total Gross Profit` — total Gross/Profit **per tanggal** dan satu baris
-   **TOTAL** untuk seluruh rentang tanggal yang dipilih.
+2. `Total per Cabang` — total Gross/Profit **per cabang** selama seluruh rentang
+   tanggal yang dipilih, plus satu baris **TOTAL** untuk semua cabang.
 
 Pilihan cabang bisa disimpan dan dimuat kembali lewat tombol **Simpan** /
 **Muat tersimpan**, sama seperti laporan lain. Cabang tanpa kredensial dilewati
