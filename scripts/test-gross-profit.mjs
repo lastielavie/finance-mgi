@@ -121,7 +121,7 @@ test('grossProfitFileName memakai cabang atau semua-cabang', () => {
   );
 });
 
-test('workbook Gross Profit memakai pivot cabang x tanggal di dua sheet', async () => {
+test('workbook Gross Profit: sheet 1 rincian per tanggal, sheet 2 total range', async () => {
   const bytes = await buildGrossProfitWorkbook([
     {
       date: '2026-11-18',
@@ -141,39 +141,31 @@ test('workbook Gross Profit memakai pivot cabang x tanggal di dua sheet', async 
   const profitSheet = files.get('xl/worksheets/sheet2.xml')?.text ?? '';
   const workbook = files.get('xl/workbook.xml')?.text ?? '';
 
-  assert.match(workbook, /name="Gross"/);
-  assert.match(workbook, /name="Profit"/);
+  assert.match(workbook, /name="Detail per Tanggal"/);
+  assert.match(workbook, /name="Total"/);
   assert.equal(files.has('xl/worksheets/sheet2.xml'), true);
 
-  // Baris pertama tiap sheet adalah judul metrik, baru header tanggal di bawahnya.
-  assert.match(grossSheet, /<row r="1" ht="24" customHeight="1"><c r="A1"[^>]*>[\s\S]*?>Gross</);
-  assert.match(profitSheet, /<row r="1" ht="24" customHeight="1"><c r="A1"[^>]*>[\s\S]*?>Profit</);
-  assert.match(grossSheet, /s="8"\/>/); // banner judul menutup seluruh kolom
-
-  // Header: Cabang | tanggal | tanggal | TOTAL.
-  for (const header of ['Cabang', '2026-11-18', '2026-11-19', 'TOTAL']) {
+  // Sheet 1: baris 1 nomor tanggal di C1/E1, baris 2 kosong, baris 3 header.
+  assert.match(grossSheet, /<c r="C1"[^>]*><is><t[^>]*>18<\/t>/);
+  assert.match(grossSheet, /<c r="E1"[^>]*><is><t[^>]*>19<\/t>/);
+  assert.match(grossSheet, /<row r="2"\/>/);
+  for (const header of ['No', 'cabang', 'gross', 'profit']) {
     assert.match(grossSheet, new RegExp(`>${header}<`));
   }
   assert.match(grossSheet, />MFlash Cimanggis</);
   assert.match(grossSheet, />MGI LIMA</);
   assert.match(grossSheet, /<v>2761000<\/v>/);
+  assert.match(grossSheet, /<v>2268418.29<\/v>/);
   assert.match(grossSheet, /<v>1000000<\/v>/);
-  assert.match(grossSheet, /<v>3761000<\/v>/); // total Cimanggis + kolom TOTAL tanggal
-  assert.doesNotMatch(grossSheet, /<v>2268418.29<\/v>/); // Profit tidak ikut di sheet Gross
+  assert.match(grossSheet, /<v>750000<\/v>/);
+  assert.match(grossSheet, /<v>-1500.5<\/v>/);
+  assert.doesNotMatch(grossSheet, /TOTAL/); // rincian tidak punya baris total
 
-  // Sheet Profit memakai layout yang sama dengan nilai profit.
-  for (const header of ['Cabang', '2026-11-18', '2026-11-19', 'TOTAL']) {
-    assert.match(profitSheet, new RegExp(`>${header}<`));
-  }
-  assert.match(profitSheet, /<v>2268418.29<\/v>/);
-  assert.match(profitSheet, /<v>750000<\/v>/);
-  assert.match(profitSheet, /<v>-1500.5<\/v>/);
-  assert.match(profitSheet, /<v>3018418.29<\/v>/); // total profit Cimanggis
-  assert.match(profitSheet, /<v>3016917.79<\/v>/); // TOTAL semua cabang
-
-  // Baris TOTAL diberi gaya khusus (s=4 teks, s=5 angka).
-  assert.match(grossSheet, /s="4" t="inlineStr"/);
-  assert.match(grossSheet, /s="5"><v>3761000<\/v>/);
+  // Sheet 2: keterangan range di C2, header No/cabang/gross/profit, total per cabang.
+  assert.match(profitSheet, /<c r="C2"[^>]*><is><t[^>]*>range date \(18-19\)<\/t>/);
+  assert.match(profitSheet, /<v>3761000<\/v>/); // gross Cimanggis untuk seluruh range
+  assert.match(profitSheet, /<v>3018418.29<\/v>/); // profit Cimanggis
+  assert.match(profitSheet, /<v>-1500.5<\/v>/); // profit MGI LIMA
 });
 
 test('workbook Gross Profit melewati tanggal tanpa baris', async () => {
@@ -184,8 +176,9 @@ test('workbook Gross Profit melewati tanggal tanpa baris', async () => {
   const files = readZip(bytes);
   const sheet = files.get('xl/worksheets/sheet1.xml')?.text ?? '';
 
-  assert.doesNotMatch(sheet, />2026-11-18</);
-  assert.match(sheet, />2026-11-19</);
+  assert.doesNotMatch(sheet, />18<\/t>/);
+  assert.match(sheet, /<c r="C1"[^>]*><is><t[^>]*>19<\/t>/);
+  assert.match(sheet, /<v>1<\/v>/);
   assert.equal(files.has('xl/worksheets/sheet2.xml'), true);
 });
 
