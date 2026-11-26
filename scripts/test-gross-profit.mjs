@@ -149,6 +149,14 @@ test('workbook Gross Profit: sheet 1 rincian per tanggal, sheet 2 total range', 
   assert.match(grossSheet, /<c r="C1"[^>]*><is><t[^>]*>18<\/t>/);
   assert.match(grossSheet, /<c r="E1"[^>]*><is><t[^>]*>19<\/t>/);
   assert.match(grossSheet, /<row r="2"\/>/);
+  // Nomor tanggal di-merge menutupi pasangan kolom gross/profit.
+  assert.match(
+    grossSheet,
+    /<mergeCells count="2"><mergeCell ref="C1:D1"\/><mergeCell ref="E1:F1"\/><\/mergeCells>/
+  );
+  // Lebar kolom uang cukup untuk format #,##0.00 (tidak ### di Excel).
+  const moneyWidth = Number(/<col min="3" max="3" width="([\d.]+)"/.exec(grossSheet)?.[1] ?? 0);
+  assert.ok(moneyWidth >= 14, `lebar kolom gross terlalu kecil: ${moneyWidth}`);
   for (const header of ['No', 'cabang', 'gross', 'profit']) {
     assert.match(grossSheet, new RegExp(`>${header}<`));
   }

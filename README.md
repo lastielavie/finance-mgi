@@ -851,9 +851,11 @@ Accurate per tanggal, dijaga 8 permintaan/detik per cabang), dan rentang yang
 lebih panjang ditolak dengan `DATE_RANGE_TOO_LARGE`. Unduhan XLSX berisi **dua
 sheet**, keduanya memuat Gross dan Profit:
 
-1. `Detail per Tanggal` — baris 1 berisi nomor tanggal, baris 2 kosong, baris 3
-   header `No | cabang | gross | profit | gross | profit | …` (satu pasangan
-   kolom per tanggal), lalu satu baris per cabang.
+1. `Detail per Tanggal` — baris 1 berisi nomor tanggal yang **di-merge** menutupi
+   pasangan kolom gross/profit, baris 2 kosong, baris 3 header
+   `No | cabang | gross | profit | gross | profit | …` (satu pasangan kolom per
+   tanggal), lalu satu baris per cabang. Lebar kolom dihitung dari isi angka
+   supaya tidak muncul `#######`.
 2. `Total` — keterangan `range date (1-25)` di atas header `No | cabang | gross |
    profit`, berisi total Gross/Profit per cabang selama seluruh tanggal terpilih.
 
