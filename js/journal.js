@@ -1704,7 +1704,7 @@ function render() {
   const hasBranch = Boolean(state.branch);
   els.branchNotice.hidden = !hasFile || hasBranch;
   els.branchClear.hidden = !hasBranch && !els.branchSelect.value.trim();
-  els.clearButton.disabled = !hasFile && !hasRawText;
+  els.clearButton.disabled = !hasFile && !hasRawText && !state.manualJournals.length;
 
   if (state.documents.length > 1) {
     const hasAnyReady = state.documents.some(d => d.journalRows.length > 0 && !documentHasPendingManual(d));
@@ -1761,12 +1761,8 @@ function resetDocumentState() {
 
 function clearMutasi() {
   resetDocumentState();
-  // Jurnal manual bukan mutasi, jadi tidak ikut terhapus. Dokumen kosongnya
-  // dibuat ulang supaya tab tanggal dan ekspor tetap mengenali tanggal itu.
-  for (const date of new Set(state.manualJournals.map(entry => entry.date))) {
-    ensureDocumentForDate(date);
-  }
-  if (state.documents.length) state.activeDocumentIndex = 0;
+  // Tombol hapus mengosongkan seluruh halaman: mutasi dan jurnal manual.
+  state.manualJournals = [];
   state.manualTarget = '';
   state.branch = '';
   state.accounts = null;
@@ -3247,7 +3243,7 @@ function pageMarkup() {
                 </svg>
               </button>
               <span class="toolbar-separator" aria-hidden="true"></span>
-              <button id="clearButton" class="btn-icon btn-delete" type="button" title="Bersihkan mutasi" aria-label="Bersihkan mutasi" disabled>
+              <button id="clearButton" class="btn-icon btn-delete" type="button" title="Bersihkan mutasi dan jurnal manual" aria-label="Bersihkan mutasi dan jurnal manual" disabled>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <polyline points="3 6 5 6 21 6"></polyline>
                   <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
