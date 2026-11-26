@@ -145,6 +145,11 @@ test('workbook Gross Profit memakai pivot cabang x tanggal di dua sheet', async 
   assert.match(workbook, /name="Profit"/);
   assert.equal(files.has('xl/worksheets/sheet2.xml'), true);
 
+  // Baris pertama tiap sheet adalah judul metrik, baru header tanggal di bawahnya.
+  assert.match(grossSheet, /<row r="1" ht="24" customHeight="1"><c r="A1"[^>]*>[\s\S]*?>Gross</);
+  assert.match(profitSheet, /<row r="1" ht="24" customHeight="1"><c r="A1"[^>]*>[\s\S]*?>Profit</);
+  assert.match(grossSheet, /s="8"\/>/); // banner judul menutup seluruh kolom
+
   // Header: Cabang | tanggal | tanggal | TOTAL.
   for (const header of ['Cabang', '2026-11-18', '2026-11-19', 'TOTAL']) {
     assert.match(grossSheet, new RegExp(`>${header}<`));

@@ -854,9 +854,11 @@ sheet berformat pivot** — cabang di baris, tanggal di kolom:
 1. `Gross` — nilai **Gross** per cabang per tanggal.
 2. `Profit` — nilai **Profit** per cabang per tanggal dengan layout yang sama.
 
-Kedua sheet punya kolom **TOTAL** (jumlah cabang per tanggal) dan baris **TOTAL**
-(jumlah seluruh tanggal per cabang), dengan format angka dua desimal
-(`#,##0.00`). Sel yang tidak ada transaksi dikosongkan, bukan diisi nol.
+Baris pertama tiap sheet adalah judul metrik (`Gross` / `Profit`), baru di
+bawahnya header `Cabang | <tanggal>… | TOTAL`. Kedua sheet punya kolom **TOTAL**
+(jumlah cabang per tanggal) dan baris **TOTAL** (jumlah seluruh tanggal per
+cabang), dengan format angka dua desimal (`#,##0.00`). Sel yang tidak ada
+transaksi dikosongkan, bukan diisi nol.
 
 Pilihan cabang bisa disimpan dan dimuat kembali lewat tombol **Simpan** /
 **Muat tersimpan**, sama seperti laporan lain. Cabang tanpa kredensial dilewati
