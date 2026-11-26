@@ -121,7 +121,7 @@ test('grossProfitFileName memakai cabang atau semua-cabang', () => {
   );
 });
 
-test('workbook Gross Profit menggabung semua tanggal dalam satu sheet', async () => {
+test('workbook Gross Profit menggabung semua tanggal di sheet pertama', async () => {
   const bytes = await buildGrossProfitWorkbook([
     {
       date: '2026-11-18',
@@ -141,8 +141,9 @@ test('workbook Gross Profit menggabung semua tanggal dalam satu sheet', async ()
   const workbook = files.get('xl/workbook.xml')?.text ?? '';
 
   assert.match(workbook, /name="Gross Profit"/);
+  assert.match(workbook, /name="Total Gross Profit"/);
   assert.doesNotMatch(workbook, /name="2026-11-18"/);
-  assert.equal(files.has('xl/worksheets/sheet2.xml'), false);
+  assert.equal(files.has('xl/worksheets/sheet2.xml'), true);
 
   for (const header of ['Tanggal', 'Cabang', 'Gross', 'Profit']) {
     assert.match(sheet, new RegExp(`>${header}<`));
@@ -162,6 +163,16 @@ test('workbook Gross Profit menggabung semua tanggal dalam satu sheet', async ()
   assert.match(sheet, /s="42"><v>1000000<\/v>/);
   assert.match(sheet, /s="39" t="inlineStr"/);
   assert.match(sheet, /s="41" t="inlineStr"/);
+
+  const totalSheet = files.get('xl/worksheets/sheet2.xml')?.text ?? '';
+  for (const header of ['Tanggal', 'Gross', 'Profit']) {
+    assert.match(totalSheet, new RegExp(`>${header}<`));
+  }
+  assert.match(totalSheet, />2026-11-18</);
+  assert.match(totalSheet, />2026-11-19</);
+  assert.match(totalSheet, />TOTAL</);
+  assert.match(totalSheet, /<v>3761000<\/v>/); // 2761000 + 1000000
+  assert.match(totalSheet, /<v>3016917.79<\/v>/); // 2268418.29 - 1500.5 + 750000
 });
 
 test('workbook Gross Profit melewati tanggal tanpa baris', async () => {
@@ -174,7 +185,7 @@ test('workbook Gross Profit melewati tanggal tanpa baris', async () => {
 
   assert.doesNotMatch(sheet, />2026-11-18</);
   assert.match(sheet, />2026-11-19</);
-  assert.equal(files.has('xl/worksheets/sheet2.xml'), false);
+  assert.equal(files.has('xl/worksheets/sheet2.xml'), true);
 });
 
 test('workbook Gross Profit menolak daftar kosong', async () => {

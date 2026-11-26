@@ -848,12 +848,18 @@ cabang, lalu menampilkan rekap terpisah per tanggal: tiap tanggal punya judul
 dan tabel `Cabang | Gross | Profit` sendiri. Tanggal yang semua cabangnya nol
 tidak ditampilkan. Batas satu tarikan adalah 31 tanggal (satu panggilan
 Accurate per tanggal, dijaga 8 permintaan/detik per cabang), dan rentang yang
-lebih panjang ditolak dengan `DATE_RANGE_TOO_LARGE`. Unduhan XLSX berisi satu
-sheet `Gross Profit` untuk semua tanggal dengan kolom Tanggal/Cabang/Gross/Profit
-dan nominal dua desimal (`#,##0.00`). Baris tiap tanggal diberi blok warna kalem
-yang berurutan supaya mudah dibedakan. Pilihan cabang bisa disimpan dan dimuat kembali lewat tombol
-**Simpan** / **Muat tersimpan**, sama seperti laporan lain. Cabang tanpa
-kredensial dilewati dan dicatat di halaman.
+lebih panjang ditolak dengan `DATE_RANGE_TOO_LARGE`. Unduhan XLSX berisi **dua
+sheet**:
+
+1. `Gross Profit` — semua tanggal dengan kolom Tanggal/Cabang/Gross/Profit dan
+   nominal dua desimal (`#,##0.00`). Baris tiap tanggal diberi blok warna kalem
+   yang berurutan supaya mudah dibedakan.
+2. `Total Gross Profit` — total Gross/Profit **per tanggal** dan satu baris
+   **TOTAL** untuk seluruh rentang tanggal yang dipilih.
+
+Pilihan cabang bisa disimpan dan dimuat kembali lewat tombol **Simpan** /
+**Muat tersimpan**, sama seperti laporan lain. Cabang tanpa kredensial dilewati
+dan dicatat di halaman.
 
 ## Jurnal BSI
 
