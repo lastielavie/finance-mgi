@@ -849,13 +849,14 @@ dan tabel `Cabang | Gross | Profit` sendiri. Tanggal yang semua cabangnya nol
 tidak ditampilkan. Batas satu tarikan adalah 31 tanggal (satu panggilan
 Accurate per tanggal, dijaga 8 permintaan/detik per cabang), dan rentang yang
 lebih panjang ditolak dengan `DATE_RANGE_TOO_LARGE`. Unduhan XLSX berisi **dua
-sheet**:
+sheet berformat pivot** — cabang di baris, tanggal di kolom:
 
-1. `Gross Profit` — semua tanggal dengan kolom Tanggal/Cabang/Gross/Profit dan
-   nominal dua desimal (`#,##0.00`). Baris tiap tanggal diberi blok warna kalem
-   yang berurutan supaya mudah dibedakan.
-2. `Total per Cabang` — total Gross/Profit **per cabang** selama seluruh rentang
-   tanggal yang dipilih, plus satu baris **TOTAL** untuk semua cabang.
+1. `Gross` — nilai **Gross** per cabang per tanggal.
+2. `Profit` — nilai **Profit** per cabang per tanggal dengan layout yang sama.
+
+Kedua sheet punya kolom **TOTAL** (jumlah cabang per tanggal) dan baris **TOTAL**
+(jumlah seluruh tanggal per cabang), dengan format angka dua desimal
+(`#,##0.00`). Sel yang tidak ada transaksi dikosongkan, bukan diisi nol.
 
 Pilihan cabang bisa disimpan dan dimuat kembali lewat tombol **Simpan** /
 **Muat tersimpan**, sama seperti laporan lain. Cabang tanpa kredensial dilewati
