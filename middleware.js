@@ -2,11 +2,14 @@
 // disentuh, jadi tanpa cookie sesi yang sah halaman dialihkan ke /login.html
 // dan permintaan API dijawab 401.
 //
+// Dua peran: user utama (AUTH_PASSWORD) membuka semua laporan; user Gross Profit
+// (AUTH_PASSWORD_GROSS_PROFIT) hanya boleh membuka halaman dan API Gross Profit.
+//
 // Aset (css/js) sengaja tidak ikut dijaga supaya halaman login bisa tampil dan
 // tidak menambah beban pada setiap permintaan gambar/gaya.
 
 import { next } from '@vercel/functions';
-import { isAuthenticated, isAuthEnabled } from './lib/auth.js';
+import { isAuthEnabled, readSession, roleCanAccessPath } from './lib/auth.js';
 
 export const config = {
   matcher: ['/', '/index.html', '/login.html', '/calculator.html', '/api/:path*']
@@ -33,20 +36,33 @@ export default async function middleware(request) {
     return next();
   }
 
-  const authenticated = await isAuthenticated(request.headers.get('cookie') ?? '');
+  const session = await readSession(request.headers.get('cookie') ?? '');
 
   if (path === '/login.html') {
-    return authenticated ? Response.redirect(new URL('/', url), 302) : next();
+    return session.authenticated ? Response.redirect(new URL('/', url), 302) : next();
   }
 
-  if (authenticated) return next();
+  if (!session.authenticated) {
+    if (path.startsWith('/api/')) {
+      return json({ error: 'UNAUTHORIZED', detail: 'Sesi tidak aktif. Masuk lewat halaman login.' }, 401);
+    }
 
-  if (path.startsWith('/api/')) {
-    return json({ error: 'UNAUTHORIZED', detail: 'Sesi tidak aktif. Masuk lewat halaman login.' }, 401);
+    const login = new URL('/login.html', url);
+    const target = `${path}${url.search}${url.hash}`;
+    if (target && target !== '/') login.searchParams.set('next', target);
+    return Response.redirect(login.toString(), 302);
   }
 
-  const login = new URL('/login.html', url);
-  const target = `${path}${url.search}${url.hash}`;
-  if (target && target !== '/') login.searchParams.set('next', target);
-  return Response.redirect(login.toString(), 302);
+  if (!roleCanAccessPath(session.role, path, url.searchParams)) {
+    if (path.startsWith('/api/')) {
+      return json(
+        { error: 'FORBIDDEN', detail: 'Akun ini hanya bisa membuka laporan Gross Profit.' },
+        403
+      );
+    }
+
+    return Response.redirect(new URL('/#/laporan/gross-profit', url), 302);
+  }
+
+  return next();
 }

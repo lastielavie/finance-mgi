@@ -42,6 +42,7 @@ const state = {
   recap: { status: 'idle' },
   sync: { status: 'idle' },
   sessionEnabled: false,
+  role: 'admin',
   filters: {}
 };
 
@@ -55,7 +56,14 @@ const clip = (value, max) => {
 
 const groupTitle = (id) => GROUPS.find((group) => group.id === id)?.title ?? id;
 const reportById = (id) => REPORTS.find((report) => report.id === id);
-const inGroup = (id) => REPORTS.filter((report) => report.group === id).length;
+
+// Peran user diisi dari /api/session sebelum layar pertama digambar. User
+// Gross Profit hanya melihat satu laporan; server tetap menolak sisanya.
+const LIMITED_REPORT_IDS = new Set(['gross-profit']);
+const visibleReports = () =>
+  state.role === 'gross-profit' ? REPORTS.filter((report) => LIMITED_REPORT_IDS.has(report.id)) : REPORTS;
+const canOpenReport = (id) => visibleReports().some((report) => report.id === id);
+const inGroup = (id) => visibleReports().filter((report) => report.group === id).length;
 const pad = (n) => String(n).padStart(2, '0');
 const branchName = () => state.branches.find((branch) => branch.id === state.branch)?.name ?? '';
 const isAllBranches = () => state.branch === '*';
@@ -135,7 +143,9 @@ function toggleFavorite(id) {
 }
 
 function favoriteReports() {
-  return readFavorites().map((id) => reportById(id)).filter(Boolean);
+  return readFavorites()
+    .map((id) => reportById(id))
+    .filter((report) => report && canOpenReport(report.id));
 }
 
 let paletteMatches = [];
@@ -147,7 +157,7 @@ function renderPalette() {
   if (!input || !list) return;
 
   const query = input.value.trim().toLowerCase();
-  paletteMatches = REPORTS.filter((report) =>
+  paletteMatches = visibleReports().filter((report) =>
     !query || `${report.title} ${report.summary} ${groupTitle(report.group)}`.toLowerCase().includes(query)
   );
   paletteIndex = Math.max(0, Math.min(paletteIndex, paletteMatches.length - 1));
@@ -447,16 +457,17 @@ const listHash = () => '#/';
 /* ---------- list view ---------- */
 
 function filteredReports() {
+  const reports = visibleReports();
   const query = state.query.trim().toLowerCase();
   if (query) {
-    return REPORTS.filter((report) => {
+    return reports.filter((report) => {
       const haystack = `${report.title} ${report.summary} ${report.module} ${groupTitle(report.group)}`.toLowerCase();
       return haystack.includes(query);
     });
   }
   if (state.group === 'favorit') return favoriteReports();
-  if (state.group === 'semua') return REPORTS;
-  return REPORTS.filter((report) => report.group === state.group);
+  if (state.group === 'semua') return reports;
+  return reports.filter((report) => report.group === state.group);
 }
 
 function resultsMarkup(reports) {
@@ -489,7 +500,7 @@ function resultsMarkup(reports) {
   }
 
   return GROUPS.map((group) => {
-    const items = REPORTS.filter((report) => report.group === group.id);
+    const items = visibleReports().filter((report) => report.group === group.id);
     return items.length ? section(group.title, items) : '';
   }).join('');
 }
@@ -522,10 +533,15 @@ function favoriteStar(report) {
 }
 
 function filterTabs() {
+  const reports = visibleReports();
   const tabs = [
     { id: 'favorit', title: 'Favorit', count: favoriteReports().length },
-    { id: 'semua', title: 'Semua', count: REPORTS.length },
-    ...GROUPS.map((group) => ({ id: group.id, title: group.title, count: inGroup(group.id) }))
+    { id: 'semua', title: 'Semua', count: reports.length },
+    ...GROUPS.filter((group) => reports.some((report) => report.group === group.id)).map((group) => ({
+      id: group.id,
+      title: group.title,
+      count: inGroup(group.id)
+    }))
   ];
 
   return tabs
@@ -552,7 +568,7 @@ function renderList() {
       </div>
     </header>
     <div class="type-body">
-      <h1 class="view__title" id="view-title" tabindex="-1">Laporan<span class="type-count">${REPORTS.length}</span></h1>
+      <h1 class="view__title" id="view-title" tabindex="-1">Laporan<span class="type-count">${visibleReports().length}</span></h1>
       <p class="type-lede">Pilih dari daftar, atau ketik saja nama laporannya.</p>
       <nav class="type-tabs" aria-label="Filter laporan">${filterTabs()}</nav>
       <div id="results">${resultsMarkup(reports)}</div>
@@ -1251,6 +1267,20 @@ function paintPanel(report) {
 
 function renderDetail(id) {
   const report = reportById(id);
+
+  // User Gross Profit yang membuka tautan lama tidak diberi halaman kosong;
+  // diarahkan ke satu laporan yang memang boleh dibuka.
+  if (report && !canOpenReport(id)) {
+    main.innerHTML = `<div class="layout layout--single">
+      <div class="view__head"><h1 class="view__title" tabindex="-1">Tidak punya akses</h1></div>
+      <div class="state">
+        <p class="state__text">Akun ini hanya bisa membuka laporan Gross Profit.</p>
+        <div class="panel__actions"><a class="btn" href="#/laporan/gross-profit">Buka Gross Profit</a></div>
+      </div>
+    </div>`;
+    return;
+  }
+
   if (!report) {
     main.innerHTML = `<div class="layout layout--single">
       <div class="view__head"><h1 class="view__title" tabindex="-1">Laporan tidak ditemukan</h1></div>
@@ -1341,7 +1371,10 @@ function render() {
   state.panel = { status: 'idle' };
   state.recap = { status: 'idle' };
   const route = currentRoute();
-  state.group = route.view === 'list' ? route.group ?? 'favorit' : state.group;
+  state.group =
+    route.view === 'list'
+      ? route.group ?? (state.role === 'gross-profit' ? 'semua' : 'favorit')
+      : state.group;
 
   if (!(route.view === 'detail' && reportById(route.id)?.custom === 'audit')) {
     disposeAuditPage();
@@ -2415,28 +2448,34 @@ invoiceDialog?.addEventListener('close', () => {
 
 window.addEventListener('hashchange', render);
 
-// Tombol Keluar hanya berguna kalau login aktif; tanpa AUTH_PASSWORD
-// menyembunyikannya supaya tidak ada jalan buntu ke halaman masuk.
+// Peran dan status login dibaca sebelum layar pertama digambar supaya user
+// Gross Profit tidak sempat melihat daftar laporan lengkap. Tombol Keluar
+// dirender dari state.sessionEnabled, jadi tidak perlu dicari ulang di sini.
 async function initSessionUi() {
   try {
     const response = await fetch('/api/session', { headers: { Accept: 'application/json' } });
     if (!response.ok) return;
     const payload = await response.json();
     state.sessionEnabled = Boolean(payload.enabled);
-    const button = document.querySelector('[data-action="logout"]');
-    if (button) button.hidden = !state.sessionEnabled;
+    state.role = payload.role === 'gross-profit' ? 'gross-profit' : 'admin';
   } catch {
-    // biarkan tombol tersembunyi
+    // biarkan default; server tetap menolak permintaan yang tidak diizinkan
   }
 }
 
-function init() {
+async function init() {
   initTheme();
+  await initSessionUi();
+
+  // User Gross Profit langsung dibuka di laporannya, bukan di katalog kosong.
+  if (state.role === 'gross-profit' && currentRoute().view === 'list') {
+    history.replaceState(null, '', '#/laporan/gross-profit');
+  }
+
   updateDate();
   updateStatus();
   render();
   initBranches();
-  initSessionUi();
 }
 
 init();

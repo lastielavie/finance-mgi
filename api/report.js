@@ -17,7 +17,7 @@ import {
   toSalesReturnResult
 } from '../lib/sales-return.js';
 import { resolveTechnicianField, forgetTechnicianField } from '../lib/technician-field.js';
-import { requireSession } from '../lib/auth.js';
+import { requireSession, sessionRole, ROLE_ADMIN, ROLE_GROSS_PROFIT } from '../lib/auth.js';
 
 const FANOUT_LIMIT = 4;
 const MAX_PURCHASE_RANGE_DAYS = 92;
@@ -350,7 +350,19 @@ async function handleSalesReturn(req, res) {
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
 
-  if (!(await requireSession(req, res))) return;
+  if (!(await requireSession(req, res, [ROLE_ADMIN, ROLE_GROSS_PROFIT]))) return;
+
+  // User Gross Profit hanya boleh membaca satu laporan ini. Middleware sudah
+  // menolak yang lain, tetapi endpoint tetap memeriksa sendiri sebagai lapis
+  // kedua kalau matcher middleware meleset.
+  const reportParam = String(req.query.report ?? '').trim();
+  if ((await sessionRole(req.headers?.cookie ?? '')) !== ROLE_ADMIN && reportParam !== 'gross-profit') {
+    res.status(403).json({
+      error: 'FORBIDDEN',
+      detail: 'Akun ini hanya bisa membuka laporan Gross Profit.'
+    });
+    return;
+  }
 
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'METHOD_NOT_ALLOWED', detail: 'Gunakan GET.' });

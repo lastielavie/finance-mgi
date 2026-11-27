@@ -63,6 +63,7 @@ async function getApiHandlers() {
 
 // Sama seperti middleware.js di Vercel: kalau AUTH_PASSWORD diisi, halaman dan
 // API harus punya cookie sesi. Tanpa AUTH_PASSWORD, server lokal terbuka.
+// User Gross Profit hanya boleh membuka halaman dan API Gross Profit.
 const PUBLIC_PATHS = new Set(['/login.html', '/api/login', '/api/logout', '/api/session', '/api/sync']);
 const PUBLIC_PREFIXES = ['/css/', '/js/'];
 
@@ -83,9 +84,13 @@ const types = {
 createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
 
-  const { isAuthEnabled, isAuthenticated } = await import('./lib/auth.js');
+  const { isAuthEnabled, readSession, roleCanAccessPath } = await import('./lib/auth.js');
+  const authEnabled = isAuthEnabled();
+  const session = authEnabled
+    ? await readSession(req.headers.cookie ?? '')
+    : { authenticated: true, role: 'admin' };
 
-  if (isAuthEnabled() && !isPublicPath(url.pathname) && !(await isAuthenticated(req.headers.cookie ?? ''))) {
+  if (authEnabled && !isPublicPath(url.pathname) && !session.authenticated) {
     if (url.pathname.startsWith('/api/')) {
       res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ error: 'UNAUTHORIZED', detail: 'Sesi tidak aktif. Masuk lewat halaman login.' }));
@@ -99,8 +104,20 @@ createServer(async (req, res) => {
     return;
   }
 
-  if (isAuthEnabled() && url.pathname === '/login.html' && (await isAuthenticated(req.headers.cookie ?? ''))) {
+  if (authEnabled && url.pathname === '/login.html' && session.authenticated) {
     res.writeHead(302, { Location: '/' });
+    res.end();
+    return;
+  }
+
+  if (authEnabled && session.authenticated && !roleCanAccessPath(session.role, url.pathname, url.searchParams)) {
+    if (url.pathname.startsWith('/api/')) {
+      res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: 'FORBIDDEN', detail: 'Akun ini hanya bisa membuka laporan Gross Profit.' }));
+      return;
+    }
+
+    res.writeHead(302, { Location: '/#/laporan/gross-profit' });
     res.end();
     return;
   }

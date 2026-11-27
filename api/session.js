@@ -4,7 +4,7 @@
 // POST dipakai tombol Keluar: menghapus cookie sesi. Digabung di sini supaya
 // jumlah Serverless Function di paket Hobby tidak melewati batas 12.
 
-import { isAuthEnabled, isAuthenticated, clearedCookie } from '../lib/auth.js';
+import { readSession, clearedCookie } from '../lib/auth.js';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -21,8 +21,12 @@ export default async function handler(req, res) {
     return;
   }
 
+  const session = await readSession(req.headers?.cookie ?? '');
   res.status(200).json({
-    enabled: isAuthEnabled(),
-    authenticated: await isAuthenticated(req.headers?.cookie ?? '')
+    enabled: session.enabled,
+    authenticated: session.authenticated,
+    // Peran dipakai halaman untuk menyembunyikan laporan yang tidak boleh
+    // dibuka; server tetap memeriksa ulang di middleware dan tiap endpoint.
+    role: session.role
   });
 }

@@ -42,8 +42,8 @@ npx vercel dev
 | Berkas | Fungsi |
 | --- | --- |
 | `index.html` | Kerangka halaman, masthead, baris cabang, footer, modal bantuan, dialog rincian faktur |
-| `login.html` | Halaman masuk satu password, tampil sebelum aplikasi terbuka |
-| `middleware.js` | Gerbang login di Vercel: halaman dialihkan ke `/login.html`, API tanpa sesi dijawab 401 |
+| `login.html` | Halaman masuk satu password (user utama atau user Gross Profit), tampil sebelum aplikasi terbuka |
+| `middleware.js` | Gerbang login di Vercel: halaman dialihkan ke `/login.html`, API tanpa sesi dijawab 401, user Gross Profit dibatasi ke laporannya |
 | `css/app.css` | Seluruh tampilan, termasuk breakpoint 860px dan 620px |
 | `css/catalog.css` | Katalog typography-first (tanpa sidebar/kartu), tab teks, bintang favorit, dan command palette `⌘K` |
 | `css/audit.css` | Tampilan halaman Audit Mutasi BSI memakai tema Finance MGI |
@@ -169,12 +169,14 @@ dipasang memang milik database cabang tersebut.
    ACCURATE_BRANCH_CABANG_A_API_TOKEN=...
    ACCURATE_BRANCH_CABANG_B_API_TOKEN=...
    AUTH_PASSWORD=...
+   AUTH_PASSWORD_GROSS_PROFIT=...
    ```
 
    Untuk `vercel dev`, salin ke `.env.local`. Berkas `.env` asli jangan
    di-commit. Kalau cache sync dipakai, tambahkan juga `DATABASE_URL` dan
    `SYNC_SECRET` seperti di bagian **Backfill dan sync data ke Postgres**.
-   `AUTH_PASSWORD` mengaktifkan login; lihat **Login aplikasi** di bawah.
+   `AUTH_PASSWORD` (user utama) dan `AUTH_PASSWORD_GROSS_PROFIT` (user
+   Gross Profit) mengaktifkan login; lihat **Login aplikasi** di bawah.
 
 4. Buka `js/api.js`, isi `baseUrl: '/api'` dan `configured: true`, lalu deploy
    ulang.
@@ -187,9 +189,17 @@ cabang karena kredensialnya dibaca dari environment.
 
 ## Login aplikasi
 
-Seluruh aplikasi dijaga satu password bersama, bukan akun per orang. Password
-hanya ada di environment (`AUTH_PASSWORD`); tidak ada tabel pengguna dan tidak
-ada sesi yang disimpan di server.
+Login tetap memakai satu kolom password, tanpa username. Ada dua password di
+environment dan masing-masing menentukan peran:
+
+| Environment | Peran | Akses |
+| --- | --- | --- |
+| `AUTH_PASSWORD` | user utama | semua laporan dan tools |
+| `AUTH_PASSWORD_GROSS_PROFIT` | user Gross Profit | hanya laporan Gross Profit |
+
+Kalau `AUTH_PASSWORD_GROSS_PROFIT` kosong, user kedua tidak ada dan hanya user
+utama yang bisa masuk. Kalau dua password diisi sama, password itu dianggap
+milik user utama (akses penuh).
 
 Cara kerjanya:
 
@@ -198,36 +208,41 @@ Cara kerjanya:
    dijawab `401` JSON. Selain itu tiap fungsi `/api` memeriksa sesi sendiri
    lewat `requireSession` (`lib/auth.js`), jadi data tetap tertutup walau
    middleware meleset.
-2. `/api/login` membandingkan password, lalu memasang cookie `mgi_session`
-   berisi masa berlaku dan tanda tangan HMAC. Tanda tangan dihitung dari
-   `AUTH_PASSWORD`, jadi mengganti password otomatis membatalkan semua sesi
-   yang beredar.
-3. Cookie sengaja **tanpa `Max-Age`**: begitu browser ditutup, sesi hilang dan
+2. `/api/login` mencocokkan password dengan kedua nilai di atas, lalu memasang
+   cookie `mgi_session` berisi masa berlaku, peran, dan tanda tangan HMAC.
+   Tanda tangan dihitung dari kedua password, jadi mengganti salah satunya
+   otomatis membatalkan semua sesi yang beredar.
+3. User Gross Profit hanya boleh membuka `/`, `/login.html`, `/api/session`,
+   `/api/login`, `/api/branches`, dan `/api/report?report=gross-profit`.
+   Permintaan lain dijawab `403`; halaman lain dialihkan ke Gross Profit.
+   Daftar laporan di browser juga hanya menampilkan Gross Profit.
+4. Cookie sengaja **tanpa `Max-Age`**: begitu browser ditutup, sesi hilang dan
    pengguna harus masuk lagi. Selain itu ada batas keras 12 jam
    (`AUTH_SESSION_HOURS`, maksimal 72) untuk jaga-jaga kalau Chrome memulihkan
    tab yang masih terbuka.
-4. Tombol **Keluar** di masthead memanggil `POST /api/session` yang menghapus cookie.
+5. Tombol **Keluar** di masthead memanggil `POST /api/session` yang menghapus cookie.
 
 Setelan:
 
 ```text
-AUTH_PASSWORD=<password kantor>
+AUTH_PASSWORD=<password user utama>
+AUTH_PASSWORD_GROSS_PROFIT=<password user gross profit>
 # AUTH_SESSION_HOURS=12
 ```
 
 Catatan:
 
-- Kalau `AUTH_PASSWORD` kosong, gerbang login mati dan aplikasi berjalan seperti
+- Kalau kedua password kosong, gerbang login mati dan aplikasi berjalan seperti
   sebelumnya. Ini mencegah terkunci saat pertama deploy; isi variabelnya lalu
   deploy ulang untuk mengaktifkan.
 - `/api/login`, `/api/session`, dan `/api/sync` sengaja tidak melewati gerbang.
   `/api/sync` tetap dilindungi `SYNC_SECRET`/`CRON_SECRET` miliknya sendiri,
-  jadi cron Vercel tidak ikut terblokir. `/api/session` hanya menjawab apakah
-  login aktif dan sesi ini sah, tanpa data laporan; tombol **Keluar** dan
-  halaman masuk memakainya supaya tidak ada jalan buntu saat login dimatikan.
+  jadi cron Vercel tidak ikut terblokir. `/api/session` hanya menjawab status
+  login dan peran sesi ini, tanpa data laporan; tombol **Keluar** dan halaman
+  masuk memakainya supaya tidak ada jalan buntu saat login dimatikan.
 - `/api/login` membatasi 10 percobaan per IP dalam 10 menit (penghitung di
   memori tiap instance).
-- Aset `css/` dan `js/` tidak dijaga supaya halaman login bisa tampil; data
+- Aset `css/`, `js/`, `assets/`, dan `vendor/` tidak memuat data laporan; data
   tetap hanya keluar lewat `/api` yang dijaga.
 - Perubahan environment di Vercel baru berlaku setelah deploy ulang.
 

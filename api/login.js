@@ -1,8 +1,9 @@
-// Login satu password bersama. Password hanya ada di environment Vercel
-// (AUTH_PASSWORD); endpoint ini membandingkannya lalu memasang cookie sesi
-// bertanda tangan. Tidak ada sesi yang disimpan di server.
+// Login satu kolom password. Password user utama ada di AUTH_PASSWORD, password
+// user Gross Profit di AUTH_PASSWORD_GROSS_PROFIT. Endpoint ini menentukan peran
+// dari password yang cocok, lalu memasang cookie sesi bertanda tangan. Tidak ada
+// sesi yang disimpan di server.
 
-import { createSessionToken, isAuthEnabled, sessionCookie, verifyPassword } from '../lib/auth.js';
+import { createSessionToken, isAuthEnabled, sessionCookie, verifyRole } from '../lib/auth.js';
 
 const MAX_ATTEMPTS = 10;
 const WINDOW_MS = 10 * 60 * 1000;
@@ -62,8 +63,9 @@ export default async function handler(req, res) {
 
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const password = String(body.password ?? '');
+  const role = await verifyRole(password);
 
-  if (!(await verifyPassword(password))) {
+  if (!role) {
     recordFailure(ip);
     res.status(401).json({ error: 'PASSWORD_SALAH', detail: 'Password tidak cocok.' });
     return;
@@ -72,6 +74,6 @@ export default async function handler(req, res) {
   attempts.delete(ip);
 
   const secure = String(req.headers?.['x-forwarded-proto'] ?? '').includes('https');
-  res.setHeader('Set-Cookie', sessionCookie(await createSessionToken(), secure));
-  res.status(200).json({ ok: true });
+  res.setHeader('Set-Cookie', sessionCookie(await createSessionToken(role), secure));
+  res.status(200).json({ ok: true, role });
 }
