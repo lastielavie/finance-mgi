@@ -59,7 +59,7 @@ npx vercel dev
 | `js/tool-shared.js`, `css/tool-shared.css` | Helper bersama tool port: clipboard, download, dan editor layar penuh |
 | `js/journal.js` | Halaman Jurnal BSI: pilih cabang, peran akun, input DOCX/CSV/paste, review, ekspor template Accurate |
 | `js/purchase.js` | Halaman Faktur Pembelian: pilih cabang dan rentang tanggal, gabung hasil beberapa cabang, muat ulang cabang/faktur yang gagal, unduh XLSX |
-| `js/gross-profit.js` | Halaman Gross Profit: pilih rentang tanggal dan cabang (bisa disimpan/dimuat), rekap terpisah per tanggal, unduh XLSX |
+| `js/gross-profit.js` | Halaman Gross Profit: pilih rentang tanggal dan cabang (bisa disimpan/dimuat/reset), rekap terpisah per tanggal, unduh XLSX |
 | `js/sales-return.js`, `css/sales-return.css` | Halaman Retur Penjualan: pilih cabang, cari nomor retur/faktur, tampilkan item jasa yang ter-retur dan teknisi faktur, salin hasil |
 | `lib/accurate.js` | Tanda tangan request, penemuan host, dan helper baca data per cabang |
 | `lib/fanout.js` | Pembatas konkurensi untuk menarik beberapa cabang sekaligus |

@@ -196,6 +196,7 @@ function pageMarkup() {
           <div class="filters__actions">
             <button type="submit" class="btn" id="gross-profit-run">Tarik data</button>
             <button type="button" class="btn btn--quiet" id="gross-profit-export" disabled>Unduh XLSX</button>
+            <button type="button" class="btn btn--quiet" id="gross-profit-reset" data-action="reset">Reset</button>
             <span class="gross-profit__status" id="gross-profit-status" role="status" aria-live="polite">Pilih rentang tanggal dan cabang, lalu tarik data.</span>
           </div>
         </div>
@@ -554,11 +555,28 @@ async function download() {
   }
 }
 
-function bindEvents(container, signal) {
-  const setAll = (checked) => {
-    for (const input of els.branches.querySelectorAll('input[name="branches"]')) input.checked = checked;
-  };
+function setAll(checked) {
+  if (!els.branches) return;
+  for (const input of els.branches.querySelectorAll('input[name="branches"]')) input.checked = checked;
+}
 
+function resetPage() {
+  state.runId += 1;
+  const range = defaultRange();
+  setRange(range.from, range.to);
+  state.from = range.from;
+  state.to = range.to;
+
+  setAll(true);
+
+  state.status = 'idle';
+  state.groups = [];
+  setStatus('Pilih rentang tanggal dan cabang, lalu tarik data.');
+  if (els.run) els.run.disabled = state.branches.length === 0;
+  paintOutput();
+}
+
+function bindEvents(container, signal) {
   container.addEventListener(
     'click',
     (event) => {
@@ -576,6 +594,7 @@ function bindEvents(container, signal) {
       }
       if (action === 'select-all') setAll(true);
       if (action === 'clear') setAll(false);
+      if (action === 'reset') resetPage();
       if (action === 'save-branches') {
         const selected = selectedIds();
         if (!selected.length) {
@@ -626,6 +645,7 @@ function mountEls(container) {
     status: container.querySelector('#gross-profit-status'),
     run: container.querySelector('#gross-profit-run'),
     export: container.querySelector('#gross-profit-export'),
+    reset: container.querySelector('#gross-profit-reset'),
     output: container.querySelector('#gross-profit-output')
   };
 }
