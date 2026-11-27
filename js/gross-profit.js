@@ -32,6 +32,20 @@ const MONTHS = [
   'Desember'
 ];
 
+// Cabang khusus jurnal (MGI Lima, Mflash Care, Mflash Scrap) tidak ditampilkan
+// di Gross Profit untuk semua user.
+const EXCLUDED_BRANCH_PATTERNS = [
+  /mgi[-_\s]*lima/i,
+  /mflash[-_\s]*care/i,
+  /mflash[-_\s]*scrap/i
+];
+
+function isExcludedGrossProfitBranch(branch) {
+  const id = String(branch?.id ?? '').toLowerCase();
+  const name = String(branch?.name ?? '').toLowerCase();
+  return EXCLUDED_BRANCH_PATTERNS.some((pattern) => pattern.test(id) || pattern.test(name));
+}
+
 const state = {
   branches: [],
   from: '',
@@ -512,7 +526,8 @@ async function download() {
 
   try {
     const bytes = await buildGrossProfitWorkbook(
-      sections.map((section) => ({ date: section.date, rows: section.rows }))
+      sections.map((section) => ({ date: section.date, rows: section.rows })),
+      { from: state.from, to: state.to }
     );
     const blob = new Blob([bytes], {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -628,12 +643,15 @@ export async function renderGrossProfitPage(container) {
   bindEvents(container, uiController.signal);
   paintOutput();
 
-  // Cabang khusus Jurnal BSI tetap punya database Accurate dan laporan laba
-  // rugi, jadi ikut ditampilkan di sini.
+  // Cabang khusus Jurnal BSI (MGI Lima, Mflash Care, Mflash Scrap) tidak
+  // ditampilkan di daftar Gross Profit.
   els.run.disabled = true;
 
   try {
-    state.branches = await fetchBranches({ scope: 'jurnal' });
+    const branches = await fetchBranches();
+    state.branches = (Array.isArray(branches) ? branches : []).filter(
+      (branch) => !isExcludedGrossProfitBranch(branch)
+    );
   } catch {
     state.branches = [];
   }

@@ -860,20 +860,22 @@ bagian laba kotor.
 
 Halaman memanggil `GET /api/report?report=gross-profit&branch=&from=&to=` per
 cabang, lalu menampilkan rekap terpisah per tanggal: tiap tanggal punya judul
-dan tabel `Cabang | Gross | Profit` sendiri. Tanggal yang semua cabangnya nol
-tidak ditampilkan. Batas satu tarikan adalah 31 tanggal (satu panggilan
-Accurate per tanggal, dijaga 8 permintaan/detik per cabang), dan rentang yang
-lebih panjang ditolak dengan `DATE_RANGE_TOO_LARGE`. Unduhan XLSX berisi **dua
-sheet**, keduanya memuat Gross dan Profit:
+dan tabel `Cabang | Gross | Profit` sendiri. Cabang khusus jurnal (`MGI LIMA`,
+`MFLASH CARE`, `MFLASH SCRAP`) tidak dimasukkan ke dalam daftar cabang Gross
+Profit. Tanggal yang semua cabangnya nol tidak ditampilkan. Batas satu tarikan
+adalah 31 tanggal (satu panggilan Accurate per tanggal, dijaga 8 permintaan/detik
+per cabang), dan rentang yang lebih panjang ditolak dengan `DATE_RANGE_TOO_LARGE`.
+Unduhan XLSX memuat Gross dan Profit:
 
 1. `Detail per Tanggal` — baris 1 berisi nomor tanggal yang **di-merge** menutupi
    pasangan kolom gross/profit dengan band hijau muda, baris 2 header gelap
    `No | cabang | gross | profit | gross | profit | …` (satu pasangan kolom per
    tanggal), lalu satu baris per cabang dengan latar zebra abu muda. Lebar kolom
    dihitung dari isi angka supaya tidak muncul `#######`.
-2. `Total` — keterangan `range date (1-25)` di band hijau di atas header `No |
-   cabang | gross | profit`, berisi total Gross/Profit per cabang selama seluruh
-   tanggal terpilih.
+2. `Total` — hanya disertakan jika rentang tanggal lebih dari satu hari (jika hanya
+   memilih tanggal yang sama, hasil download cukup 1 sheet `Detail per Tanggal`):
+   keterangan `range date (1-25)` di band hijau di atas header `No | cabang | gross |
+   profit`, berisi total Gross/Profit per cabang selama seluruh tanggal terpilih.
 
 Urutan baris cabang mengikuti urutan daftar cabang (`ACCURATE_BRANCHES`), dengan
 **Klender** selalu di baris pertama. Nominal dua desimal (`#,##0.00`). Sel yang

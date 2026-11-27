@@ -222,3 +222,52 @@ test('workbook Gross Profit menolak daftar kosong', async () => {
   await assert.rejects(() => buildGrossProfitWorkbook([]), /Belum ada baris/);
   await assert.rejects(() => buildGrossProfitWorkbook([{ date: '2026-11-18', rows: [] }]), /Belum ada baris/);
 });
+
+test('workbook Gross Profit: hanya 1 sheet Detail per Tanggal jika tanggal sama (from === to)', async () => {
+  const bytes = await buildGrossProfitWorkbook(
+    [
+      {
+        date: '2026-11-18',
+        rows: [
+          { branch: 'MFlash Cimanggis', gross: 2761000, profit: 2268418.29 }
+        ]
+      }
+    ],
+    { from: '2026-11-18', to: '2026-11-18' }
+  );
+  const files = readZip(bytes);
+  const workbook = files.get('xl/workbook.xml')?.text ?? '';
+
+  assert.match(workbook, /name="Detail per Tanggal"/);
+  assert.doesNotMatch(workbook, /name="Total"/);
+  assert.equal(files.has('xl/worksheets/sheet1.xml'), true);
+  assert.equal(files.has('xl/worksheets/sheet2.xml'), false);
+
+  const detailSheet = files.get('xl/worksheets/sheet1.xml')?.text ?? '';
+  assert.match(detailSheet, />MFlash Cimanggis</);
+  assert.match(detailSheet, /<v>2761000<\/v>/);
+  assert.match(detailSheet, /<v>2268418.29<\/v>/);
+});
+
+test('workbook Gross Profit: 2 sheet jika rentang tanggal berbeda (from !== to)', async () => {
+  const bytes = await buildGrossProfitWorkbook(
+    [
+      {
+        date: '2026-11-18',
+        rows: [{ branch: 'MFlash Cimanggis', gross: 1000, profit: 800 }]
+      },
+      {
+        date: '2026-11-19',
+        rows: [{ branch: 'MFlash Cimanggis', gross: 2000, profit: 1500 }]
+      }
+    ],
+    { from: '2026-11-18', to: '2026-11-19' }
+  );
+  const files = readZip(bytes);
+  const workbook = files.get('xl/workbook.xml')?.text ?? '';
+
+  assert.match(workbook, /name="Detail per Tanggal"/);
+  assert.match(workbook, /name="Total"/);
+  assert.equal(files.has('xl/worksheets/sheet1.xml'), true);
+  assert.equal(files.has('xl/worksheets/sheet2.xml'), true);
+});
