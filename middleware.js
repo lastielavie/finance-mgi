@@ -2,8 +2,8 @@
 // disentuh, jadi tanpa cookie sesi yang sah halaman dialihkan ke /login.html
 // dan permintaan API dijawab 401.
 //
-// Dua peran: user utama (AUTH_PASSWORD) membuka semua laporan; user Gross Profit
-// (AUTH_PASSWORD_GROSS_PROFIT) hanya boleh membuka halaman dan API Gross Profit.
+// Dua peran: user utama (AUTH_PASSWORD) membuka semua laporan; user kedua
+// (AUTH_PASSWORD_GROSS_PROFIT) hanya boleh membuka laporan yang diizinkan.
 //
 // Aset (css/js) sengaja tidak ikut dijaga supaya halaman login bisa tampil dan
 // tidak menambah beban pada setiap permintaan gambar/gaya.
@@ -56,7 +56,7 @@ export default async function middleware(request) {
   if (!roleCanAccessPath(session.role, path, url.searchParams)) {
     if (path.startsWith('/api/')) {
       return json(
-        { error: 'FORBIDDEN', detail: 'Akun ini hanya bisa membuka laporan Gross Profit.' },
+        { error: 'FORBIDDEN', detail: 'Akun ini tidak memiliki izin untuk membuka fitur tersebut.' },
         403
       );
     }

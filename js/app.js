@@ -57,9 +57,9 @@ const clip = (value, max) => {
 const groupTitle = (id) => GROUPS.find((group) => group.id === id)?.title ?? id;
 const reportById = (id) => REPORTS.find((report) => report.id === id);
 
-// Peran user diisi dari /api/session sebelum layar pertama digambar. User
-// Gross Profit hanya melihat satu laporan; server tetap menolak sisanya.
-const LIMITED_REPORT_IDS = new Set(['gross-profit']);
+// Peran user diisi dari /api/session sebelum layar pertama digambar. User kedua
+// hanya melihat laporan yang diizinkan; server tetap menolak sisanya.
+const LIMITED_REPORT_IDS = new Set(['gross-profit', 'daily-kas-bank', 'audit-bsi', 'netzme']);
 const visibleReports = () =>
   state.role === 'gross-profit' ? REPORTS.filter((report) => LIMITED_REPORT_IDS.has(report.id)) : REPORTS;
 const canOpenReport = (id) => visibleReports().some((report) => report.id === id);
@@ -1268,13 +1268,12 @@ function paintPanel(report) {
 function renderDetail(id) {
   const report = reportById(id);
 
-  // User Gross Profit yang membuka tautan lama tidak diberi halaman kosong;
-  // diarahkan ke satu laporan yang memang boleh dibuka.
+  // User kedua yang membuka tautan laporan di luar izinnya tidak diberi halaman kosong.
   if (report && !canOpenReport(id)) {
     main.innerHTML = `<div class="layout layout--single">
       <div class="view__head"><h1 class="view__title" tabindex="-1">Tidak punya akses</h1></div>
       <div class="state">
-        <p class="state__text">Akun ini hanya bisa membuka laporan Gross Profit.</p>
+        <p class="state__text">Akun ini tidak memiliki akses ke laporan tersebut.</p>
         <div class="panel__actions"><a class="btn" href="#/laporan/gross-profit">Buka Gross Profit</a></div>
       </div>
     </div>`;

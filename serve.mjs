@@ -63,7 +63,7 @@ async function getApiHandlers() {
 
 // Sama seperti middleware.js di Vercel: kalau AUTH_PASSWORD diisi, halaman dan
 // API harus punya cookie sesi. Tanpa AUTH_PASSWORD, server lokal terbuka.
-// User Gross Profit hanya boleh membuka halaman dan API Gross Profit.
+// User kedua hanya boleh membuka halaman dan API yang diizinkan.
 const PUBLIC_PATHS = new Set(['/login.html', '/api/login', '/api/logout', '/api/session', '/api/sync']);
 const PUBLIC_PREFIXES = ['/css/', '/js/'];
 
@@ -113,7 +113,7 @@ createServer(async (req, res) => {
   if (authEnabled && session.authenticated && !roleCanAccessPath(session.role, url.pathname, url.searchParams)) {
     if (url.pathname.startsWith('/api/')) {
       res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
-      res.end(JSON.stringify({ error: 'FORBIDDEN', detail: 'Akun ini hanya bisa membuka laporan Gross Profit.' }));
+      res.end(JSON.stringify({ error: 'FORBIDDEN', detail: 'Akun ini tidak memiliki izin untuk membuka fitur tersebut.' }));
       return;
     }
 

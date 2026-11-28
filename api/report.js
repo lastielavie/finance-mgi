@@ -352,14 +352,13 @@ export default async function handler(req, res) {
 
   if (!(await requireSession(req, res, [ROLE_ADMIN, ROLE_GROSS_PROFIT]))) return;
 
-  // User Gross Profit hanya boleh membaca satu laporan ini. Middleware sudah
-  // menolak yang lain, tetapi endpoint tetap memeriksa sendiri sebagai lapis
-  // kedua kalau matcher middleware meleset.
+  // User kedua hanya boleh membaca Gross Profit melalui endpoint ini.
+  // Middleware juga memeriksa izin sebagai lapis kedua.
   const reportParam = String(req.query.report ?? '').trim();
   if ((await sessionRole(req.headers?.cookie ?? '')) !== ROLE_ADMIN && reportParam !== 'gross-profit') {
     res.status(403).json({
       error: 'FORBIDDEN',
-      detail: 'Akun ini hanya bisa membuka laporan Gross Profit.'
+      detail: 'Akun ini tidak memiliki izin untuk membuka laporan tersebut.'
     });
     return;
   }

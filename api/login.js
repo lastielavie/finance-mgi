@@ -1,5 +1,5 @@
 // Login satu kolom password. Password user utama ada di AUTH_PASSWORD, password
-// user Gross Profit di AUTH_PASSWORD_GROSS_PROFIT. Endpoint ini menentukan peran
+// user kedua di AUTH_PASSWORD_GROSS_PROFIT. Endpoint ini menentukan peran
 // dari password yang cocok, lalu memasang cookie sesi bertanda tangan. Tidak ada
 // sesi yang disimpan di server.
 

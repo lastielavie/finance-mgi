@@ -195,7 +195,7 @@ environment dan masing-masing menentukan peran:
 | Environment | Peran | Akses |
 | --- | --- | --- |
 | `AUTH_PASSWORD` | user utama | semua laporan dan tools |
-| `AUTH_PASSWORD_GROSS_PROFIT` | user Gross Profit | hanya laporan Gross Profit |
+| `AUTH_PASSWORD_GROSS_PROFIT` | user kedua | Gross Profit, Daily kas & bank, Audit Mutasi BSI, dan Netzme |
 
 Kalau `AUTH_PASSWORD_GROSS_PROFIT` kosong, user kedua tidak ada dan hanya user
 utama yang bisa masuk. Kalau dua password diisi sama, password itu dianggap
@@ -212,10 +212,10 @@ Cara kerjanya:
    cookie `mgi_session` berisi masa berlaku, peran, dan tanda tangan HMAC.
    Tanda tangan dihitung dari kedua password, jadi mengganti salah satunya
    otomatis membatalkan semua sesi yang beredar.
-3. User Gross Profit hanya boleh membuka `/`, `/login.html`, `/api/session`,
-   `/api/login`, `/api/branches`, dan `/api/report?report=gross-profit`.
-   Permintaan lain dijawab `403`; halaman lain dialihkan ke Gross Profit.
-   Daftar laporan di browser juga hanya menampilkan Gross Profit.
+3. User kedua hanya boleh membuka Gross Profit, Daily kas & bank, Audit Mutasi
+   BSI, dan Netzme. Endpoint yang diperlukan adalah `/api/branches`,
+   `/api/daily`, serta `/api/report?report=gross-profit`. Permintaan lain
+   dijawab `403`; daftar laporan di browser hanya menampilkan empat fitur itu.
 4. Cookie sengaja **tanpa `Max-Age`**: begitu browser ditutup, sesi hilang dan
    pengguna harus masuk lagi. Selain itu ada batas keras 12 jam
    (`AUTH_SESSION_HOURS`, maksimal 72) untuk jaga-jaga kalau Chrome memulihkan
@@ -226,7 +226,7 @@ Setelan:
 
 ```text
 AUTH_PASSWORD=<password user utama>
-AUTH_PASSWORD_GROSS_PROFIT=<password user gross profit>
+AUTH_PASSWORD_GROSS_PROFIT=<password user kedua>
 # AUTH_SESSION_HOURS=12
 ```
 
