@@ -45,6 +45,45 @@
 
   .login__form .field__input { margin-bottom: 4px; }
 
+  .login__password {
+    position: relative;
+  }
+
+  .login__password .field__input {
+    padding-right: 48px;
+  }
+
+  .login__password-toggle {
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    display: grid;
+    width: 36px;
+    height: 36px;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--ink-soft);
+    transform: translateY(-50%);
+  }
+
+  .login__password-toggle:hover {
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  .login__password-toggle svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.7;
+  }
+
   .login__error {
     margin: 14px 0 0;
     padding: 11px 13px;
@@ -79,7 +118,15 @@
 
   <form id="login-form" class="login__form" method="post" action="/api/login">
     <label class="field__label" for="password">Password</label>
-    <input class="field__input" id="password" name="password" type="password" required autofocus autocomplete="current-password">
+    <div class="login__password">
+      <input class="field__input" id="password" name="password" type="password" required autofocus autocomplete="current-password">
+      <button class="login__password-toggle" id="password-toggle" type="button" aria-label="Tampilkan password" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+      </button>
+    </div>
     <p class="login__error" id="login-error" role="alert" hidden></p>
     <button class="btn" type="submit" id="login-submit">Masuk</button>
   </form>
@@ -90,6 +137,7 @@
 <script type="module">
   const form = document.getElementById('login-form');
   const input = document.getElementById('password');
+  const passwordToggle = document.getElementById('password-toggle');
   const error = document.getElementById('login-error');
   const submit = document.getElementById('login-submit');
 
@@ -106,11 +154,20 @@
       if (!response.ok) return;
       const payload = await response.json();
       if (!payload.enabled) location.replace('/');
-      else if (payload.authenticated) location.replace(nextTarget());
+      else if (payload.authenticated) {
+        location.replace(payload.role === 'gross-profit' ? '/' : nextTarget());
+      }
     } catch {
       // biarkan form tampil; pengiriman password akan melaporkan errornya
     }
   })();
+
+  passwordToggle.addEventListener('click', () => {
+    const visible = input.type === 'password';
+    input.type = visible ? 'text' : 'password';
+    passwordToggle.setAttribute('aria-pressed', String(visible));
+    passwordToggle.setAttribute('aria-label', visible ? 'Sembunyikan password' : 'Tampilkan password');
+  });
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -126,7 +183,8 @@
       });
 
       if (response.ok) {
-        location.replace(nextTarget());
+        const payload = await response.json();
+        location.replace(payload.role === 'gross-profit' ? '/' : nextTarget());
         return;
       }
 

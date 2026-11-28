@@ -59,9 +59,11 @@ const reportById = (id) => REPORTS.find((report) => report.id === id);
 
 // Peran user diisi dari /api/session sebelum layar pertama digambar. User kedua
 // hanya melihat laporan yang diizinkan; server tetap menolak sisanya.
-const LIMITED_REPORT_IDS = new Set(['gross-profit', 'daily-kas-bank', 'audit-bsi', 'netzme']);
+const LIMITED_REPORT_IDS = ['gross-profit', 'daily-kas-bank', 'audit-bsi', 'netzme'];
 const visibleReports = () =>
-  state.role === 'gross-profit' ? REPORTS.filter((report) => LIMITED_REPORT_IDS.has(report.id)) : REPORTS;
+  state.role === 'gross-profit'
+    ? LIMITED_REPORT_IDS.map((id) => reportById(id)).filter(Boolean)
+    : REPORTS;
 const canOpenReport = (id) => visibleReports().some((report) => report.id === id);
 const inGroup = (id) => visibleReports().filter((report) => report.group === id).length;
 const pad = (n) => String(n).padStart(2, '0');
@@ -465,6 +467,7 @@ function filteredReports() {
       return haystack.includes(query);
     });
   }
+  if (state.role === 'gross-profit') return reports;
   if (state.group === 'favorit') return favoriteReports();
   if (state.group === 'semua') return reports;
   return reports.filter((report) => report.group === state.group);
@@ -472,7 +475,7 @@ function filteredReports() {
 
 function resultsMarkup(reports) {
   if (!reports.length) {
-    const isFavoriteTab = state.group === 'favorit' && !state.query.trim();
+    const isFavoriteTab = state.role !== 'gross-profit' && state.group === 'favorit' && !state.query.trim();
     return `<div class="empty-state">
       <p class="empty-state__title">${isFavoriteTab ? 'Belum ada laporan favorit' : 'Tidak ada laporan yang cocok'}</p>
       <p class="empty-state__text">${isFavoriteTab ? 'Klik ☆ pada laporan untuk menyimpan di sini.' : 'Coba kata kunci pencarian lain.'}</p>
@@ -483,7 +486,7 @@ function resultsMarkup(reports) {
   const row = (report) => `<a class="report-row" href="#/laporan/${esc(report.id)}" title="${esc(report.summary)}">
     <span class="report-row__title">${esc(report.title)}</span>
     <span class="report-row__meta">${esc(report.cadence || 'Harian')}</span>
-    ${favoriteStar(report)}
+    ${state.role === 'gross-profit' ? '' : favoriteStar(report)}
     <span class="report-row__arrow" aria-hidden="true">&rarr;</span>
   </a>`;
 
@@ -534,6 +537,10 @@ function favoriteStar(report) {
 
 function filterTabs() {
   const reports = visibleReports();
+  if (state.role === 'gross-profit') {
+    return `<button type="button" class="filter-tab on" data-action="select-group" data-group="favorit">Favorit <small>${reports.length}</small></button>`;
+  }
+
   const tabs = [
     { id: 'favorit', title: 'Favorit', count: favoriteReports().length },
     { id: 'semua', title: 'Semua', count: reports.length },
@@ -1372,7 +1379,7 @@ function render() {
   const route = currentRoute();
   state.group =
     route.view === 'list'
-      ? route.group ?? (state.role === 'gross-profit' ? 'semua' : 'favorit')
+      ? route.group ?? 'favorit'
       : state.group;
 
   if (!(route.view === 'detail' && reportById(route.id)?.custom === 'audit')) {
@@ -2465,11 +2472,6 @@ async function initSessionUi() {
 async function init() {
   initTheme();
   await initSessionUi();
-
-  // User Gross Profit langsung dibuka di laporannya, bukan di katalog kosong.
-  if (state.role === 'gross-profit' && currentRoute().view === 'list') {
-    history.replaceState(null, '', '#/laporan/gross-profit');
-  }
 
   updateDate();
   updateStatus();
