@@ -119,7 +119,7 @@ function saveStoredBranches(ids) {
   writeStorage(BRANCHES_PREF_KEY, JSON.stringify(unique));
 }
 
-/* ---------- katalog: navigasi grup, sering dipakai, command palette ---------- */
+/* ---------- katalog: navigasi grup dan favorit ---------- */
 
 const FAVORITES_PREF_KEY = 'finance-mgi.favorites';
 
@@ -148,48 +148,6 @@ function favoriteReports() {
   return readFavorites()
     .map((id) => reportById(id))
     .filter((report) => report && canOpenReport(report.id));
-}
-
-let paletteMatches = [];
-let paletteIndex = 0;
-
-function renderPalette() {
-  const input = document.getElementById('paletteQuery');
-  const list = document.getElementById('paletteList');
-  if (!input || !list) return;
-
-  const query = input.value.trim().toLowerCase();
-  paletteMatches = visibleReports().filter((report) =>
-    !query || `${report.title} ${report.summary} ${groupTitle(report.group)}`.toLowerCase().includes(query)
-  );
-  paletteIndex = Math.max(0, Math.min(paletteIndex, paletteMatches.length - 1));
-
-  list.innerHTML =
-    paletteMatches
-      .map(
-        (report, index) => `<button type="button" class="palette-item${index === paletteIndex ? ' selected' : ''}"
-          data-action="palette-open" data-report="${esc(report.id)}">
-          <span>${esc(report.title)}</span>
-          <span class="palette-item__group">${esc(groupTitle(report.group))}</span>
-        </button>`
-      )
-      .join('') || '<p class="palette-empty">Tidak ada laporan yang cocok.</p>';
-}
-
-function openPalette() {
-  const overlay = document.getElementById('commandPalette');
-  const input = document.getElementById('paletteQuery');
-  if (!overlay || !input) return;
-  overlay.hidden = false;
-  input.value = '';
-  paletteIndex = 0;
-  renderPalette();
-  input.focus();
-}
-
-function closePalette() {
-  const overlay = document.getElementById('commandPalette');
-  if (overlay) overlay.hidden = true;
 }
 
 function reportBranchSelection(report) {
@@ -567,7 +525,6 @@ function renderList() {
       <div class="type-brand">Finance MGI</div>
       <label class="visually-hidden" for="q">Cari laporan</label>
       <input id="q" class="type-search" type="search" placeholder="Cari laporan…" aria-controls="results" autocomplete="off" spellcheck="false">
-      <kbd class="type-kbd">&#8984;K</kbd>
       <div class="type-meta">
         <p class="catalog__date" id="today"></p>
         <p class="status"><span class="status__dot" aria-hidden="true"></span><span id="status-text">Belum tersambung ke Accurate.id</span></p>
@@ -580,7 +537,9 @@ function renderList() {
       <nav class="type-tabs" aria-label="Filter laporan">${filterTabs()}</nav>
       <div id="results">${resultsMarkup(reports)}</div>
       <p class="visually-hidden" id="results-status" aria-live="polite">${reports.length} laporan ditampilkan.</p>
-      <p class="type-hint">Tekan <kbd>&#8984;K</kbd> untuk command palette. Klik <span>&#9734;</span> untuk menyimpan laporan ke Favorit.</p>
+      <p class="type-hint">${state.role === 'gross-profit'
+        ? 'Tekan <kbd>/</kbd> untuk mencari laporan.'
+        : 'Tekan <kbd>/</kbd> untuk mencari laporan. Klik <span>&#9734;</span> untuk menyimpan laporan ke Favorit.'}</p>
     </div>
   </div>`;
 
@@ -2183,14 +2142,6 @@ document.addEventListener('click', (event) => {
     });
     updateResults();
   }
-  if (action === 'open-palette') openPalette();
-  if (action === 'close-palette') closePalette();
-  if (action === 'palette-open') {
-    const report = reportById(trigger.dataset.report);
-    if (!report) return;
-    closePalette();
-    location.hash = `#/laporan/${report.id}`;
-  }
   if (action === 'toggle-favorite') {
     event.preventDefault();
     event.stopPropagation();
@@ -2357,14 +2308,6 @@ document.addEventListener('submit', (event) => {
 // Dropdown cabang dan pencarian hanya menyaring hasil yang sudah ada, jadi
 // panel digambar ulang tanpa memanggil Accurate.
 document.addEventListener('input', (event) => {
-  if (event.target.id === 'paletteQuery') {
-    paletteIndex = 0;
-    renderPalette();
-    return;
-  }
-});
-
-document.addEventListener('input', (event) => {
   const inputEl = event.target.closest('input[name="q"]');
   const form = inputEl?.closest('form.filters');
   if (!form) return;
@@ -2391,42 +2334,20 @@ document.addEventListener('change', (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-    event.preventDefault();
-    openPalette();
-    return;
+  if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    const target = event.target;
+    const isEditing = target.isContentEditable || target.closest?.('input, textarea, select, [contenteditable="true"]');
+    if (!isEditing) {
+      const search = document.getElementById('q');
+      if (search) {
+        event.preventDefault();
+        search.focus();
+        return;
+      }
+    }
   }
 
-  const overlay = document.getElementById('commandPalette');
-  if (!overlay || overlay.hidden) return;
-
-  if (event.key === 'Escape') {
-    event.preventDefault();
-    closePalette();
-    return;
-  }
-
-  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-    event.preventDefault();
-    if (!paletteMatches.length) return;
-    const step = event.key === 'ArrowDown' ? 1 : -1;
-    paletteIndex = (paletteIndex + step + paletteMatches.length) % paletteMatches.length;
-    renderPalette();
-    document.querySelector('.palette-item.selected')?.scrollIntoView({ block: 'nearest' });
-    return;
-  }
-
-  if (event.key === 'Enter' && paletteMatches.length) {
-    const report = paletteMatches[paletteIndex];
-    if (!report) return;
-    event.preventDefault();
-    closePalette();
-    location.hash = `#/laporan/${report.id}`;
-  }
-});
-
-// Enter di kolom pencarian tidak perlu menarik ulang data.
-document.addEventListener('keydown', (event) => {
+  // Enter di kolom pencarian tidak perlu menarik ulang data.
   if (event.key === 'Enter' && event.target.closest('input[name="q"]')) event.preventDefault();
 
   if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -2438,10 +2359,6 @@ document.addEventListener('keydown', (event) => {
 
 dialog?.addEventListener('click', (event) => {
   if (event.target === dialog) dialog.close();
-});
-
-document.getElementById('commandPalette')?.addEventListener('click', (event) => {
-  if (event.target.id === 'commandPalette') closePalette();
 });
 
 invoiceDialog?.addEventListener('click', (event) => {

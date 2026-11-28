@@ -45,7 +45,7 @@ npx vercel dev
 | `login.html` | Halaman masuk satu password (user utama atau user Gross Profit), tampil sebelum aplikasi terbuka |
 | `middleware.js` | Gerbang login di Vercel: halaman dialihkan ke `/login.html`, API tanpa sesi dijawab 401, user Gross Profit dibatasi ke laporannya |
 | `css/app.css` | Seluruh tampilan, termasuk breakpoint 860px dan 620px |
-| `css/catalog.css` | Katalog typography-first (tanpa sidebar/kartu), tab teks, bintang favorit, dan command palette `⌘K` |
+| `css/catalog.css` | Katalog typography-first (tanpa sidebar/kartu), tab teks, bintang favorit, dan tampilan pencarian |
 | `css/audit.css` | Tampilan halaman Audit Mutasi BSI memakai tema Finance MGI |
 | `js/data.js` | 7 laporan dalam 5 kelompok: judul, modul, ringkasan, kolom, frekuensi |
 | `js/api.js` | Panggilan `/branches`, `/report` (termasuk `report=purchase`, `report=gross-profit`, dan `report=sales-return`), `/invoice`, `/invoices`, `/daily`, `/item-recap`, `/autosync`, dan `/coa`, termasuk pesan error |
@@ -120,9 +120,9 @@ Favorit. Klik `★` lagi untuk menghapus. Pilihan disimpan di `localStorage`
 (`finance-mgi.favorites`) per browser. Saat Favorit kosong, tampil pesan singkat
 "Klik ☆ pada laporan untuk menyimpan di sini" plus tombol ke Semua.
 
-Kolom cari di header dan `⌘K` / `Ctrl+K` membuka command palette berisi teks
-nama laporan: `↑`/`↓` memilih, `Enter` membuka, `Esc` menutup. Hash URL
-(`#/laporan/<id>`) tidak berubah supaya bookmark tetap valid.
+Kolom cari di header menyaring daftar laporan. Tekan `/` dari luar kolom
+input untuk langsung memfokuskannya. Hash URL (`#/laporan/<id>`) tidak berubah
+supaya bookmark tetap valid.
 
 ## Model cabang
 

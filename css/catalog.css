@@ -51,12 +51,6 @@
   opacity: 0.75;
 }
 
-.type-kbd {
-  margin-left: -18px;
-  color: var(--ink-soft);
-  font: 10px var(--mono);
-}
-
 .type-meta {
   display: flex;
   align-items: baseline;
@@ -278,16 +272,6 @@
 
 .type-hint kbd {
   font-family: var(--mono);
-}
-
-/* command palette — tetap teks, tanpa ikon */
-
-.palette-item__icon {
-  display: none;
-}
-
-.palette-item {
-  font-size: 13px;
 }
 
 @media (max-width: 720px) {
