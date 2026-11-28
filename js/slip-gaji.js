@@ -112,6 +112,10 @@ export function renderSlipGajiPage(container) {
     state.selectedTeknisiIndex = parseInt(event.target.value, 10) || 0;
     updateActiveAdjuster();
   });
+  on(els.btnCloseAdjuster, 'click', () => {
+    els.adjusterPanel.style.display = 'none';
+    els.summaryTable.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
 
   container.querySelectorAll('.adjuster-tabs .tab-btn').forEach((button) => {
     on(button, 'click', (event) => {
@@ -294,8 +298,12 @@ function getDynamicCategories(columns) {
   bhCols.forEach((b) => {
     const base = getBaseCategoryName(b.cat);
     if (splitBases.has(base.toLowerCase())) return;
-    if (categoryMap.has(b.cat)) {
-      if (!categoryMap.get(b.cat).bhCols.includes(b.original)) categoryMap.get(b.cat).bhCols.push(b.original);
+    const matchingCategory = Array.from(categoryMap.values())
+      .find((category) => category.name.toLowerCase() === b.cat.toLowerCase());
+    if (matchingCategory) {
+      if (!matchingCategory.bhCols.some((col) => col.toLowerCase() === b.original.toLowerCase())) {
+        matchingCategory.bhCols.push(b.original);
+      }
     } else {
       categoryMap.set(b.cat, { name: b.cat, omzetCols: [], bhCols: [b.original] });
     }
@@ -432,7 +440,7 @@ function parseRawSheet(sheet, sheetName, bankInfoMap = {}) {
   let colBruto = null;
   let colTotalPot = null;
   let colOmzetTotal = null;
-  let colGajiTeknisi = null;
+  let colPendapatanLain = null;
   let colCadanganBulan = null;
   let colCadanganTotal = null;
 
@@ -442,7 +450,7 @@ function parseRawSheet(sheet, sheetName, bankInfoMap = {}) {
     else if (cu === 'CABANG') colCabang = col;
     else if (cu === 'BAGI HASIL (ATURAN)' || cu === 'BAGI HASIL' || cu === 'BAGI_HASIL' || cu === 'BRUTO') colBruto = col;
     else if (cu === 'TOTAL POTONGAN' || cu === 'TOTAL_POTONGAN') colTotalPot = col;
-    else if (cLow(col) === 'gaji teknisi' || cLow(col) === 'pendapatan lain-lain') colGajiTeknisi = col;
+    else if (cLow(col) === 'pendapatan lain-lain') colPendapatanLain = col;
     else if (cLow(col) === 'cadangan 7 tahun / bulan') colCadanganBulan = col;
     else if (cLow(col) === 'total cadangan 7 tahun') colCadanganTotal = col;
     else if (cLow(col) === 'omzet jasa (total)' || cLow(col) === 'omzet total') colOmzetTotal = col;
@@ -529,16 +537,16 @@ function parseRawSheet(sheet, sheetName, bankInfoMap = {}) {
       }
     });
 
-    let topupGaji = 0.0;
-    if (colGajiTeknisi && row[colGajiTeknisi]) {
-      topupGaji = parseFloat(row[colGajiTeknisi]) || 0.0;
-      if (topupGaji !== 0) kualifikasi.push({ cat: 'Topup Gaji', omzet: 0.0, akadPct: 0.0, bh: topupGaji });
+    if (colPendapatanLain && row[colPendapatanLain]) {
+      const pendapatanLain = parseFloat(row[colPendapatanLain]) || 0.0;
+      if (pendapatanLain !== 0) {
+        kualifikasi.push({ cat: 'Pendapatan Lain-lain', omzet: 0.0, akadPct: 0.0, bh: pendapatanLain });
+      }
     }
 
     let bruto = kualifikasi.reduce((sum, item) => sum + item.bh, 0);
     if (!bruto && colBruto && row[colBruto] !== undefined && row[colBruto] !== '') {
       bruto = parseFloat(row[colBruto]) || 0.0;
-      if (topupGaji !== 0 && !colBruto.toLowerCase().includes('total')) bruto += topupGaji;
     }
 
     const potongan = [];
@@ -564,7 +572,6 @@ function parseRawSheet(sheet, sheetName, bankInfoMap = {}) {
       status: bankInfo.status || 'MITRA',
       nik: bankInfo.nik || '',
       categories: kualifikasi,
-      topupGaji,
       bruto,
       potongan,
       totalPotongan: totalPot,
@@ -631,14 +638,14 @@ function parseFinalSheet(sheet, sheetName) {
     else if (cu === 'DATA REKENING' || cu === 'REKENING') colRekening = col;
     else if (cu.includes('TOTAL LABA KOTOR') || cu.includes('OMZET')) colOmzetService = col;
     else if (cu.includes('PENERIMAAN BAGI HASIL') || cu === 'BAGI HASIL') colBhService = col;
-    else if (cu.includes('PENDAPATAN LAIN') || cu === 'GAJI TEKNISI') colLainLain = col;
+    else if (cu.includes('PENDAPATAN LAIN')) colLainLain = col;
     else if (cu === 'TOTAL PENDAPATAN' || cu === 'TOTAL BAGI HASIL' || cu === 'BRUTO') colBruto = col;
     else if (cu === 'TOTAL POTONGAN') colTotalPot = col;
   });
 
   const knownNonPot = new Set([
     'no', 'nik', 'nama', 'jabatan', 'lokasi kerja', 'bank', 'rekening', 'atas nama',
-    'data rekening', 'status karyawan', 'informasi',
+    'data rekening', 'status karyawan', 'informasi', 'gaji teknisi', 'gaji_teknisi',
     'total laba kotor jasa service hp', 'penerimaan bagi hasil', 'pendapatan lain-lain',
     'total pendapatan', 'total potongan', 'bagi hasil nett'
   ]);
@@ -884,7 +891,7 @@ function renderSummaryTable() {
     tr.id = `summaryRow_${idx}`;
     tr.innerHTML = `
       <td>${idx + 1}</td>
-      <td><strong>${escapeHtml(t.nama)}</strong></td>
+      <td><button type="button" class="summary-name-button btn-row-name" data-idx="${idx}">${escapeHtml(t.nama)}</button></td>
       <td><span class="active-cabang">${escapeHtml(t.cabang)}</span></td>
       <td class="col-num">${rupiah(t.bruto)}</td>
       <td class="col-num text-danger">${rupiah(t.totalPotongan)}</td>
@@ -905,13 +912,10 @@ function renderSummaryTable() {
     els.summaryTableBody.appendChild(tr);
   });
 
-  els.summaryTableBody.querySelectorAll('.btn-row-edit').forEach((button) => {
+  els.summaryTableBody.querySelectorAll('.btn-row-edit, .btn-row-name').forEach((button) => {
     button.addEventListener('click', (event) => {
       const idx = parseInt(event.currentTarget.dataset.idx, 10);
-      state.selectedTeknisiIndex = idx;
-      els.teknisiSelect.value = idx;
-      updateActiveAdjuster();
-      els.teknisiSelect.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      openAdjuster(idx);
     });
   });
   els.summaryTableBody.querySelectorAll('.btn-row-preview').forEach((button) => {
@@ -924,6 +928,14 @@ function renderSummaryTable() {
       downloadSinglePdf(state.technicians[parseInt(event.currentTarget.dataset.idx, 10)]);
     });
   });
+}
+
+function openAdjuster(index) {
+  state.selectedTeknisiIndex = index;
+  els.teknisiSelect.value = String(index);
+  updateActiveAdjuster();
+  els.adjusterPanel.style.display = 'block';
+  els.adjusterPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function updateSummaryTableRow(tek) {
@@ -1555,8 +1567,33 @@ function pageMarkup() {
           </section>
 
           <section class="slip-panel">
+            <div class="panel-header">
+              <div>
+                <h2>Daftar Ringkasan Slip Gaji</h2>
+                <p class="panel-desc">Seluruh data teknisi siap dicetak. Gunakan pencarian untuk memfilter data.</p>
+              </div>
+              <div class="table-search-wrap">${SVG_SEARCH}<input type="search" id="tableSearchInput" placeholder="Cari nama atau cabang..." class="form-control-sm"></div>
+            </div>
+            <div class="table-responsive summary-table-wrap">
+              <table class="data-table" id="summaryTable">
+                <thead><tr>
+                  <th style="width: 45px;">No</th>
+                  <th>Nama Teknisi</th>
+                  <th>Cabang</th>
+                  <th class="col-num">Bruto Bagi Hasil</th>
+                  <th class="col-num">Total Potongan</th>
+                  <th class="col-num">Nett Bagi Hasil</th>
+                  <th style="width: 140px; text-align: center;">Aksi</th>
+                </tr></thead>
+                <tbody id="summaryTableBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="slip-panel" id="adjusterPanel" style="display: none;">
             <div class="panel-header compact-header">
               <div class="panel-title-with-icon">${SVG_GEAR}<h2>Penyesuaian Data Omzet &amp; Potongan</h2></div>
+              <button type="button" id="btnCloseAdjuster" class="btn-secondary btn-sm">${SVG_CLOSE} Tutup</button>
             </div>
 
             <div class="adjuster-selector-row">
@@ -1605,30 +1642,6 @@ function pageMarkup() {
                   <tbody id="potonganTableBody"></tbody>
                 </table>
               </div>
-            </div>
-          </section>
-
-          <section class="slip-panel">
-            <div class="panel-header">
-              <div>
-                <h2>Daftar Ringkasan Slip Gaji</h2>
-                <p class="panel-desc">Seluruh data teknisi siap dicetak. Gunakan pencarian untuk memfilter data.</p>
-              </div>
-              <div class="table-search-wrap">${SVG_SEARCH}<input type="search" id="tableSearchInput" placeholder="Cari nama atau cabang..." class="form-control-sm"></div>
-            </div>
-            <div class="table-responsive summary-table-wrap">
-              <table class="data-table" id="summaryTable">
-                <thead><tr>
-                  <th style="width: 45px;">No</th>
-                  <th>Nama Teknisi</th>
-                  <th>Cabang</th>
-                  <th class="col-num">Bruto Bagi Hasil</th>
-                  <th class="col-num">Total Potongan</th>
-                  <th class="col-num">Nett Bagi Hasil</th>
-                  <th style="width: 140px; text-align: center;">Aksi</th>
-                </tr></thead>
-                <tbody id="summaryTableBody"></tbody>
-              </table>
             </div>
           </section>
 

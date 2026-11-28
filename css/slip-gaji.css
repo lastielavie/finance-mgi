@@ -637,6 +637,28 @@
   background: color-mix(in srgb, var(--accent-color) 3%, var(--surface));
 }
 
+.slipgaji .summary-name-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.slipgaji .summary-name-button:hover {
+  color: var(--accent-color);
+  text-decoration: underline;
+}
+
+.slipgaji .summary-name-button:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
 .slipgaji .row-actions {
   display: flex;
   gap: 6px;
