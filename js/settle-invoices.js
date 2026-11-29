@@ -98,7 +98,7 @@ function pageMarkup() {
           <div class="settle-table-wrap">
             <table class="settle-table">
               <thead><tr>
-                <th style="width:38px;">Pilih</th>
+                <th style="width:38px;"><input type="checkbox" id="settleSelectAll" checked aria-label="Pilih atau kosongkan semua faktur"></th>
                 <th>No Faktur</th>
                 <th>Pelanggan</th>
                 <th>Tanggal</th>
@@ -264,14 +264,25 @@ function selectedSourceNumbers() {
     .filter(Boolean);
 }
 
+function syncSelectAll() {
+  if (!els.selectAll) return;
+  const checks = [...els.sourceTbody.querySelectorAll('.settle-source-check')];
+  const checked = checks.filter((input) => input.checked).length;
+  els.selectAll.checked = checks.length > 0 && checked === checks.length;
+  els.selectAll.indeterminate = checked > 0 && checked < checks.length;
+}
+
 function updateSelectionCount() {
-  const selected = [...els.sourceTbody.querySelectorAll('.settle-source-check:checked')]
+  const checks = [...els.sourceTbody.querySelectorAll('.settle-source-check')];
+  const selected = checks
+    .filter((input) => input.checked)
     .map((input) => sourceRows[Number(input.dataset.index)])
     .filter(Boolean);
   const total = selected.reduce((sum, row) => sum + Number(row.total || 0), 0);
   const owing = selected.reduce((sum, row) => sum + Number(row.owing || 0), 0);
   els.count.textContent = `${selected.length} dari ${sourceRows.length} faktur dipilih · Total ${rupiah(total)} · Piutang ${rupiah(owing)}`;
   els.previewBtn.disabled = !selected.length || busy;
+  syncSelectAll();
 }
 
 function renderPreview(data) {
@@ -358,6 +369,7 @@ export function renderSettleInvoicesPage(container) {
   els.count = els['settle_Count'];
   els.sourcePanel = els['settle_SourcePanel'];
   els.sourceTbody = els['settle_SourceRows'];
+  els.selectAll = els['settle_SelectAll'];
   els.previewBtn = els['settle_PreviewBtn'];
   els.message = els['settle_Message'];
   els.resultPanel = els['settle_ResultPanel'];
@@ -392,6 +404,12 @@ export function renderSettleInvoicesPage(container) {
   });
   on(els.bank, 'change', toggleBankManual);
   on(els.sourceTbody, 'change', updateSelectionCount);
+  on(els.selectAll, 'change', () => {
+    els.sourceTbody.querySelectorAll('.settle-source-check').forEach((input) => {
+      input.checked = els.selectAll.checked;
+    });
+    updateSelectionCount();
+  });
 
   on(els.loadBtn, 'click', async () => {
     const branch = branchValue();
