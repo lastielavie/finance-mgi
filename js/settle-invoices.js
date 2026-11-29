@@ -42,11 +42,14 @@ const toAccurateDate = (value) => {
 
 function pageMarkup() {
   return `
-    <div class="settle-page">
-      <div class="settle-topline">
-        <a class="detail__arrow" href="#/" aria-label="Kembali ke daftar laporan">&larr;</a>
-        <h1 class="settle-title">Pelunasan Faktur</h1>
+    <div class="settle-page detail">
+      <div class="detail__head">
+        <div class="detail__topline">
+          <a class="detail__arrow" href="#/" aria-label="Kembali ke daftar laporan">&larr;</a>
+          <h1 class="detail__title" tabindex="-1">Pelunasan Faktur</h1>
+        </div>
       </div>
+      <div class="detail__body settle-body">
       <section class="settle-panel">
         <div class="settle-head">
           <div>
@@ -123,6 +126,7 @@ function pageMarkup() {
         </div>
         <div id="settleResult" class="settle-message" hidden></div>
       </section>
+      </div>
     </div>`;
 }
 
