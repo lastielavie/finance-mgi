@@ -1725,8 +1725,19 @@ function updateManualDialog() {
     return;
   }
   const admin = actual - settlement.net;
-  els.manualAdmin.textContent = admin >= 0 ? formatRupiah(admin) : 'Nominal aktual lebih kecil dari nominal masuk';
-  els.manualSave.disabled = admin < 0;
+  if (admin < 0) {
+    els.manualAdmin.textContent = 'Nominal aktual lebih kecil dari nominal masuk';
+    els.manualSave.disabled = true;
+    return;
+  }
+
+  // Persentase fee dihitung dari nominal aktual (gross), sama seperti di
+  // Audit Mutasi BSI, supaya labelnya konsisten di dua halaman.
+  const percent = actual > 0
+    ? ` (${parseFloat(((admin / actual) * 100).toFixed(2)).toString().replace('.', ',')}% dari aktual)`
+    : '';
+  els.manualAdmin.textContent = `${formatRupiah(admin)}${percent}`;
+  els.manualSave.disabled = false;
 }
 
 function openManualDialog(kind) {
