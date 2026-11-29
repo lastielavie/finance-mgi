@@ -28,6 +28,12 @@ body.in-detail .flux-bg {
   display: none;
 }
 
+/* Katalog punya background paper yang menutup canvas; buat transparan
+   supaya garis benar-benar "blend" sampai ke area konten. */
+body:not(.in-detail) .catalog-typography {
+  background: transparent;
+}
+
 /* Konten tetap di atas layer WebGL. */
 body > main,
 body > .wrap,
