@@ -702,8 +702,4 @@
   .bulk-transfer .param-grid {
     grid-template-columns: repeat(2, 1fr);
   }
-
-  .bulk-transfer .detail__title {
-    font-size: 16px;
-  }
 }
