@@ -2,7 +2,7 @@
 // -> preview -> konfirmasi -> lunas. Satu nomor faktur menjadi satu Penerimaan
 // Penjualan di Accurate, dengan akun kas/bank yang sama.
 
-import { fetchBranches, fetchReport, settleInvoices, ApiError } from './api.js';
+import { fetchBranches, fetchCoa, fetchReport, settleInvoices, ApiError } from './api.js';
 import { escapeHtml } from './tool-shared.js';
 
 let root = null;
@@ -52,8 +52,12 @@ function pageMarkup() {
             <select id="settleBranch" class="settle-input"></select>
           </label>
           <label class="settle-field">
-            <span>Akun Kas / Bank (nomor perkiraan)</span>
-            <input id="settleBank" type="text" class="settle-input" placeholder="Contoh: 10101001" autocomplete="off">
+            <span>Akun Kas / Bank (dari COA Jurnal BSI)</span>
+            <select id="settleBank" class="settle-input"><option value="">Memuat akun...</option></select>
+          </label>
+          <label class="settle-field" id="settleBankManualWrap" hidden>
+            <span>Nomor akun manual</span>
+            <input id="settleBankManual" type="text" class="settle-input" placeholder="Contoh: 10101001" autocomplete="off">
           </label>
           <label class="settle-field">
             <span>Tanggal Bayar</span>
@@ -147,10 +151,59 @@ function branchValue() {
   return els.branch.value;
 }
 
+// Akun kas/bank diambil dari COA yang dipakai Jurnal BSI, bukan input bebas.
+// Urutan peran mengikuti ROLE_ORDER di js/journal.js.
+const COA_ROLE_ORDER = ['BSI_OPS', 'KAS', 'EDC', 'QRIS', 'OV', 'AR', 'BELANJA'];
+
+async function loadCoa(branch) {
+  els.bank.innerHTML = '<option value="">Memuat akun...</option>';
+  if (!branch) return;
+
+  try {
+    const data = await fetchCoa(branch);
+    const roleByCode = new Map();
+    for (const [role, info] of Object.entries(data.roles ?? {})) {
+      if (info?.code) roleByCode.set(String(info.code), role);
+    }
+
+    const accounts = (data.accounts ?? [])
+      .filter((account) => !account.isParent && account.code && account.name)
+      .map((account) => ({ ...account, role: roleByCode.get(String(account.code)) ?? '' }))
+      .sort((a, b) => {
+        const ai = a.role ? COA_ROLE_ORDER.indexOf(a.role) : COA_ROLE_ORDER.length;
+        const bi = b.role ? COA_ROLE_ORDER.indexOf(b.role) : COA_ROLE_ORDER.length;
+        if (ai !== bi) return ai - bi;
+        return String(a.name).localeCompare(String(b.name), 'id');
+      });
+
+    const options = accounts.map((account) => {
+      const label = account.role ? `[${account.role}] ${account.code} — ${account.name}` : `${account.code} — ${account.name}`;
+      return `<option value="${escapeHtml(account.code)}">${escapeHtml(label)}</option>`;
+    });
+
+    els.bank.innerHTML = `<option value="">Pilih akun kas/bank</option>${options.join('')}<option value="__manual__">Ketik manual…</option>`;
+    const preferred = accounts.find((account) => ['BSI_OPS', 'KAS'].includes(account.role)) ?? accounts[0];
+    if (preferred) els.bank.value = preferred.code;
+  } catch (error) {
+    els.bank.innerHTML = '<option value="">Gagal memuat COA — pilih manual</option><option value="__manual__">Ketik manual…</option>';
+    els.bank.value = '__manual__';
+    showError(error instanceof ApiError ? `${error.message} — ${error.detail ?? ''}` : 'Gagal memuat COA cabang ini.');
+  }
+  toggleBankManual();
+}
+
+function toggleBankManual() {
+  els.bankManualWrap.hidden = els.bank.value !== '__manual__';
+}
+
+function bankNumber() {
+  return els.bank.value === '__manual__' ? els.bankManual.value.trim() : String(els.bank.value || '').trim();
+}
+
 function commonPayload() {
   return {
     branch: branchValue(),
-    bankNo: els.bank.value.trim(),
+    bankNo: bankNumber(),
     transDate: els.date.value.trim(),
     paymentMethod: els.method.value,
     description: els.description.value.trim()
@@ -287,6 +340,8 @@ export function renderSettleInvoicesPage(container) {
   for (const node of root.querySelectorAll('[id]')) els[`settle_${node.id.replace(/^settle/, '')}`] = node;
   els.branch = els['settle_Branch'];
   els.bank = els['settle_Bank'];
+  els.bankManual = els['settle_BankManual'];
+  els.bankManualWrap = els['settle_BankManualWrap'];
   els.date = els['settle_Date'];
   els.method = els['settle_Method'];
   els.description = els['settle_Description'];
@@ -324,7 +379,9 @@ export function renderSettleInvoicesPage(container) {
     updateSelectionCount();
     resetResult();
     setMessage(els.message, '');
+    void loadCoa(branchValue());
   });
+  on(els.bank, 'change', toggleBankManual);
   on(els.sourceTbody, 'change', updateSelectionCount);
 
   on(els.loadBtn, 'click', async () => {
@@ -417,6 +474,7 @@ export function renderSettleInvoicesPage(container) {
       els.branch.innerHTML = available.map((branch) =>
         `<option value="${escapeHtml(branch.id)}">${escapeHtml(branch.name)}</option>`).join('');
       if (!available.length) showError('Tidak ada cabang yang sudah dikonfigurasi.');
+      else await loadCoa(els.branch.value);
     } catch (error) {
       showError(error instanceof ApiError ? error.message : 'Gagal memuat daftar cabang.');
     }
