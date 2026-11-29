@@ -168,6 +168,17 @@ function rupiah(value) {
   return v < 0 ? `Rp (${absStr})` : `Rp ${absStr}`;
 }
 
+// Font standar jsPDF (Helvetica) memakai WinAnsi: en/em dash dan tanda kutip
+// tipografi akan dicetak sebagai "?". Samakan ke ASCII sebelum ditulis ke PDF.
+function pdfSafeText(value) {
+  return String(value ?? '')
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
+    .replace(/[\u2018\u2019\u201A\u201B]/g, "'")
+    .replace(/[\u201C\u201D\u201E\u201F]/g, '"')
+    .replace(/\u2026/g, '...')
+    .replace(/\u00A0/g, ' ');
+}
+
 function safeFileName(text, fallback = 'TANPA-NAMA') {
   const aman = String(text || '').replace(/[^A-Za-z0-9 _.-]/g, '-').replace(/^[ .-]|[ .-]$/g, '').trim();
   return aman.substring(0, 80) || fallback;
@@ -686,7 +697,9 @@ function parseFinalSheet(sheet, sheetName) {
     if (!bruto && colBruto && row[colBruto] !== undefined) bruto = parseFloat(row[colBruto]) || 0.0;
 
     const potongan = [];
-    potCols.forEach((pCol) => potongan.push({ label: pCol, val: parseFloat(row[pCol]) || 0.0 }));
+    potCols.forEach((pCol) => {
+      potongan.push({ label: pCol, val: parseFloat(row[pCol]) || 0.0 });
+    });
 
     let totalPot = 0.0;
     if (colTotalPot && row[colTotalPot] !== undefined) totalPot = parseFloat(row[colTotalPot]) || 0.0;
@@ -1085,7 +1098,7 @@ async function buildPdfDoc(tek, periodeTxt, catatanTxt) {
   const m = 18;
 
   doc.setProperties({
-    title: `Slip Bagi Hasil — ${tek.nama} (${tek.cabang})`,
+    title: pdfSafeText(`Slip Bagi Hasil — ${tek.nama} (${tek.cabang})`),
     author: 'Madinah Flash',
     subject: 'Slip Bagi Hasil Teknisi',
     creator: 'Finance MGI'
@@ -1128,9 +1141,9 @@ async function buildPdfDoc(tek, periodeTxt, catatanTxt) {
 
   idRows.forEach(([label, val]) => {
     doc.setFont('helvetica', 'bold');
-    doc.text(label, m, y);
+    doc.text(pdfSafeText(label), m, y);
     doc.setFont('helvetica', 'normal');
-    doc.text(`: ${val}`, m + 24, y);
+    doc.text(`: ${pdfSafeText(val)}`, m + 24, y);
     y += 5.4;
   });
   y += 2.6;
@@ -1162,7 +1175,7 @@ async function buildPdfDoc(tek, periodeTxt, catatanTxt) {
     y += 5;
   } else {
     tek.categories.forEach((k) => {
-      doc.text(String(k.cat), m + 2, y);
+      doc.text(pdfSafeText(String(k.cat)), m + 2, y);
       doc.text(k.omzet > 0 ? rupiah(k.omzet) : '-', lebar - m - 46, y, { align: 'right' });
       doc.text(akadText(k.akadPct), lebar - m - 30, y, { align: 'right' });
       doc.text(rupiah(k.bh), lebar - m - 2, y, { align: 'right' });
@@ -1190,7 +1203,7 @@ async function buildPdfDoc(tek, periodeTxt, catatanTxt) {
   tek.potongan.forEach((p) => {
     if (p.val !== 0) {
       hasPot = true;
-      doc.text(String(p.label), m + 2, y);
+      doc.text(pdfSafeText(String(p.label)), m + 2, y);
       doc.text(rupiah(p.val), lebar - m - 2, y, { align: 'right' });
       y += 4.8;
     }
@@ -1255,7 +1268,7 @@ async function buildPdfDoc(tek, periodeTxt, catatanTxt) {
   const barisCatatan = String(catatanTxt || '').split('\n');
   let yy = y + 4.0;
   barisCatatan.slice(0, 4).forEach((baris) => {
-    doc.text(baris.substring(0, 110), m + 2, yy);
+    doc.text(pdfSafeText(baris.substring(0, 110)), m + 2, yy);
     yy += 3.8;
   });
   y += tinggiKotak + 20;
