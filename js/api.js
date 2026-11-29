@@ -295,7 +295,7 @@ export async function settleInvoices(payload, action = 'preview') {
     throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
   }
 
-  const response = await fetch(`${connection.baseUrl}/settle-invoices`, {
+  const response = await fetch(`${connection.baseUrl}/invoices`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ ...payload, action }),

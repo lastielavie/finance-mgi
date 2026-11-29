@@ -4,7 +4,7 @@
       "maxDuration": 60
     },
     "api/invoices.js": {
-      "maxDuration": 30
+      "maxDuration": 60
     },
     "api/item-recap.js": {
       "maxDuration": 60
@@ -16,9 +16,6 @@
       "maxDuration": 60
     },
     "api/autosync.js": {
-      "maxDuration": 60
-    },
-    "api/settle-invoices.js": {
       "maxDuration": 60
     }
   },

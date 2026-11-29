@@ -8,6 +8,7 @@ import { INVOICE_BATCH_SIZE, INVOICE_CONCURRENCY, fetchInvoiceDetail } from '../
 import { mapWithConcurrency } from '../lib/fanout.js';
 import { readCachedItems } from '../lib/cache.js';
 import { requireSession } from '../lib/auth.js';
+import { handleSettle } from '../lib/settle.js';
 
 function describeError(error) {
   return {
@@ -61,6 +62,14 @@ export default async function handler(req, res) {
   const body = await readBody(req);
   if (!body) {
     res.status(400).json({ error: 'BODY_INVALID', detail: 'Body harus JSON yang valid.' });
+    return;
+  }
+
+  // Pelunasan faktur memakai endpoint yang sama supaya jumlah Serverless
+  // Function tetap di bawah batas paket Hobby.
+  const action = String(body.action ?? '').toLowerCase();
+  if (action === 'preview' || action === 'confirm') {
+    await handleSettle(res, body);
     return;
   }
 
