@@ -1,0 +1,38 @@
+/* FluxLines — port React Bits. Hanya dipakai sebagai latar login & menu. */
+.flux-lines-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.flux-lines-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Latar penuh untuk halaman login dan daftar laporan. */
+.flux-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+body.in-detail .flux-bg {
+  display: none;
+}
+
+/* Konten tetap di atas layer WebGL. */
+body > main,
+body > .wrap,
+body .catalog-page,
+body .detail {
+  position: relative;
+  z-index: 1;
+}

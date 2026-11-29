@@ -18,6 +18,7 @@
 </script>
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/dark.css">
+<link rel="stylesheet" href="css/flux-lines.css">
 <style>
   body.login {
     display: flex;
@@ -111,6 +112,7 @@
 </style>
 </head>
 <body class="login">
+<div class="flux-bg" data-flux-lines aria-hidden="true" data-opacity="0.55"></div>
 <main class="login__card">
   <a class="brand" href="/"><span class="brand__mark" aria-hidden="true">FM</span><span>Finance MGI</span></a>
 
@@ -134,6 +136,7 @@
   <p class="login__foot">Sesi berakhir saat browser ditutup. Kalau lupa password, hubungi admin.</p>
 </main>
 
+<script src="js/flux-lines.js"></script>
 <script type="module">
   const form = document.getElementById('login-form');
   const input = document.getElementById('password');
