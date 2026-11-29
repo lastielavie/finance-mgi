@@ -14,6 +14,19 @@
   max-width: 1080px;
 }
 
+.settle-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  color: var(--accent-color);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.settle-back:hover { text-decoration: underline; }
+
 .settle-panel {
   background: var(--surface);
   border: 1px solid var(--border);

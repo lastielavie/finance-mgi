@@ -37,6 +37,7 @@ function todayJakarta() {
 function pageMarkup() {
   return `
     <div class="settle-page">
+      <a class="settle-back" href="#/" aria-label="Kembali ke daftar laporan">&larr; Kembali ke daftar laporan</a>
       <section class="settle-panel">
         <div class="settle-head">
           <div>
@@ -88,6 +89,7 @@ function pageMarkup() {
                 <th>No Faktur</th>
                 <th>Pelanggan</th>
                 <th>Tanggal</th>
+                <th class="settle-num">Total</th>
                 <th class="settle-num">Piutang</th>
                 <th class="settle-num">Umur</th>
               </tr></thead>
@@ -170,7 +172,7 @@ function renderSource(rows) {
   if (!rows.length) {
     const tr = document.createElement('tr');
     const td = document.createElement('td');
-    td.colSpan = 6;
+    td.colSpan = 7;
     td.className = 'settle-empty';
     td.textContent = 'Tidak ada faktur belum lunas di cabang ini.';
     tr.appendChild(td);
@@ -184,6 +186,7 @@ function renderSource(rows) {
       <td>${escapeHtml(row.number)}</td>
       <td>${escapeHtml(row.customer)}</td>
       <td>${escapeHtml(row.date)}</td>
+      <td class="settle-num">${rupiah(row.total)}</td>
       <td class="settle-num">${rupiah(row.owing)}</td>
       <td class="settle-num">${escapeHtml(row.age)}</td>`;
     els.sourceTbody.appendChild(tr);
@@ -203,8 +206,9 @@ function updateSelectionCount() {
   const selected = [...els.sourceTbody.querySelectorAll('.settle-source-check:checked')]
     .map((input) => sourceRows[Number(input.dataset.index)])
     .filter(Boolean);
-  const total = selected.reduce((sum, row) => sum + Number(row.owing || 0), 0);
-  els.count.textContent = `${selected.length} dari ${sourceRows.length} faktur dipilih · Total piutang ${rupiah(total)}`;
+  const total = selected.reduce((sum, row) => sum + Number(row.total || 0), 0);
+  const owing = selected.reduce((sum, row) => sum + Number(row.owing || 0), 0);
+  els.count.textContent = `${selected.length} dari ${sourceRows.length} faktur dipilih · Total ${rupiah(total)} · Piutang ${rupiah(owing)}`;
   els.previewBtn.disabled = !selected.length || busy;
 }
 
