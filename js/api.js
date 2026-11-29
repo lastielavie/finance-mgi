@@ -289,6 +289,23 @@ export async function fetchInvoices(branchId, numbers) {
   throw new ApiError('ACCURATE_UNKNOWN', 'Gagal menarik rincian faktur.', 'Percobaan ulang habis.');
 }
 
+// Pelunasan faktur: preview dulu, baru eksekusi setelah user mengonfirmasi.
+export async function settleInvoices(payload, action = 'preview') {
+  if (!connection.configured || !connection.baseUrl) {
+    throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
+  }
+
+  const response = await fetch(`${connection.baseUrl}/settle-invoices`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ ...payload, action }),
+    signal: AbortSignal.timeout(90_000)
+  });
+
+  if (!response.ok) throw await readError(response);
+  return response.json();
+}
+
 async function loadPurchase(branchId, from, to, { ids = [] } = {}) {
   if (!connection.configured || !connection.baseUrl) {
     throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');

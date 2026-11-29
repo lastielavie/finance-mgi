@@ -164,6 +164,17 @@ export const REPORTS = [
     custom: 'slip-gaji'
   },
   {
+    id: 'settle-invoices',
+    title: 'Pelunasan Faktur',
+    group: 'tools',
+    module: 'Tools',
+    summary: 'Tempel nomor faktur belum lunas, periksa sisa piutangnya, lalu lunasi semuanya ke akun kas yang sama sebagai Penerimaan Penjualan terpisah.',
+    columns: ['No Faktur', 'Pelanggan', 'Sisa Piutang', 'Akun Kas'],
+    cadence: 'Harian',
+    dateType: 'none',
+    custom: 'settle-invoices'
+  },
+  {
     id: 'recurring-journal',
     title: 'Recurring Journal',
     group: 'jurnal',

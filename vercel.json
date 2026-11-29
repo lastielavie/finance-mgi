@@ -17,6 +17,9 @@
     },
     "api/autosync.js": {
       "maxDuration": 60
+    },
+    "api/settle-invoices.js": {
+      "maxDuration": 60
     }
   },
   "rewrites": [

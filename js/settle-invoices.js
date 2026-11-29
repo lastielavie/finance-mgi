@@ -1,0 +1,418 @@
+// Pelunasan faktur: ambil dari laporan "Faktur penjualan belum lunas" -> pilih
+// -> preview -> konfirmasi -> lunas. Satu nomor faktur menjadi satu Penerimaan
+// Penjualan di Accurate, dengan akun kas/bank yang sama.
+
+import { fetchBranches, fetchReport, settleInvoices, ApiError } from './api.js';
+import { escapeHtml } from './tool-shared.js';
+
+let root = null;
+let els = {};
+let controller = null;
+let sourceRows = [];
+let previewRows = [];
+let busy = false;
+
+const rupiah = (value) => {
+  const n = Number(value) || 0;
+  return `Rp ${Math.round(n).toLocaleString('id-ID')}`;
+};
+
+function todayJakarta() {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Jakarta', day: '2-digit', month: '2-digit', year: 'numeric'
+  }).formatToParts(new Date());
+  const get = (type) => parts.find((part) => part.type === type)?.value ?? '';
+  return `${get('day')}/${get('month')}/${get('year')}`;
+}
+
+function pageMarkup() {
+  return `
+    <div class="settle-page">
+      <section class="settle-panel">
+        <div class="settle-head">
+          <div>
+            <h2>Pelunasan Faktur dari Faktur Belum Lunas</h2>
+            <p class="settle-desc">Daftar faktur belum lunas diambil langsung dari Accurate. Tiap faktur yang dipilih akan menjadi satu Penerimaan Penjualan dengan akun kas yang sama.</p>
+          </div>
+        </div>
+
+        <div class="settle-grid">
+          <label class="settle-field">
+            <span>Cabang</span>
+            <select id="settleBranch" class="settle-input"></select>
+          </label>
+          <label class="settle-field">
+            <span>Akun Kas / Bank (nomor perkiraan)</span>
+            <input id="settleBank" type="text" class="settle-input" placeholder="Contoh: 10101001" autocomplete="off">
+          </label>
+          <label class="settle-field">
+            <span>Tanggal Bayar</span>
+            <input id="settleDate" type="text" class="settle-input" placeholder="dd/MM/yyyy" autocomplete="off">
+          </label>
+          <label class="settle-field">
+            <span>Metode Bayar (opsional)</span>
+            <select id="settleMethod" class="settle-input">
+              <option value="">Otomatis / sesuai Accurate</option>
+              <option value="BANK_TRANSFER">BANK_TRANSFER</option>
+              <option value="CASH_OTHER">CASH_OTHER</option>
+              <option value="EDC">EDC</option>
+              <option value="QRIS">QRIS</option>
+              <option value="OTHERS">OTHERS</option>
+            </select>
+          </label>
+          <label class="settle-field settle-field--wide">
+            <span>Catatan (opsional)</span>
+            <input id="settleDescription" type="text" class="settle-input" placeholder="Masuk ke keterangan Penerimaan Penjualan" autocomplete="off">
+          </label>
+        </div>
+
+        <div class="settle-actions">
+          <button type="button" id="settleLoadBtn" class="settle-btn settle-btn--primary">Muat Faktur Belum Lunas</button>
+          <span id="settleCount" class="settle-hint">Belum ada faktur</span>
+        </div>
+
+        <div id="settleSourcePanel" class="settle-source" hidden>
+          <div class="settle-table-wrap">
+            <table class="settle-table">
+              <thead><tr>
+                <th style="width:38px;">Pilih</th>
+                <th>No Faktur</th>
+                <th>Pelanggan</th>
+                <th>Tanggal</th>
+                <th class="settle-num">Piutang</th>
+                <th class="settle-num">Umur</th>
+              </tr></thead>
+              <tbody id="settleSourceRows"></tbody>
+            </table>
+          </div>
+          <div class="settle-actions">
+            <button type="button" id="settlePreviewBtn" class="settle-btn settle-btn--primary" disabled>Periksa Faktur Terpilih</button>
+          </div>
+        </div>
+
+        <div id="settleMessage" class="settle-message" hidden></div>
+      </section>
+
+      <section class="settle-panel" id="settleResultPanel" hidden>
+        <h2>Hasil Pemeriksaan</h2>
+        <p class="settle-desc">Periksa nomor pelanggan dan sisa piutang sebelum mengeksekusi.</p>
+        <div class="settle-table-wrap">
+          <table class="settle-table">
+            <thead><tr>
+              <th>No Faktur</th>
+              <th>Pelanggan</th>
+              <th>No Pelanggan</th>
+              <th class="settle-num">Sisa Piutang</th>
+            </tr></thead>
+            <tbody id="settleRows"></tbody>
+          </table>
+        </div>
+        <div class="settle-summary" id="settleSummary"></div>
+        <div id="settleErrors" class="settle-errors" hidden></div>
+        <label class="settle-confirm">
+          <input type="checkbox" id="settleConfirmCheck">
+          <span>Saya sudah memeriksa daftar di atas dan ingin menulis Penerimaan Penjualan ke Accurate.</span>
+        </label>
+        <div class="settle-actions">
+          <button type="button" id="settleExecuteBtn" class="settle-btn settle-btn--danger" disabled>Lunasi Faktur Terpilih</button>
+        </div>
+        <div id="settleResult" class="settle-message" hidden></div>
+      </section>
+    </div>`;
+}
+
+function setMessage(node, text, kind = '') {
+  if (!node) return;
+  node.textContent = text;
+  node.className = `settle-message${kind ? ` settle-message--${kind}` : ''}`;
+  node.hidden = !text;
+}
+
+function showError(text) {
+  setMessage(els.message, text, 'error');
+}
+
+function branchValue() {
+  return els.branch.value;
+}
+
+function commonPayload() {
+  return {
+    branch: branchValue(),
+    bankNo: els.bank.value.trim(),
+    transDate: els.date.value.trim(),
+    paymentMethod: els.method.value,
+    description: els.description.value.trim()
+  };
+}
+
+function validate(payload, numbers) {
+  if (!payload.branch) return 'Pilih cabang terlebih dahulu.';
+  if (!payload.bankNo) return 'Nomor akun kas/bank wajib diisi.';
+  if (!/^\d{2}\/\d{2}\/\d{4}$/.test(payload.transDate)) return 'Tanggal bayar harus berformat dd/MM/yyyy.';
+  if (!numbers.length) return 'Pilih minimal satu faktur.';
+  return '';
+}
+
+function renderSource(rows) {
+  sourceRows = rows;
+  els.sourceTbody.innerHTML = '';
+
+  if (!rows.length) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 6;
+    td.className = 'settle-empty';
+    td.textContent = 'Tidak ada faktur belum lunas di cabang ini.';
+    tr.appendChild(td);
+    els.sourceTbody.appendChild(tr);
+  }
+
+  rows.forEach((row, index) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><input type="checkbox" class="settle-source-check" data-index="${index}" checked></td>
+      <td>${escapeHtml(row.number)}</td>
+      <td>${escapeHtml(row.customer)}</td>
+      <td>${escapeHtml(row.date)}</td>
+      <td class="settle-num">${rupiah(row.owing)}</td>
+      <td class="settle-num">${escapeHtml(row.age)}</td>`;
+    els.sourceTbody.appendChild(tr);
+  });
+
+  els.sourcePanel.hidden = false;
+  updateSelectionCount();
+}
+
+function selectedSourceNumbers() {
+  return [...els.sourceTbody.querySelectorAll('.settle-source-check:checked')]
+    .map((input) => sourceRows[Number(input.dataset.index)]?.number)
+    .filter(Boolean);
+}
+
+function updateSelectionCount() {
+  const count = selectedSourceNumbers().length;
+  els.count.textContent = `${count} dari ${sourceRows.length} faktur dipilih`;
+  els.previewBtn.disabled = !count || busy;
+}
+
+function renderPreview(data) {
+  previewRows = Array.isArray(data.rows) ? data.rows : [];
+  els.tbody.innerHTML = '';
+
+  if (!previewRows.length) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 4;
+    td.className = 'settle-empty';
+    td.textContent = 'Tidak ada faktur yang bisa dilunasi.';
+    tr.appendChild(td);
+    els.tbody.appendChild(tr);
+  }
+
+  previewRows.forEach((row) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${escapeHtml(row.number)}</td>
+      <td>${escapeHtml(row.customer)}</td>
+      <td>${escapeHtml(row.customerNo)}</td>
+      <td class="settle-num">${rupiah(row.owing)}</td>`;
+    els.tbody.appendChild(tr);
+  });
+
+  const total = previewRows.reduce((sum, row) => sum + Number(row.owing || 0), 0);
+  els.summary.innerHTML = `
+    <strong>${previewRows.length}</strong> faktur siap &nbsp;·&nbsp;
+    Total sisa piutang <strong>${rupiah(total)}</strong> &nbsp;·&nbsp;
+    Akun kas <strong>${escapeHtml(data.bankNo || '')}</strong> &nbsp;·&nbsp;
+    Tanggal <strong>${escapeHtml(data.transDate || '')}</strong>`;
+
+  const errors = Array.isArray(data.errors) ? data.errors : [];
+  if (errors.length) {
+    els.errors.innerHTML = errors.map((item) => `
+      <div><strong>${escapeHtml(item.number)}</strong> — ${escapeHtml(item.reason)}</div>`).join('');
+    els.errors.hidden = false;
+  } else {
+    els.errors.innerHTML = '';
+    els.errors.hidden = true;
+  }
+
+  els.resultPanel.hidden = false;
+  els.confirmCheck.checked = false;
+  els.executeBtn.disabled = true;
+  els.result.hidden = true;
+  els.resultPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function renderResult(data) {
+  const summary = data.summary ?? {};
+  const lines = [
+    `Diminta: ${summary.requested ?? 0}`,
+    `Berhasil dibuat: ${summary.created ?? 0}`,
+    `Dilewati: ${summary.skipped ?? 0}`,
+    `Batch gagal: ${summary.failedBatches ?? 0}`
+  ];
+  const failures = [...(data.postErrors ?? []), ...(data.skipped ?? [])]
+    .map((item) => {
+      const numbers = Array.isArray(item.numbers) ? item.numbers.join(', ') : item.number;
+      return `${numbers} — ${item.reason}`;
+    });
+  setMessage(els.result, `${lines.join(' · ')}${failures.length ? `\n${failures.join('\n')}` : ''}`,
+    summary.failedBatches ? 'error' : 'success');
+  els.result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+export function renderSettleInvoicesPage(container) {
+  disposeSettleInvoicesPage();
+  root = container;
+  root.innerHTML = pageMarkup();
+
+  els = {};
+  for (const node of root.querySelectorAll('[id]')) els[`settle_${node.id.replace(/^settle/, '')}`] = node;
+  els.branch = els['settle_Branch'];
+  els.bank = els['settle_Bank'];
+  els.date = els['settle_Date'];
+  els.method = els['settle_Method'];
+  els.description = els['settle_Description'];
+  els.loadBtn = els['settle_LoadBtn'];
+  els.count = els['settle_Count'];
+  els.sourcePanel = els['settle_SourcePanel'];
+  els.sourceTbody = els['settle_SourceRows'];
+  els.previewBtn = els['settle_PreviewBtn'];
+  els.message = els['settle_Message'];
+  els.resultPanel = els['settle_ResultPanel'];
+  els.tbody = els['settle_Rows'];
+  els.summary = els['settle_Summary'];
+  els.errors = els['settle_Errors'];
+  els.confirmCheck = els['settle_ConfirmCheck'];
+  els.executeBtn = els['settle_ExecuteBtn'];
+  els.result = els['settle_Result'];
+
+  controller = new AbortController();
+  const on = (node, type, handler) => node?.addEventListener(type, handler, { signal: controller.signal });
+
+  els.date.value = todayJakarta();
+
+  const resetResult = () => {
+    previewRows = [];
+    els.resultPanel.hidden = true;
+    els.result.hidden = true;
+    els.confirmCheck.checked = false;
+    els.executeBtn.disabled = true;
+  };
+
+  on(els.branch, 'change', () => {
+    sourceRows = [];
+    els.sourceTbody.innerHTML = '';
+    els.sourcePanel.hidden = true;
+    updateSelectionCount();
+    resetResult();
+    setMessage(els.message, '');
+  });
+  on(els.sourceTbody, 'change', updateSelectionCount);
+
+  on(els.loadBtn, 'click', async () => {
+    const branch = branchValue();
+    if (!branch) { showError('Pilih cabang terlebih dahulu.'); return; }
+    if (busy) return;
+
+    busy = true;
+    els.loadBtn.disabled = true;
+    setMessage(els.message, 'Menarik faktur belum lunas...');
+    try {
+      const data = await fetchReport('faktur-belum-lunas', branch, {}, null, { fresh: true });
+      const rows = (data.rows ?? []).map((row) => ({
+        customer: String(row[0] ?? ''),
+        number: String(row[1] ?? ''),
+        date: String(row[2] ?? ''),
+        total: Number(row[3] ?? 0),
+        owing: Number(row[4] ?? 0),
+        payment: Number(row[5] ?? 0),
+        age: String(row[6] ?? '')
+      })).filter((row) => row.number && row.owing > 0);
+      setMessage(els.message, '');
+      renderSource(rows);
+      resetResult();
+    } catch (error) {
+      showError(error instanceof ApiError ? `${error.message} — ${error.detail ?? ''}` : String(error?.message ?? error));
+    } finally {
+      busy = false;
+      els.loadBtn.disabled = false;
+      updateSelectionCount();
+    }
+  });
+
+  on(els.previewBtn, 'click', async () => {
+    if (busy) return;
+    const numbers = selectedSourceNumbers();
+    const problem = validate(commonPayload(), numbers);
+    if (problem) { showError(problem); return; }
+
+    busy = true;
+    els.previewBtn.disabled = true;
+    setMessage(els.message, 'Memeriksa faktur...');
+    try {
+      const data = await settleInvoices({ ...commonPayload(), numbers }, 'preview');
+      setMessage(els.message, '');
+      renderPreview(data);
+    } catch (error) {
+      showError(error instanceof ApiError ? `${error.message} — ${error.detail ?? ''}` : String(error?.message ?? error));
+    } finally {
+      busy = false;
+      updateSelectionCount();
+    }
+  });
+
+  on(els.confirmCheck, 'change', () => {
+    els.executeBtn.disabled = !els.confirmCheck.checked;
+  });
+
+  on(els.executeBtn, 'click', async () => {
+    if (busy || !els.confirmCheck.checked) return;
+    const numbers = previewRows.map((row) => row.number);
+    const problem = validate(commonPayload(), numbers);
+    if (problem) { showError(problem); return; }
+
+    const ok = window.confirm(`Lunasi ${numbers.length} faktur di Accurate? Tindakan ini menulis Penerimaan Penjualan dan tidak bisa dibatalkan dari sini.`);
+    if (!ok) return;
+
+    busy = true;
+    els.executeBtn.disabled = true;
+    setMessage(els.result, 'Mengirim Penerimaan Penjualan...');
+    try {
+      const data = await settleInvoices({ ...commonPayload(), numbers, confirm: true }, 'confirm');
+      renderResult(data);
+      if (!(data.postErrors ?? []).length) {
+        els.confirmCheck.checked = false;
+        els.executeBtn.disabled = true;
+      }
+    } catch (error) {
+      setMessage(els.result, error instanceof ApiError ? `${error.message} — ${error.detail ?? ''}` : String(error?.message ?? error), 'error');
+    } finally {
+      busy = false;
+      els.executeBtn.disabled = !els.confirmCheck.checked;
+    }
+  });
+
+  void (async () => {
+    try {
+      const branches = await fetchBranches();
+      const available = branches.filter((branch) => branch.configured !== false);
+      els.branch.innerHTML = available.map((branch) =>
+        `<option value="${escapeHtml(branch.id)}">${escapeHtml(branch.name)}</option>`).join('');
+      if (!available.length) showError('Tidak ada cabang yang sudah dikonfigurasi.');
+    } catch (error) {
+      showError(error instanceof ApiError ? error.message : 'Gagal memuat daftar cabang.');
+    }
+  })();
+}
+
+export function disposeSettleInvoicesPage() {
+  controller?.abort();
+  controller = null;
+  root = null;
+  els = {};
+  sourceRows = [];
+  previewRows = [];
+  busy = false;
+}
