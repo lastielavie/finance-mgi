@@ -121,8 +121,8 @@ Favorit. Klik `★` lagi untuk menghapus. Pilihan disimpan di `localStorage`
 "Klik ☆ pada laporan untuk menyimpan di sini" plus tombol ke Semua.
 
 Kolom cari di header menyaring daftar laporan. Tekan `/` dari luar kolom
-input untuk langsung memfokuskannya. Hash URL (`#/laporan/<id>`) tidak berubah
-supaya bookmark tetap valid.
+input untuk langsung memfokuskannya. Hash URL (`#/<id>`) tidak berubah
+supaya bookmark tetap valid. Link lama `#/laporan/<id>` tetap diterima.
 
 ## Model cabang
 

@@ -117,7 +117,7 @@ createServer(async (req, res) => {
       return;
     }
 
-    res.writeHead(302, { Location: '/#/laporan/gross-profit' });
+    res.writeHead(302, { Location: '/#/gross-profit' });
     res.end();
     return;
   }

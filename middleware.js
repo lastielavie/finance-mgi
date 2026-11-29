@@ -61,7 +61,7 @@ export default async function middleware(request) {
       );
     }
 
-    return Response.redirect(new URL('/#/laporan/gross-profit', url), 302);
+    return Response.redirect(new URL('/#/gross-profit', url), 302);
   }
 
   return next();

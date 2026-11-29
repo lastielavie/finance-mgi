@@ -165,7 +165,7 @@ function closePage() {
   // Kalau tab dibuka manual (bukan lewat tombol jurnal), window.close() diam
   // saja; setelah itu kembali ke halaman jurnal.
   window.setTimeout(() => {
-    window.location.href = 'index.html#/laporan/jurnal-bsi';
+    window.location.href = 'index.html#/jurnal-bsi';
   }, 150);
 }
 

@@ -407,8 +407,9 @@ async function initBranches() {
 function currentRoute() {
   const raw = (location.hash || '#/').replace(/^#/, '');
   const path = raw.split('?')[0];
-  if (path.startsWith('/laporan/')) {
-    return { view: 'detail', id: path.slice('/laporan/'.length) };
+  if (path.startsWith('/') && path.length > 1) {
+    const id = path.slice(1).replace(/^laporan\//, '');
+    return { view: 'detail', id };
   }
   return { view: 'list' };
 }
@@ -442,7 +443,7 @@ function resultsMarkup(reports) {
     </div>`;
   }
 
-  const row = (report) => `<a class="report-row" href="#/laporan/${esc(report.id)}" title="${esc(report.summary)}">
+  const row = (report) => `<a class="report-row" href="#/${esc(report.id)}" title="${esc(report.summary)}">
     <span class="report-row__title">${esc(report.title)}</span>
     <span class="report-row__meta">${esc(report.cadence || 'Harian')}</span>
     ${state.role === 'gross-profit' ? '' : favoriteStar(report)}
@@ -1241,7 +1242,7 @@ function renderDetail(id) {
       <div class="view__head"><h1 class="view__title" tabindex="-1">Tidak punya akses</h1></div>
       <div class="state">
         <p class="state__text">Akun ini tidak memiliki akses ke laporan tersebut.</p>
-        <div class="panel__actions"><a class="btn" href="#/laporan/gross-profit">Buka Gross Profit</a></div>
+        <div class="panel__actions"><a class="btn" href="#/gross-profit">Buka Gross Profit</a></div>
       </div>
     </div>`;
     return;
