@@ -10,7 +10,7 @@
 
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 12px;
   max-width: 1080px;
 }
 
@@ -32,7 +32,7 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 20px;
+  padding: 16px;
 }
 
 .settle-panel h2 {
@@ -50,9 +50,9 @@
 
 .settle-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  margin-bottom: 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
 }
 
 .settle-field {
@@ -176,6 +176,6 @@
   cursor: pointer;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 900px) {
   .settle-grid { grid-template-columns: 1fr; }
 }

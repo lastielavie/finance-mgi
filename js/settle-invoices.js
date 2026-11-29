@@ -64,28 +64,9 @@ function pageMarkup() {
             <span>Akun Kas / Bank (dari COA Jurnal BSI)</span>
             <select id="settleBank" class="settle-input"><option value="">Memuat akun...</option></select>
           </label>
-          <label class="settle-field" id="settleBankManualWrap" hidden>
-            <span>Nomor akun manual</span>
-            <input id="settleBankManual" type="text" class="settle-input" placeholder="Contoh: 10101001" autocomplete="off">
-          </label>
           <label class="settle-field">
             <span>Tanggal Pelunasan</span>
             <input id="settleDate" type="date" class="settle-input">
-          </label>
-          <label class="settle-field">
-            <span>Metode Bayar (opsional)</span>
-            <select id="settleMethod" class="settle-input">
-              <option value="">Otomatis / sesuai Accurate</option>
-              <option value="BANK_TRANSFER">BANK_TRANSFER</option>
-              <option value="CASH_OTHER">CASH_OTHER</option>
-              <option value="EDC">EDC</option>
-              <option value="QRIS">QRIS</option>
-              <option value="OTHERS">OTHERS</option>
-            </select>
-          </label>
-          <label class="settle-field settle-field--wide">
-            <span>Catatan (opsional)</span>
-            <input id="settleDescription" type="text" class="settle-input" placeholder="Masuk ke keterangan Penerimaan Penjualan" autocomplete="off">
           </label>
         </div>
 
@@ -190,32 +171,20 @@ async function loadCoa(branch) {
       return `<option value="${escapeHtml(account.code)}">${escapeHtml(label)}</option>`;
     });
 
-    els.bank.innerHTML = `<option value="">Pilih akun kas/bank</option>${options.join('')}<option value="__manual__">Ketik manual…</option>`;
+    els.bank.innerHTML = `<option value="">Pilih akun kas/bank</option>${options.join('')}`;
     const preferred = accounts.find((account) => ['BSI_OPS', 'KAS'].includes(account.role)) ?? accounts[0];
     if (preferred) els.bank.value = preferred.code;
   } catch (error) {
-    els.bank.innerHTML = '<option value="">Gagal memuat COA — pilih manual</option><option value="__manual__">Ketik manual…</option>';
-    els.bank.value = '__manual__';
+    els.bank.innerHTML = '<option value="">Gagal memuat COA</option>';
     showError(error instanceof ApiError ? `${error.message} — ${error.detail ?? ''}` : 'Gagal memuat COA cabang ini.');
   }
-  toggleBankManual();
-}
-
-function toggleBankManual() {
-  els.bankManualWrap.hidden = els.bank.value !== '__manual__';
-}
-
-function bankNumber() {
-  return els.bank.value === '__manual__' ? els.bankManual.value.trim() : String(els.bank.value || '').trim();
 }
 
 function commonPayload() {
   return {
     branch: branchValue(),
-    bankNo: bankNumber(),
-    transDate: toAccurateDate(els.date.value),
-    paymentMethod: els.method.value,
-    description: els.description.value.trim()
+    bankNo: String(els.bank.value || '').trim(),
+    transDate: toAccurateDate(els.date.value)
   };
 }
 
@@ -360,11 +329,7 @@ export function renderSettleInvoicesPage(container) {
   for (const node of root.querySelectorAll('[id]')) els[`settle_${node.id.replace(/^settle/, '')}`] = node;
   els.branch = els['settle_Branch'];
   els.bank = els['settle_Bank'];
-  els.bankManual = els['settle_BankManual'];
-  els.bankManualWrap = els['settle_BankManualWrap'];
   els.date = els['settle_Date'];
-  els.method = els['settle_Method'];
-  els.description = els['settle_Description'];
   els.loadBtn = els['settle_LoadBtn'];
   els.count = els['settle_Count'];
   els.sourcePanel = els['settle_SourcePanel'];
@@ -402,7 +367,6 @@ export function renderSettleInvoicesPage(container) {
     setMessage(els.message, '');
     void loadCoa(branchValue());
   });
-  on(els.bank, 'change', toggleBankManual);
   on(els.sourceTbody, 'change', updateSelectionCount);
   on(els.selectAll, 'change', () => {
     els.sourceTbody.querySelectorAll('.settle-source-check').forEach((input) => {
