@@ -17,6 +17,15 @@ const rupiah = (value) => {
   return `Rp ${Math.round(n).toLocaleString('id-ID')}`;
 };
 
+// Laporan Accurate mengirim uang sebagai string terformat id-ID ("450.000").
+// Number("450.000") akan jadi 450, jadi bersihkan pemisah ribuannya dulu.
+const parseIdNumber = (value) => {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  const cleaned = String(value ?? '').replace(/\./g, '').replace(',', '.').trim();
+  const parsed = Number(cleaned);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
 function todayJakarta() {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Jakarta', day: '2-digit', month: '2-digit', year: 'numeric'
@@ -191,9 +200,12 @@ function selectedSourceNumbers() {
 }
 
 function updateSelectionCount() {
-  const count = selectedSourceNumbers().length;
-  els.count.textContent = `${count} dari ${sourceRows.length} faktur dipilih`;
-  els.previewBtn.disabled = !count || busy;
+  const selected = [...els.sourceTbody.querySelectorAll('.settle-source-check:checked')]
+    .map((input) => sourceRows[Number(input.dataset.index)])
+    .filter(Boolean);
+  const total = selected.reduce((sum, row) => sum + Number(row.owing || 0), 0);
+  els.count.textContent = `${selected.length} dari ${sourceRows.length} faktur dipilih · Total piutang ${rupiah(total)}`;
+  els.previewBtn.disabled = !selected.length || busy;
 }
 
 function renderPreview(data) {
@@ -325,9 +337,9 @@ export function renderSettleInvoicesPage(container) {
         customer: String(row[0] ?? ''),
         number: String(row[1] ?? ''),
         date: String(row[2] ?? ''),
-        total: Number(row[3] ?? 0),
-        owing: Number(row[4] ?? 0),
-        payment: Number(row[5] ?? 0),
+        total: parseIdNumber(row[3]),
+        owing: parseIdNumber(row[4]),
+        payment: parseIdNumber(row[5]),
         age: String(row[6] ?? '')
       })).filter((row) => row.number && row.owing > 0);
       setMessage(els.message, '');

@@ -1,5 +1,13 @@
 /* Pelunasan faktur — halaman mandiri, scope .settle-page agar tidak bentrok. */
 .settle-page {
+  /* app.css tidak mendefinisikan variabel generik ini, jadi petakan ke
+     palet aplikasi supaya tombol, panel, dan teks tidak transparent. */
+  --surface: var(--paper-2);
+  --border: var(--rule);
+  --text: var(--ink);
+  --text-muted: var(--ink-soft);
+  --accent-color: var(--green);
+
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -94,12 +102,12 @@
   border-radius: 8px;
   font-size: 13px;
   white-space: pre-wrap;
-  background: color-mix(in srgb, var(--accent-color) 8%, transparent);
-  color: var(--text);
+  background: var(--green-wash);
+  color: var(--ink);
 }
 
-.settle-message--error { background: #fdeceb; color: #912018; }
-.settle-message--success { background: #e7f5ec; color: #17603a; }
+.settle-message--error { background: var(--clay-wash); color: var(--clay); }
+.settle-message--success { background: var(--green-wash); color: var(--green); }
 
 .settle-source {
   margin-top: 14px;
@@ -138,8 +146,8 @@
   margin-top: 10px;
   padding: 10px 12px;
   border-radius: 8px;
-  background: #fff7e6;
-  color: #8a5a00;
+  background: var(--warning-wash);
+  color: var(--warning);
   font-size: 12px;
   line-height: 1.6;
 }
