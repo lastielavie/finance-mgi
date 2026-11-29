@@ -26,22 +26,31 @@ const parseIdNumber = (value) => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
-function todayJakarta() {
-  const parts = new Intl.DateTimeFormat('en-GB', {
+function todayJakartaISO() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Jakarta', day: '2-digit', month: '2-digit', year: 'numeric'
   }).formatToParts(new Date());
   const get = (type) => parts.find((part) => part.type === type)?.value ?? '';
-  return `${get('day')}/${get('month')}/${get('year')}`;
+  return `${get('year')}-${get('month')}-${get('day')}`;
 }
+
+// input[type=date] mengirim yyyy-mm-dd; Accurate meminta dd/MM/yyyy.
+const toAccurateDate = (value) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value ?? ''));
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : '';
+};
 
 function pageMarkup() {
   return `
     <div class="settle-page">
-      <a class="settle-back" href="#/" aria-label="Kembali ke daftar laporan">&larr; Kembali ke daftar laporan</a>
+      <div class="settle-topline">
+        <a class="detail__arrow" href="#/" aria-label="Kembali ke daftar laporan">&larr;</a>
+        <h1 class="settle-title">Pelunasan Faktur</h1>
+      </div>
       <section class="settle-panel">
         <div class="settle-head">
           <div>
-            <h2>Pelunasan Faktur dari Faktur Belum Lunas</h2>
+            <h2>Daftar Faktur Belum Lunas</h2>
             <p class="settle-desc">Daftar faktur belum lunas diambil langsung dari Accurate. Tiap faktur yang dipilih akan menjadi satu Penerimaan Penjualan dengan akun kas yang sama.</p>
           </div>
         </div>
@@ -60,8 +69,8 @@ function pageMarkup() {
             <input id="settleBankManual" type="text" class="settle-input" placeholder="Contoh: 10101001" autocomplete="off">
           </label>
           <label class="settle-field">
-            <span>Tanggal Bayar</span>
-            <input id="settleDate" type="text" class="settle-input" placeholder="dd/MM/yyyy" autocomplete="off">
+            <span>Tanggal Pelunasan</span>
+            <input id="settleDate" type="date" class="settle-input">
           </label>
           <label class="settle-field">
             <span>Metode Bayar (opsional)</span>
@@ -204,7 +213,7 @@ function commonPayload() {
   return {
     branch: branchValue(),
     bankNo: bankNumber(),
-    transDate: els.date.value.trim(),
+    transDate: toAccurateDate(els.date.value),
     paymentMethod: els.method.value,
     description: els.description.value.trim()
   };
@@ -362,7 +371,7 @@ export function renderSettleInvoicesPage(container) {
   controller = new AbortController();
   const on = (node, type, handler) => node?.addEventListener(type, handler, { signal: controller.signal });
 
-  els.date.value = todayJakarta();
+  els.date.value = todayJakartaISO();
 
   const resetResult = () => {
     previewRows = [];

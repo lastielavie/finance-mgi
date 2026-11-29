@@ -14,18 +14,19 @@
   max-width: 1080px;
 }
 
-.settle-back {
-  display: inline-flex;
+.settle-topline {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  align-self: flex-start;
-  color: var(--accent-color);
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: none;
+  gap: 12px;
+  margin-bottom: 4px;
 }
 
-.settle-back:hover { text-decoration: underline; }
+.settle-title {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.2;
+  color: var(--text);
+}
 
 .settle-panel {
   background: var(--surface);
