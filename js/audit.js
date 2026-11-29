@@ -428,12 +428,14 @@ function computeAndRenderPeriod() {
     toggleManualInput('qrisActual');
     toggleManualInput('edcActual');
 
-    const qrisFee = (sum.qErr && !Number.isNaN(sum.aQris.t) && sum.aQris.t > 0)
-        ? `${parseFloat(((sum.aQris.a / sum.aQris.t) * 100).toFixed(2)).toString().replace('.', ',')}%`
-        : '0,7%';
-    const edcFee = (sum.eErr && !Number.isNaN(sum.aEdc.t) && sum.aEdc.t > 0)
-        ? `${parseFloat(((sum.aEdc.a / sum.aEdc.t) * 100).toFixed(2)).toString().replace('.', ',')}%`
-        : '1%';
+    // Hitung ulang persentase dari nilai yang benar-benar dipakai, termasuk
+    // saat user mengisi manual. Sebelumnya hanya dihitung kalau qErr/eErr true,
+    // sehingga label tetap 0,7% / 1% walaupun admin berubah setelah input manual.
+    const feeLabel = (actual) => (!Number.isNaN(actual.t) && actual.t > 0 && !Number.isNaN(actual.a))
+        ? `${parseFloat(((actual.a / actual.t) * 100).toFixed(2)).toString().replace('.', ',')}%`
+        : null;
+    const qrisFee = feeLabel(sum.aQris) ?? '0,7%';
+    const edcFee = feeLabel(sum.aEdc) ?? '1%';
     updateTitle('.box-2 .summary-title', 'Admin Qris', qrisFee);
     updateTitle('.box-6 .summary-title', 'Admin EDC', edcFee);
 
