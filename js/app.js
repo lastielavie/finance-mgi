@@ -60,7 +60,13 @@ const reportById = (id) => REPORTS.find((report) => report.id === id);
 
 // Peran user diisi dari /api/session sebelum layar pertama digambar. User kedua
 // hanya melihat laporan yang diizinkan; server tetap menolak sisanya.
-const LIMITED_REPORT_IDS = ['gross-profit', 'daily-kas-bank', 'audit-bsi', 'netzme'];
+const LIMITED_REPORT_IDS = [
+  'gross-profit',
+  'daily-kas-bank',
+  'audit-bsi',
+  'netzme',
+  'faktur-pembelian-belum-lunas'
+];
 const visibleReports = () =>
   state.role === 'gross-profit'
     ? LIMITED_REPORT_IDS.map((id) => reportById(id)).filter(Boolean)
