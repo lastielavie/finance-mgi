@@ -3335,9 +3335,9 @@ function pageMarkup() {
               </button>
               <button id="importJournalButton" class="btn-icon" type="button" title="Impor jurnal ke Accurate" aria-label="Impor jurnal ke Accurate" disabled>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 3v12"></path>
-                  <polyline points="7 10 12 15 17 10"></polyline>
-                  <path d="M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"></path>
+                  <path d="M12 16V4"></path>
+                  <polyline points="7 9 12 4 17 9"></polyline>
+                  <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"></path>
                 </svg>
               </button>
               <a id="calculatorLink" class="btn-icon" href="calculator.html" target="_blank" rel="noopener" title="Kalkulator" aria-label="Buka kalkulator di halaman baru">
