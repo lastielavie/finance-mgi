@@ -9,6 +9,7 @@ import { mapWithConcurrency } from '../lib/fanout.js';
 import { readCachedItems } from '../lib/cache.js';
 import { requireSession } from '../lib/auth.js';
 import { handleSettle } from '../lib/settle.js';
+import { handleJournalImport } from '../lib/journal-import.js';
 
 function describeError(error) {
   return {
@@ -70,6 +71,10 @@ export default async function handler(req, res) {
   const action = String(body.action ?? '').toLowerCase();
   if (action === 'preview' || action === 'confirm') {
     await handleSettle(res, body);
+    return;
+  }
+  if (action === 'journal-preview' || action === 'journal-confirm') {
+    await handleJournalImport(res, body);
     return;
   }
 

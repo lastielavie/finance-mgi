@@ -2268,3 +2268,47 @@
     grid-row: 1;
   }
 }
+
+/* Dialog impor jurnal umum langsung ke Accurate. */
+.journal .import-sheet {
+  max-width: 640px;
+}
+
+.journal .import-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 320px;
+  overflow-y: auto;
+  margin: 16px 0;
+}
+
+.journal .import-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.journal .import-row strong { font-size: 13px; }
+.journal .import-row--existing { background: var(--warning-wash); }
+.journal .import-row--error { background: var(--clay-wash); }
+
+.journal .import-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 0 16px;
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.journal .journal-error--ok {
+  color: var(--green);
+  white-space: pre-wrap;
+}

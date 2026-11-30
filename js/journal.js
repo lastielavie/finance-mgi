@@ -25,7 +25,7 @@ import {
 } from '../lib/statement.js';
 import { parseBsiDocx } from '../lib/docx.js';
 import { buildJournalWorkbook } from '../lib/journal-export.js';
-import { ApiError, fetchBranches, fetchCoa, saveCoaRoles } from './api.js';
+import { ApiError, fetchBranches, fetchCoa, importJournal, saveCoaRoles } from './api.js';
 import { GROUPS } from './data.js';
 
 const labels = { edc: 'EDC', qris: 'QRIS', belanja: 'BELANJA', setoranTunai: 'SETORAN TUNAI', biayaAdmin: 'BIAYA ADMIN' };
@@ -1706,14 +1706,15 @@ function render() {
   els.branchClear.hidden = !hasBranch && !els.branchSelect.value.trim();
   els.clearButton.disabled = !hasFile && !hasRawText && !state.manualJournals.length;
 
+  let canExport = false;
   if (state.documents.length > 1) {
-    const hasAnyReady = state.documents.some(d => d.journalRows.length > 0 && !documentHasPendingManual(d));
-    els.exportButton.disabled = !hasBranch || !hasAnyReady;
+    canExport = state.documents.some(d => d.journalRows.length > 0 && !documentHasPendingManual(d));
   } else {
     const pendingManual = activeDocument ? documentHasPendingManual(activeDocument) : false;
-    const canExport = hasBranch && activeRowsCount > 0 && !pendingManual;
-    els.exportButton.disabled = !canExport;
+    canExport = activeRowsCount > 0 && !pendingManual;
   }
+  els.exportButton.disabled = !hasBranch || !canExport;
+  if (els.importJournalButton) els.importJournalButton.disabled = !hasBranch || !canExport;
 }
 
 function updateManualDialog() {
@@ -2607,6 +2608,93 @@ async function exportAllDocuments() {
   }
 }
 
+/* ---------- impor jurnal umum langsung ke Accurate ---------- */
+
+function importPayload() {
+  const documents = state.documents
+    .filter(doc => doc.journalRows.length > 0 && !documentHasPendingManual(doc))
+    .map(doc => ({ date: doc.date, rows: singleJournalRows(doc) }));
+  return { branch: state.branch, documents };
+}
+
+function setImportMessage(text, isError = false) {
+  if (!els.importMessage) return;
+  els.importMessage.textContent = text || '';
+  els.importMessage.hidden = !text;
+  els.importMessage.classList.toggle('journal-error--ok', Boolean(text) && !isError);
+}
+
+function closeImportDialog() {
+  if (els.importDialog) els.importDialog.hidden = true;
+  if (els.importConfirmCheck) els.importConfirmCheck.checked = false;
+  if (els.importExecute) els.importExecute.disabled = true;
+  setImportMessage('');
+}
+
+async function previewImport() {
+  if (!state.branch) { setErrors(['Pilih cabang dulu sebelum mengimpor.']); return; }
+  const payload = importPayload();
+  if (!payload.documents.length) { setErrors(['Belum ada jurnal yang siap diimpor.']); return; }
+
+  els.importDialog.hidden = false;
+  els.importConfirmCheck.checked = false;
+  els.importExecute.disabled = true;
+  els.importList.innerHTML = '<p class="journal-hint">Memeriksa jurnal ke Accurate...</p>';
+  setImportMessage('');
+
+  try {
+    const data = await importJournal(payload, 'journal-preview');
+    const documents = Array.isArray(data.documents) ? data.documents : [];
+    const errors = Array.isArray(data.errors) ? data.errors : [];
+
+    els.importList.innerHTML = [
+      ...documents.map(doc => `
+        <div class="import-row${doc.existing ? ' import-row--existing' : ''}">
+          <strong>${escapeHtml(doc.date)}</strong>
+          <span>${doc.detail.length} baris</span>
+          <span>Debit ${formatRupiah(doc.debit)}</span>
+          <span>Kredit ${formatRupiah(doc.credit)}</span>
+          ${doc.existing ? '<em>Sudah ada di Accurate — akan dilewati</em>' : ''}
+        </div>`),
+      ...errors.map(item => `<div class="import-row import-row--error"><strong>${escapeHtml(item.date || '-')}</strong><span>${escapeHtml(item.reason)}</span></div>`)
+    ].join('') || '<p class="journal-hint">Tidak ada jurnal yang bisa diimpor.</p>';
+
+    if (data.summary) {
+      const s = data.summary;
+      setImportMessage(`${s.dates} tanggal · ${s.lines} baris · total debit ${formatRupiah(s.totalDebit)}${s.duplicate ? ` · ${s.duplicate} sudah ada` : ''}`);
+    }
+  } catch (error) {
+    els.importList.innerHTML = '';
+    setImportMessage(error instanceof ApiError ? `${error.message} — ${error.detail ?? ''}` : String(error?.message ?? error), true);
+  }
+}
+
+async function executeImport() {
+  if (!els.importConfirmCheck.checked || els.importExecute.disabled) return;
+  const payload = importPayload();
+  if (!payload.documents.length) return;
+
+  els.importExecute.disabled = true;
+  setImportMessage('Mengirim jurnal ke Accurate... jangan tutup halaman.');
+  try {
+    const data = await importJournal({ ...payload, confirm: true }, 'journal-confirm');
+    const summary = data.summary ?? {};
+    const failures = [...(data.postErrors ?? []), ...(data.skipped ?? [])]
+      .map(item => `${(item.dates ?? [item.date]).join(', ')} — ${item.reason}`);
+    setImportMessage(
+      `Berhasil ${summary.created ?? 0} dari ${summary.requested ?? 0} tanggal.${failures.length ? `\n${failures.join('\n')}` : ''}`,
+      Boolean(summary.failedBatches)
+    );
+    if (!(data.postErrors ?? []).length) {
+      els.importConfirmCheck.checked = false;
+    }
+  } catch (error) {
+    setImportMessage(error instanceof ApiError ? `${error.message} — ${error.detail ?? ''}` : String(error?.message ?? error), true);
+  } finally {
+    els.importExecute.disabled = !els.importConfirmCheck.checked;
+  }
+}
+
 function hideExportDropdown() {
   exportDropdown.classList.add('hidden-state');
   exportDropdown.innerHTML = '';
@@ -3148,6 +3236,13 @@ function bindEvents(signal) {
     if (remove) deleteManualJournal(remove.dataset.journalDelete);
   });
   els.exportButton.addEventListener('click', handleExport);
+  els.importJournalButton.addEventListener('click', () => { void previewImport(); });
+  els.importClose.addEventListener('click', closeImportDialog);
+  els.importCancel.addEventListener('click', closeImportDialog);
+  els.importConfirmCheck.addEventListener('change', () => {
+    els.importExecute.disabled = !els.importConfirmCheck.checked;
+  });
+  els.importExecute.addEventListener('click', () => { void executeImport(); });
   els.clearButton.addEventListener('click', clearMutasi);
   els.exportButton.addEventListener('pointerenter', prefetchExportLibrary);
   els.exportButton.addEventListener('focus', prefetchExportLibrary);
@@ -3236,6 +3331,13 @@ function pageMarkup() {
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                   <polyline points="7 10 12 15 17 10"></polyline>
                   <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+              </button>
+              <button id="importJournalButton" class="btn-icon" type="button" title="Impor jurnal ke Accurate" aria-label="Impor jurnal ke Accurate" disabled>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3v12"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <path d="M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"></path>
                 </svg>
               </button>
               <a id="calculatorLink" class="btn-icon" href="calculator.html" target="_blank" rel="noopener" title="Kalkulator" aria-label="Buka kalkulator di halaman baru">
@@ -3370,6 +3472,24 @@ function pageMarkup() {
       </section>
     </div>
 
+    <div id="importDialog" class="manual-backdrop" hidden>
+      <section class="manual-sheet import-sheet" role="dialog" aria-modal="true" aria-labelledby="importDialogTitle">
+        <button id="importClose" class="manual-close" type="button" aria-label="Tutup impor">×</button>
+        <h2 id="importDialogTitle">Impor Jurnal Umum ke Accurate</h2>
+        <p class="journal-hint">Periksa tanggal dan total debit/kredit sebelum menulis jurnal. Jurnal yang sudah ada akan dilewati.</p>
+        <div id="importList" class="import-list"></div>
+        <p id="importMessage" class="journal-error" hidden></p>
+        <label class="import-confirm">
+          <input id="importConfirmCheck" type="checkbox">
+          <span>Saya sudah memeriksa daftar di atas dan ingin mengimpor jurnal ke Accurate.</span>
+        </label>
+        <div class="manual-actions">
+          <button id="importCancel" class="btn-secondary" type="button">Tutup</button>
+          <button id="importExecute" class="btn-primary" type="button" disabled>Impor ke Accurate</button>
+        </div>
+      </section>
+    </div>
+
     <dialog id="fullscreenDialog" class="fs-edit-dialog" aria-labelledby="fsTitle">
       <div class="fs-edit-panel">
         <div class="fs-edit-head">
@@ -3410,6 +3530,7 @@ export async function renderJournalPage(container) {
   state.selectedRoles = {};
   resetDocumentState();
   closeManualDialog();
+  closeImportDialog();
 
   uiController = new AbortController();
   bindEvents(uiController.signal);
@@ -3440,6 +3561,7 @@ export function disposeJournalPage() {
   coaToken += 1;
   closeManualDialog();
   closeJournalDialog();
+  closeImportDialog();
   if (els.fullscreenDialog?.open) els.fullscreenDialog.close();
   document.body.style.overflow = '';
   fsEditor = null;
