@@ -314,6 +314,9 @@ function renderResult(data) {
     `Dilewati: ${summary.skipped ?? 0}`,
     `Batch gagal: ${summary.failedBatches ?? 0}`
   ];
+  if (summary.failedBatches) {
+    lines.push('PERINGATAN: cek dulu di Accurate sebelum mengulang — sebagian faktur mungkin sudah lunas.');
+  }
   const failures = [...(data.postErrors ?? []), ...(data.skipped ?? [])]
     .map((item) => {
       const numbers = Array.isArray(item.numbers) ? item.numbers.join(', ') : item.number;
