@@ -262,10 +262,31 @@ function renderSource(rows) {
   updateSelectionCount();
 }
 
-function selectedSourceNumbers() {
+function selectedSourceRows() {
   return [...els.sourceTbody.querySelectorAll('.settle-source-check:checked')]
-    .map((input) => sourceRows[Number(input.dataset.index)]?.number)
+    .map((input) => sourceRows[Number(input.dataset.index)])
     .filter(Boolean);
+}
+
+function selectedSourceNumbers() {
+  return selectedSourceRows().map((row) => row.number);
+}
+
+// Ringkasan selalu dihitung dari data yang sedang dipilih dan input teratas,
+// jadi tidak perlu menunggu tombol Periksa untuk melihat nominal.
+function renderSummaryLine() {
+  if (!els.summary) return;
+  const rows = previewRows.length ? previewRows : selectedSourceRows();
+  const total = rows.reduce((sum, row) => sum + Number(row.total || 0), 0);
+  const owing = rows.reduce((sum, row) => sum + Number(row.owing || 0), 0);
+  const date = toAccurateDate(els.date.value) || '-';
+  const bank = String(els.bank.value || '').trim() || '-';
+  els.summary.innerHTML = `
+    <strong>${rows.length}</strong> faktur &nbsp;·&nbsp;
+    Total <strong>${rupiah(total)}</strong> &nbsp;·&nbsp;
+    Piutang <strong>${rupiah(owing)}</strong> &nbsp;·&nbsp;
+    Akun kas <strong>${escapeHtml(bank)}</strong> &nbsp;·&nbsp;
+    Tanggal <strong>${escapeHtml(date)}</strong>`;
 }
 
 function syncSelectAll() {
@@ -278,15 +299,12 @@ function syncSelectAll() {
 
 function updateSelectionCount() {
   const checks = [...els.sourceTbody.querySelectorAll('.settle-source-check')];
-  const selected = checks
-    .filter((input) => input.checked)
-    .map((input) => sourceRows[Number(input.dataset.index)])
-    .filter(Boolean);
-  const total = selected.reduce((sum, row) => sum + Number(row.total || 0), 0);
-  const owing = selected.reduce((sum, row) => sum + Number(row.owing || 0), 0);
-  els.count.textContent = `${selected.length} dari ${sourceRows.length} faktur dipilih · Total ${rupiah(total)} · Piutang ${rupiah(owing)}`;
-  els.previewBtn.disabled = !selected.length || busy;
+  const selectedRows = checks.filter((input) => input.checked).map((input) => sourceRows[Number(input.dataset.index)]).filter(Boolean);
+  const owing = selectedRows.reduce((sum, row) => sum + Number(row.owing || 0), 0);
+  els.count.textContent = `${selectedRows.length} dari ${sourceRows.length} faktur dipilih · Piutang ${rupiah(owing)}`;
+  els.previewBtn.disabled = !selectedRows.length || busy;
   syncSelectAll();
+  renderSummaryLine();
 }
 
 function renderPreview(data) {
@@ -313,12 +331,7 @@ function renderPreview(data) {
     els.tbody.appendChild(tr);
   });
 
-  const total = previewRows.reduce((sum, row) => sum + Number(row.owing || 0), 0);
-  els.summary.innerHTML = `
-    <strong>${previewRows.length}</strong> faktur siap &nbsp;·&nbsp;
-    Total sisa piutang <strong>${rupiah(total)}</strong> &nbsp;·&nbsp;
-    Akun kas <strong>${escapeHtml(data.bankNo || '')}</strong> &nbsp;·&nbsp;
-    Tanggal <strong>${escapeHtml(data.transDate || '')}</strong>`;
+  renderSummaryLine();
 
   const errors = Array.isArray(data.errors) ? data.errors : [];
   if (errors.length) {
@@ -409,11 +422,15 @@ export function renderSettleInvoicesPage(container) {
     setMessage(els.message, '');
     void loadCoa(branchValue());
   });
-  on(els.sourceTbody, 'change', updateSelectionCount);
+  on(els.date, 'input', renderSummaryLine);
+  on(els.date, 'change', renderSummaryLine);
+  on(els.bank, 'change', renderSummaryLine);
+  on(els.sourceTbody, 'change', () => { resetResult(); updateSelectionCount(); });
   on(els.selectAll, 'change', () => {
     els.sourceTbody.querySelectorAll('.settle-source-check').forEach((input) => {
       input.checked = els.selectAll.checked;
     });
+    resetResult();
     updateSelectionCount();
   });
 
