@@ -11,6 +11,7 @@ let controller = null;
 let sourceRows = [];
 let previewRows = [];
 let busy = false;
+let loadingTimer = 0;
 
 const rupiah = (value) => {
   const n = Number(value) || 0;
@@ -127,6 +128,15 @@ function pageMarkup() {
         <div id="settleResult" class="settle-message" hidden></div>
       </section>
       </div>
+
+      <div id="settleLoading" class="settle-loading" hidden>
+        <div class="settle-loading__card" role="status" aria-live="polite">
+          <span class="settle-loading__spinner" aria-hidden="true"></span>
+          <strong id="settleLoadingTitle" class="settle-loading__title">Memproses...</strong>
+          <span id="settleLoadingDetail" class="settle-loading__detail"></span>
+          <span id="settleLoadingTime" class="settle-loading__time">0 detik</span>
+        </div>
+      </div>
     </div>`;
 }
 
@@ -139,6 +149,27 @@ function setMessage(node, text, kind = '') {
 
 function showError(text) {
   setMessage(els.message, text, 'error');
+}
+
+function showLoading(title, detail) {
+  if (!els.loading) return;
+  els.loadingTitle.textContent = title;
+  els.loadingDetail.textContent = detail || '';
+  els.loadingTime.textContent = '0 detik';
+  els.loading.hidden = false;
+
+  const startedAt = Date.now();
+  window.clearInterval(loadingTimer);
+  loadingTimer = window.setInterval(() => {
+    const seconds = Math.floor((Date.now() - startedAt) / 1000);
+    els.loadingTime.textContent = `${seconds} detik${seconds >= 20 ? ' — proses lama, jangan tutup halaman' : ''}`;
+  }, 1000);
+}
+
+function hideLoading() {
+  window.clearInterval(loadingTimer);
+  loadingTimer = 0;
+  if (els.loading) els.loading.hidden = true;
 }
 
 function branchValue() {
@@ -351,6 +382,10 @@ export function renderSettleInvoicesPage(container) {
   els.confirmCheck = els['settle_ConfirmCheck'];
   els.executeBtn = els['settle_ExecuteBtn'];
   els.result = els['settle_Result'];
+  els.loading = els['settle_Loading'];
+  els.loadingTitle = els['settle_LoadingTitle'];
+  els.loadingDetail = els['settle_LoadingDetail'];
+  els.loadingTime = els['settle_LoadingTime'];
 
   controller = new AbortController();
   const on = (node, type, handler) => node?.addEventListener(type, handler, { signal: controller.signal });
@@ -389,7 +424,7 @@ export function renderSettleInvoicesPage(container) {
 
     busy = true;
     els.loadBtn.disabled = true;
-    setMessage(els.message, 'Menarik faktur belum lunas...');
+    showLoading('Menarik faktur belum lunas...', 'Menghubungi Accurate.id');
     try {
       const data = await fetchReport('faktur-belum-lunas', branch, {}, null, { fresh: true });
       const rows = (data.rows ?? []).map((row) => ({
@@ -407,6 +442,7 @@ export function renderSettleInvoicesPage(container) {
     } catch (error) {
       showError(error instanceof ApiError ? `${error.message} — ${error.detail ?? ''}` : String(error?.message ?? error));
     } finally {
+      hideLoading();
       busy = false;
       els.loadBtn.disabled = false;
       updateSelectionCount();
@@ -421,7 +457,7 @@ export function renderSettleInvoicesPage(container) {
 
     busy = true;
     els.previewBtn.disabled = true;
-    setMessage(els.message, 'Memeriksa faktur...');
+    showLoading('Memeriksa faktur...', `${numbers.length} faktur sedang diverifikasi ke Accurate.id`);
     try {
       const data = await settleInvoices({ ...commonPayload(), numbers }, 'preview');
       setMessage(els.message, '');
@@ -429,6 +465,7 @@ export function renderSettleInvoicesPage(container) {
     } catch (error) {
       showError(error instanceof ApiError ? `${error.message} — ${error.detail ?? ''}` : String(error?.message ?? error));
     } finally {
+      hideLoading();
       busy = false;
       updateSelectionCount();
     }
@@ -449,7 +486,7 @@ export function renderSettleInvoicesPage(container) {
 
     busy = true;
     els.executeBtn.disabled = true;
-    setMessage(els.result, 'Mengirim Penerimaan Penjualan...');
+    showLoading('Menulis Penerimaan Penjualan...', `${numbers.length} faktur — jangan tutup halaman sampai selesai`);
     try {
       const data = await settleInvoices({ ...commonPayload(), numbers, confirm: true }, 'confirm');
       renderResult(data);
@@ -460,6 +497,7 @@ export function renderSettleInvoicesPage(container) {
     } catch (error) {
       setMessage(els.result, error instanceof ApiError ? `${error.message} — ${error.detail ?? ''}` : String(error?.message ?? error), 'error');
     } finally {
+      hideLoading();
       busy = false;
       els.executeBtn.disabled = !els.confirmCheck.checked;
     }
@@ -487,4 +525,6 @@ export function disposeSettleInvoicesPage() {
   sourceRows = [];
   previewRows = [];
   busy = false;
+  window.clearInterval(loadingTimer);
+  loadingTimer = 0;
 }
