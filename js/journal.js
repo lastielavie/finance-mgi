@@ -2613,7 +2613,8 @@ async function exportAllDocuments() {
 function importPayload() {
   const documents = state.documents
     .filter(doc => doc.journalRows.length > 0 && !documentHasPendingManual(doc))
-    .map(doc => ({ date: doc.date, rows: singleJournalRows(doc) }));
+    // Impor selalu pakai mode multi supaya tiap transaksi punya HEADER sendiri.
+    .map(doc => ({ date: doc.date, rows: prepareJournalRowsForExport(doc, 'multi') }));
   return { branch: state.branch, documents };
 }
 
@@ -2661,7 +2662,7 @@ async function previewImport() {
 
     if (data.summary) {
       const s = data.summary;
-      setImportMessage(`${s.dates} tanggal · ${s.lines} baris · total debit ${formatRupiah(s.totalDebit)}${s.duplicate ? ` · ${s.duplicate} sudah ada` : ''}`);
+      setImportMessage(`${s.transactions} transaksi · ${s.lines} baris · total debit ${formatRupiah(s.totalDebit)}${s.duplicate ? ` · ${s.duplicate} sudah ada` : ''}`);
     }
   } catch (error) {
     els.importList.innerHTML = '';
@@ -2682,7 +2683,7 @@ async function executeImport() {
     const failures = [...(data.postErrors ?? []), ...(data.skipped ?? [])]
       .map(item => `${(item.dates ?? [item.date]).join(', ')} — ${item.reason}`);
     setImportMessage(
-      `Berhasil ${summary.created ?? 0} dari ${summary.requested ?? 0} tanggal.${failures.length ? `\n${failures.join('\n')}` : ''}`,
+      `Berhasil ${summary.created ?? 0} dari ${summary.requested ?? 0} transaksi.${failures.length ? `\n${failures.join('\n')}` : ''}`,
       Boolean(summary.failedBatches)
     );
     if (!(data.postErrors ?? []).length) {
