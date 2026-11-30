@@ -62,6 +62,18 @@ export const REPORTS = [
     branchPicker: true
   },
   {
+    id: 'faktur-pembelian-belum-lunas',
+    title: 'Faktur pembelian belum lunas',
+    group: 'pembelian',
+    module: 'Pembelian',
+    summary: 'Faktur pembelian yang masih ada utangnya, lengkap dengan umur tagihan dan unduhan XLSX.',
+    columns: ['Pemasok', 'No Faktur #', 'Tanggal', 'Total', 'Utang', 'Pembayaran', 'Umur (hr)'],
+    cadence: 'Harian',
+    dateType: 'single',
+    xlsx: true,
+    branchPicker: true
+  },
+  {
     id: 'daily-kas-bank',
     title: 'Daily kas & bank',
     group: 'kas-bank',

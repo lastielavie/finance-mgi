@@ -1872,7 +1872,12 @@ function exportReportXlsx(report, data, buttonEl) {
 
     const filters = reportFilters(report.id);
     const asOf = filters.to ? arDateLabel(filters.to) : '';
-    const bytes = buildArWorkbook(report.columns, groups, { asOf });
+    const isAp = String(report.id).includes('pembelian');
+    const bytes = buildArWorkbook(report.columns, groups, {
+      asOf,
+      kind: isAp ? 'AP' : 'AR',
+      owingLabel: isAp ? 'Utang' : 'Piutang'
+    });
     const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
