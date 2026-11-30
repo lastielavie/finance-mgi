@@ -691,6 +691,26 @@ function filterMarkup(report) {
 const rowColumnValue = (report, row, index) =>
   (Array.isArray(row) ? row[index] : row[report.columns[index]]) ?? '';
 
+// Kunci urut tanggal: menerima "29 Nov 2026", yyyy-mm-dd, dan dd/mm/yyyy.
+const MONTH_KEY = {
+  jan: 0, feb: 1, mar: 2, apr: 3, mei: 4, jun: 5,
+  jul: 6, agu: 7, sep: 8, okt: 9, nov: 10, des: 11
+};
+
+function dateSortKey(value) {
+  const text = String(value ?? '').trim();
+  let match = /^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/.exec(text);
+  if (match) {
+    const month = MONTH_KEY[match[2].toLowerCase().slice(0, 3)] ?? 0;
+    return Date.UTC(Number(match[3]), month, Number(match[1]));
+  }
+  match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (match) return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
+  if (match) return Date.UTC(Number(match[3]), Number(match[2]) - 1, Number(match[1]));
+  return Number.MAX_SAFE_INTEGER;
+}
+
 // Dipakai dua tempat: baris subtotal di tabel dan rekap ringkas di kepala
 // kartu cabang. Satu sumber supaya angkanya tidak bisa berbeda.
 function groupRowsByDate(report, rows, matches) {
@@ -713,7 +733,8 @@ function groupRowsByDate(report, rows, matches) {
     group.quantity += Number(match.quantity) || 0;
     group.amount += Number(match.total) || 0;
   }
-  return [...groups.values()];
+  // Urut dari tanggal terlama ke terbaru supaya chip terbaca kiri → kanan.
+  return [...groups.values()].sort((left, right) => dateSortKey(left.date) - dateSortKey(right.date));
 }
 
 function tableMarkup(report, rows, options = {}) {
