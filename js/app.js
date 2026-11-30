@@ -604,6 +604,9 @@ function displayControlsMarkup(report) {
   if (!report.branchPicker) return '';
 
   const { q = '' } = reportFilters(report.id);
+  const partyLabel = (report.columns ?? []).some((column) => /pemasok/i.test(String(column)))
+    ? 'pemasok'
+    : 'pelanggan';
 
   return `<div class="filters__view">
     <label class="visually-hidden" for="view-branch">Cabang yang ditampilkan</label>
@@ -611,7 +614,7 @@ function displayControlsMarkup(report) {
     <label class="visually-hidden" for="row-search">Cari pada hasil</label>
     <input class="field__input filters__search" id="row-search" name="q" type="search" value="${esc(
     q
-  )}" placeholder="Cari nomor, pelanggan, status" autocomplete="off" spellcheck="false">
+  )}" placeholder="Cari nomor, ${partyLabel}, status" autocomplete="off" spellcheck="false">
   </div>`;
 }
 

@@ -70,6 +70,7 @@ export const REPORTS = [
     columns: ['Pemasok', 'No Faktur #', 'Tanggal', 'Total', 'Utang', 'Pembayaran', 'Umur (hr)'],
     cadence: 'Harian',
     dateType: 'single',
+    itemDetail: false,
     xlsx: true,
     branchPicker: true
   },
