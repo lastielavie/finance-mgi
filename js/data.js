@@ -86,7 +86,9 @@ export const REPORTS = [
     cadence: 'Harian',
     dateType: 'single',
     itemDetail: false,
-    branchPicker: true
+    branchPicker: true,
+    displaySearch: false,
+    xlsx: true
   },
   {
     id: 'daily-kas-bank',

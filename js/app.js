@@ -15,6 +15,7 @@ import { arDateLabel, buildArWorkbook } from '../lib/ar-export.js';
 import { dateFieldMarkup, initDatePickers, syncDatePickers } from './date-picker.js';
 import { buildDailyWorkbook } from '../lib/daily-export.js';
 import { buildInvoiceDetailWorkbook } from '../lib/invoice-export.js';
+import { buildBalanceSheetWorkbook } from '../lib/balance-sheet-export.js';
 import { disposeAuditPage, renderAuditPage } from './audit.js';
 import { disposeRefundPage, renderRefundPage } from './refund.js';
 import { disposeBulkTransferPage, renderBulkTransferPage } from './bulk-transfer.js';
@@ -614,14 +615,17 @@ function displayControlsMarkup(report) {
   const partyLabel = (report.columns ?? []).some((column) => /pemasok/i.test(String(column)))
     ? 'pemasok'
     : 'pelanggan';
+  const search = report.displaySearch === false
+    ? ''
+    : `<label class="visually-hidden" for="row-search">Cari pada hasil</label>
+    <input class="field__input filters__search" id="row-search" name="q" type="search" value="${esc(
+      q
+    )}" placeholder="Cari nomor, ${partyLabel}, status" autocomplete="off" spellcheck="false">`;
 
   return `<div class="filters__view">
     <label class="visually-hidden" for="view-branch">Cabang yang ditampilkan</label>
     <select class="field__input filters__select" id="view-branch" name="view">${viewOptionsMarkup(report)}</select>
-    <label class="visually-hidden" for="row-search">Cari pada hasil</label>
-    <input class="field__input filters__search" id="row-search" name="q" type="search" value="${esc(
-    q
-  )}" placeholder="Cari nomor, ${partyLabel}, status" autocomplete="off" spellcheck="false">
+    ${search}
   </div>`;
 }
 
@@ -1056,7 +1060,10 @@ function allBranchesMarkup(report, data) {
     if (view || String(q ?? '').trim() || parseItemKeywords(item).length) {
       return `<div class="panel__label">Kosong</div>
         <h2 class="panel__title">Tidak ada baris yang cocok</h2>
-        <p class="panel__text">Ubah kata kunci pencarian, nama barang, atau pilih cabang lain pada dropdown di atas.</p>`;
+        <p class="panel__text">${report.displaySearch === false
+          ? 'Pilih cabang lain pada dropdown di atas.'
+          : 'Ubah kata kunci pencarian, nama barang, atau pilih cabang lain pada dropdown di atas.'
+        }</p>`;
     }
 
     return `<div class="panel__label">Kosong</div>
@@ -1233,11 +1240,14 @@ function panelMarkup(report) {
     if (!rows.length) {
       const { q, view, item } = reportFilters(report.id);
       const filtered = view || String(q ?? '').trim() || parseItemKeywords(item).length;
+      const emptyText = report.displaySearch === false
+        ? 'Pilih cabang lain pada dropdown di atas.'
+        : 'Ubah kata kunci pencarian, nama barang, atau pilih cabang lain pada dropdown di atas.';
 
       return `${recap}<div class="panel__label">Kosong</div>
         <h2 class="panel__title">${filtered ? 'Tidak ada baris yang cocok' : 'Tidak ada baris pada periode ini'}</h2>
         <p class="panel__text">${filtered
-          ? 'Ubah kata kunci pencarian, nama barang, atau pilih cabang lain pada dropdown di atas.'
+          ? emptyText
           : 'Accurate.id merespons, tetapi laporan ini tidak mengembalikan data untuk periode yang diminta.'
         }</p>
         <div class="panel__actions">
@@ -2000,6 +2010,26 @@ async function exportReport(reportId, buttonEl) {
 
   if (report.daily) {
     exportDailyXlsx(report, data, buttonEl);
+    return;
+  }
+
+  if (report.id === 'neraca-kas') {
+    try {
+      const filters = reportFilters(report.id);
+      const groups = data.mode === 'all'
+        ? (data.groups ?? []).filter((group) => !group.error)
+        : [{ name: branchName() || state.branch || 'Cabang', rows: data.rows ?? [] }];
+      const bytes = buildBalanceSheetWorkbook(report.columns, groups, {
+        asOf: formatShortDate(filters.to),
+        includeBranch: data.mode === 'all'
+      });
+      const branchSlug = data.mode === 'all'
+        ? 'semua-cabang'
+        : (branchName() || state.branch || 'cabang').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'cabang';
+      downloadXlsxBytes(bytes, `neraca-kas_${filters.to || 'tanggal'}_${branchSlug}.xlsx`);
+    } catch (error) {
+      alert(`Gagal membuat XLSX Neraca: ${error.message}`);
+    }
     return;
   }
 
