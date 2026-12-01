@@ -31,6 +31,7 @@
 .hi--file { --hi: url('../assets/icons/file.svg'); }
 .hi--filter { --hi: url('../assets/icons/filter.svg'); }
 .hi--folder { --hi: url('../assets/icons/folder.svg'); }
+.hi--import { --hi: url('../assets/icons/import.svg'); }
 .hi--info { --hi: url('../assets/icons/info.svg'); }
 .hi--line-chart { --hi: url('../assets/icons/line-chart.svg'); }
 .hi--list { --hi: url('../assets/icons/list.svg'); }

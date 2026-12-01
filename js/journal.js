@@ -3314,7 +3314,7 @@ function pageMarkup() {
                 <span class="hi hi--download" style="width:18px;height:18px" aria-hidden="true"></span>
               </button>
               <button id="importJournalButton" class="btn-icon" type="button" title="Impor jurnal ke Accurate" aria-label="Impor jurnal ke Accurate" disabled>
-                <span class="hi hi--upload" style="width:18px;height:18px" aria-hidden="true"></span>
+                <span class="hi hi--import" style="width:18px;height:18px" aria-hidden="true"></span>
               </button>
               <a id="calculatorLink" class="btn-icon" href="calculator.html" target="_blank" rel="noopener" title="Kalkulator" aria-label="Buka kalkulator di halaman baru">
                 <span class="hi hi--calculator" style="width:18px;height:18px" aria-hidden="true"></span>
