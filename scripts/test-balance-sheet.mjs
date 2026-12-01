@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import { REPORT_SOURCES } from '../lib/mapping.js';
 
-test('laporan Neraca membaca saldo CASH_BANK per tanggal dan mempertahankan induk/rincian', async () => {
+test('laporan Neraca menyembunyikan saldo nol dan menghitung total induk dari rincian', async () => {
   const requests = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input) => {
@@ -27,6 +27,20 @@ test('laporan Neraca membaca saldo CASH_BANK per tanggal dan mempertahankan indu
             accountName: 'Kas Di Kasir',
             accountType: 'CASH_BANK',
             amount: 1145000,
+            isParent: false
+          },
+          {
+            accountNo: '1102',
+            accountName: 'Uang Kembalian',
+            accountType: 'CASH_BANK',
+            amount: 500000,
+            isParent: false
+          },
+          {
+            accountNo: '1103',
+            accountName: 'Kas Nonaktif',
+            accountType: 'CASH_BANK',
+            amount: 0,
             isParent: false
           },
           {
@@ -52,8 +66,9 @@ test('laporan Neraca membaca saldo CASH_BANK per tanggal dan mempertahankan indu
     assert.equal(requests[0].pathname, '/accurate/api/glaccount/get-bs-account-amount.do');
     assert.equal(requests[0].searchParams.get('asOfDate'), '30/11/2026');
     assert.deepEqual(rows, [
-      ['Cash & Bank (Kas & Bank)', '25.967.574,35', 'Induk'],
-      ['Kas Di Kasir', '1.145.000', 'Rincian']
+      ['Total Kas dan Setara Kas', '1.645.000', 'Induk'],
+      ['Kas Di Kasir', '1.145.000', 'Rincian'],
+      ['Uang Kembalian', '500.000', 'Rincian']
     ]);
   } finally {
     globalThis.fetch = originalFetch;

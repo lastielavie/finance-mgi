@@ -1010,9 +1010,9 @@ sheet `11` lalu `12`. Tiap sheet mengikuti layout Book1:
 
 Laporan `neraca-kas` memanggil `glaccount/get-bs-account-amount.do` dengan
 `asOfDate` (format `dd/mm/yyyy`) untuk membaca saldo Neraca pada tanggal yang
-dipilih. Tabel menampilkan akun bertipe `CASH_BANK` sesuai urutan dan nominal
-yang diberikan Accurate, termasuk baris induk dan rinciannya. Saldo induk tidak
-dijumlahkan ulang dengan saldo anak.
+dipilih. Tabel menampilkan akun rincian bertipe `CASH_BANK` yang saldonya tidak
+nol. Baris induk "Total Kas dan Setara Kas" dijumlahkan dari saldo akun rincian
+agar nilai induk tidak dihitung ganda bersama saldo anak.
 
 ## Yang perlu dicek saat integrasi
 
