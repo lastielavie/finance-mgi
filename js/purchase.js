@@ -2,9 +2,11 @@
 // untuk satu atau beberapa cabang, tampilkan di tabel, lalu unduh XLSX dengan
 // kolom yang sama seperti laporan Accurate.
 //
-// Penarikan dilakukan per cabang (satu permintaan /api/purchase per cabang),
-// lalu hasilnya digabung di browser. Cabang tanpa kredensial dilewati, bukan
-// menggagalkan seluruh tarikan.
+// Penarikan dilakukan per cabang, lalu hasilnya digabung di browser. Rentang
+// dipecah per bulan kalender karena Function Vercel dibatasi 60 detik dan tiap
+// detail faktur dijarakkan 125 ms; cabang dengan banyak faktur hanya kuat untuk
+// satu bulan per permintaan. Cabang tanpa kredensial dilewati, bukan menggagalkan
+// seluruh tarikan.
 
 import { fetchBranches, fetchPurchase } from './api.js';
 import { dateFieldMarkup, initDatePickers, syncDatePickers } from './date-picker.js';
@@ -16,6 +18,50 @@ const PREVIEW_ROWS = 1000;
 // Server menerima maksimal 200 id per permintaan; browser mengirim lebih
 // sedikit agar satu permintaan tidak terlalu lama.
 const INVOICE_RETRY_CHUNK = 100;
+
+// Satu permintaan /api/report dibatasi 60 detik (vercel.json). Accurate juga
+// membatasi 8 request/detik per host, jadi satu cabang dengan ratusan faktur
+// tidak cukup waktu untuk menarik dua bulan sekaligus. Potong per bulan
+// kalender: tiap potongan menjadi pemanggilan Function terpisah dengan budget
+// 60 detik sendiri, lalu digabung di sini.
+function monthChunks(from, to) {
+  const chunks = [];
+  let cursor = from;
+
+  while (cursor <= to) {
+    const [year, month] = cursor.split('-').map(Number);
+    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const monthEnd = `${cursor.slice(0, 7)}-${String(lastDay).padStart(2, '0')}`;
+    const chunkTo = monthEnd > to ? to : monthEnd;
+    chunks.push({ from: cursor, to: chunkTo });
+    cursor = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
+  }
+
+  return chunks;
+}
+
+async function pullBranchRange(branchId, from, to) {
+  let rows = [];
+  let problems = [];
+  let invoiceCount = 0;
+
+  for (const chunk of monthChunks(from, to)) {
+    try {
+      const data = await fetchPurchase(branchId, chunk.from, chunk.to);
+      rows = rows.concat(data.rows ?? []);
+      problems = problems.concat(data.problems ?? []);
+      invoiceCount += data.summary?.invoices ?? 0;
+    } catch (error) {
+      const range = `${chunk.from} s/d ${chunk.to}`;
+      if (error && typeof error === 'object') {
+        error.detail = `Rentang ${range}: ${error.detail || error.message || 'gagal ditarik'}`;
+      }
+      throw error;
+    }
+  }
+
+  return { rows, problems, invoiceCount };
+}
 
 const state = {
   branches: [],
@@ -440,7 +486,7 @@ async function pull() {
       paintProgress();
 
       try {
-        const data = await fetchPurchase(group.id, from, to);
+        const data = await pullBranchRange(group.id, from, to);
         if (runId !== state.runId) return;
         group.status = 'ok';
         group.rows = data.rows;
@@ -511,7 +557,7 @@ async function retryFailed() {
 
     if (task.mode === 'branch') {
       try {
-        const data = await fetchPurchase(group.id, from, to);
+        const data = await pullBranchRange(group.id, from, to);
         if (runId !== state.runId) return;
         group.status = 'ok';
         group.message = '';
