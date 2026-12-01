@@ -54,6 +54,8 @@
   --sans: "Inrond", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
   --serif: var(--sans);
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  /* Inrond punya axis ROND 0..100 (0 = tajam, 100 = paling bulat). */
+  --font-roundness: 45;
   --max: 1180px;
 }
 
@@ -70,6 +72,7 @@ body {
   background: var(--paper);
   color: var(--ink);
   font: 15px/1.6 var(--sans);
+  font-variation-settings: 'ROND' var(--font-roundness);
   -webkit-font-smoothing: antialiased;
 }
 
