@@ -2612,6 +2612,27 @@ function importPayload() {
   return { branch: state.branch, documents };
 }
 
+let importLoadingTimer = 0;
+
+function showImportLoading(text) {
+  if (!els.importLoading) return;
+  els.importLoadingText.textContent = text;
+  els.importLoadingTime.textContent = '0 detik';
+  els.importLoading.hidden = false;
+  const startedAt = Date.now();
+  window.clearInterval(importLoadingTimer);
+  importLoadingTimer = window.setInterval(() => {
+    const seconds = Math.floor((Date.now() - startedAt) / 1000);
+    els.importLoadingTime.textContent = `${seconds} detik${seconds >= 20 ? ' — jangan tutup halaman' : ''}`;
+  }, 1000);
+}
+
+function hideImportLoading() {
+  window.clearInterval(importLoadingTimer);
+  importLoadingTimer = 0;
+  if (els.importLoading) els.importLoading.hidden = true;
+}
+
 function setImportMessage(text, isError = false) {
   if (!els.importMessage) return;
   els.importMessage.textContent = text || '';
@@ -2623,6 +2644,7 @@ function closeImportDialog() {
   if (els.importDialog) els.importDialog.hidden = true;
   if (els.importConfirmCheck) els.importConfirmCheck.checked = false;
   if (els.importExecute) els.importExecute.disabled = true;
+  hideImportLoading();
   setImportMessage('');
 }
 
@@ -2636,6 +2658,7 @@ async function previewImport() {
   els.importExecute.disabled = true;
   els.importList.innerHTML = '<p class="journal-hint">Memeriksa jurnal ke Accurate...</p>';
   setImportMessage('');
+  showImportLoading('Memeriksa jurnal ke Accurate...');
 
   try {
     const data = await importJournal(payload, 'journal-preview');
@@ -2661,6 +2684,8 @@ async function previewImport() {
   } catch (error) {
     els.importList.innerHTML = '';
     setImportMessage(error instanceof ApiError ? `${error.message} — ${error.detail ?? ''}` : String(error?.message ?? error), true);
+  } finally {
+    hideImportLoading();
   }
 }
 
@@ -2670,7 +2695,8 @@ async function executeImport() {
   if (!payload.documents.length) return;
 
   els.importExecute.disabled = true;
-  setImportMessage('Mengirim jurnal ke Accurate... jangan tutup halaman.');
+  setImportMessage('');
+  showImportLoading('Mengirim jurnal ke Accurate...');
   try {
     const data = await importJournal({ ...payload, confirm: true }, 'journal-confirm');
     const summary = data.summary ?? {};
@@ -2686,6 +2712,7 @@ async function executeImport() {
   } catch (error) {
     setImportMessage(error instanceof ApiError ? `${error.message} — ${error.detail ?? ''}` : String(error?.message ?? error), true);
   } finally {
+    hideImportLoading();
     els.importExecute.disabled = !els.importConfirmCheck.checked;
   }
 }
@@ -3438,6 +3465,11 @@ function pageMarkup() {
         <h2 id="importDialogTitle">Impor Jurnal Umum ke Accurate</h2>
         <p class="journal-hint">Periksa tanggal dan total debit/kredit sebelum menulis jurnal. Jurnal yang sudah ada akan dilewati.</p>
         <div id="importList" class="import-list"></div>
+        <div id="importLoading" class="import-loading" hidden>
+          <span class="import-loading__spinner" aria-hidden="true"></span>
+          <span id="importLoadingText">Memproses...</span>
+          <span id="importLoadingTime" class="import-loading__time">0 detik</span>
+        </div>
         <p id="importMessage" class="journal-error" hidden></p>
         <label class="import-confirm">
           <input id="importConfirmCheck" type="checkbox">
@@ -3516,6 +3548,8 @@ async function loadBranches() {
 export function disposeJournalPage() {
   uiController?.abort();
   uiController = null;
+  window.clearInterval(importLoadingTimer);
+  importLoadingTimer = 0;
   coaToken += 1;
   closeManualDialog();
   closeJournalDialog();
