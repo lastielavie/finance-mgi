@@ -12,6 +12,7 @@ import {
   ApiError
 } from './api.js';
 import { arDateLabel, buildArWorkbook } from '../lib/ar-export.js';
+import { dateFieldMarkup, initDatePickers, syncDatePickers } from './date-picker.js';
 import { buildDailyWorkbook } from '../lib/daily-export.js';
 import { buildInvoiceDetailWorkbook } from '../lib/invoice-export.js';
 import { disposeAuditPage, renderAuditPage } from './audit.js';
@@ -664,10 +665,7 @@ function filterMarkup(report) {
 
   if (isSingle) {
     return `<form class="filters" data-report="${esc(report.id)}" data-type="single">
-      <div class="field field--date">
-        <label class="field__label" for="as-of-date">Per tanggal</label>
-        <input class="field__input" id="as-of-date" name="to" type="date" value="${esc(to)}" required>
-      </div>
+      ${dateFieldMarkup('to', 'Per tanggal', to)}
       ${branchPickerMarkup(report, branches)}
       ${itemFilterMarkup(report)}
       <div class="filters__actions">
@@ -679,14 +677,8 @@ function filterMarkup(report) {
   }
 
   return `<form class="filters" data-report="${esc(report.id)}" data-type="range">
-    <div class="field field--date">
-      <label class="field__label" for="from-date">Dari tanggal</label>
-      <input class="field__input" id="from-date" name="from" type="date" value="${esc(from)}" required>
-    </div>
-    <div class="field field--date">
-      <label class="field__label" for="to-date">Sampai tanggal</label>
-      <input class="field__input" id="to-date" name="to" type="date" value="${esc(to)}" required>
-    </div>
+    ${dateFieldMarkup('from', 'Dari tanggal', from)}
+    ${dateFieldMarkup('to', 'Sampai tanggal', to)}
     ${branchPickerMarkup(report, branches)}
     ${itemFilterMarkup(report)}
     <div class="filters__actions">
@@ -1364,6 +1356,7 @@ function renderDetail(id) {
     </div>
   </div>`;
 
+  initDatePickers(main);
   paintPanel(report);
 }
 
@@ -2299,6 +2292,7 @@ document.addEventListener('click', (event) => {
     const form = trigger.closest('form.filters');
     if (form) {
       form.reset();
+      syncDatePickers(form);
       form.querySelectorAll('select[name="view"], input[name="q"], input[name="item"]').forEach((input) => {
         input.value = '';
       });

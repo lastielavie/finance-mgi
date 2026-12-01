@@ -1,0 +1,122 @@
+/* Date picker ringan untuk filter laporan. */
+.date-field {
+  position: relative;
+}
+
+.date-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  cursor: pointer;
+  text-align: left;
+}
+
+.date-trigger .hi {
+  color: var(--ink-soft);
+}
+
+.date-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.date-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 60;
+  width: 288px;
+  padding: 12px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--paper-2);
+  box-shadow: var(--shadow-lg);
+}
+
+.date-popover[hidden] { display: none; }
+
+.date-popover--up {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.date-popover__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.date-popover__head strong {
+  font-size: 13px;
+}
+
+.date-nav {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.date-nav:hover { border-color: var(--green); color: var(--green); }
+
+.date-weekdays,
+.date-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.date-weekdays {
+  margin-bottom: 4px;
+  color: var(--ink-soft);
+  font-size: 10px;
+  text-align: center;
+}
+
+.date-day {
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.date-day:hover { background: var(--green-wash); }
+.date-day.is-muted { color: var(--rule-strong); }
+.date-day.is-today { box-shadow: inset 0 0 0 1px var(--green); }
+.date-day.is-selected { background: var(--green); color: var(--paper-2); font-weight: 700; }
+
+.date-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+
+.date-presets button {
+  padding: 5px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.date-presets button:hover { border-color: var(--green); color: var(--green); }
+
+@media (max-width: 640px) {
+  .date-popover { width: min(288px, calc(100vw - 40px)); }
+}

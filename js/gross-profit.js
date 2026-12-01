@@ -7,6 +7,7 @@
 // tanpa kredensial dilewati, bukan menggagalkan seluruh tarikan.
 
 import { fetchBranches, fetchGrossProfit } from './api.js';
+import { dateFieldMarkup, initDatePickers, syncDatePickers } from './date-picker.js';
 import { GROUPS } from './data.js';
 import { buildGrossProfitWorkbook, grossProfitFileName } from '../lib/gross-profit-export.js';
 
@@ -171,14 +172,8 @@ function pageMarkup() {
     <div class="detail__body">
       <form class="panel gross-profit__form" id="gross-profit-form" novalidate>
         <div class="filters">
-          <div class="field field--date">
-            <label class="field__label" for="gross-profit-from">Dari tanggal</label>
-            <input class="field__input" type="date" id="gross-profit-from" name="from" value="${esc(range.from)}">
-          </div>
-          <div class="field field--date">
-            <label class="field__label" for="gross-profit-to">Sampai tanggal</label>
-            <input class="field__input" type="date" id="gross-profit-to" name="to" value="${esc(range.to)}">
-          </div>
+          ${dateFieldMarkup('from', 'Dari tanggal', range.from)}
+          ${dateFieldMarkup('to', 'Sampai tanggal', range.to)}
           <div class="filters__actions gross-profit__shortcuts">
             <button type="button" class="btn btn--quiet btn--small" data-action="today">Hari ini</button>
             <button type="button" class="btn btn--quiet btn--small" data-action="month">Bulan ini</button>
@@ -414,6 +409,7 @@ function readForm() {
 function setRange(from, to) {
   els.from.value = from;
   els.to.value = to;
+  syncDatePickers(els.form);
 }
 
 async function pull() {
@@ -639,8 +635,8 @@ function bindEvents(container, signal) {
 function mountEls(container) {
   els = {
     form: container.querySelector('#gross-profit-form'),
-    from: container.querySelector('#gross-profit-from'),
-    to: container.querySelector('#gross-profit-to'),
+    from: container.querySelector('[data-date-field][data-name="from"] input'),
+    to: container.querySelector('[data-date-field][data-name="to"] input'),
     branches: container.querySelector('#gross-profit-branches'),
     status: container.querySelector('#gross-profit-status'),
     run: container.querySelector('#gross-profit-run'),
@@ -654,6 +650,7 @@ export async function renderGrossProfitPage(container) {
   disposeGrossProfitPage();
   container.innerHTML = pageMarkup();
   mountEls(container);
+  initDatePickers(container);
 
   state.status = 'idle';
   state.statusText = '';
