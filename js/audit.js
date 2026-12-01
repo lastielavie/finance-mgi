@@ -145,7 +145,7 @@ function unmountEls() {
 
 // ---------- markup ----------
 
-const COPY_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h8"></path></svg>';
+const COPY_ICON = '<span class="hi hi--copy" style="width:14px;height:14px" aria-hidden="true"></span>';
 
 function summaryBox(index, title, displayId, options = {}) {
     const input = options.inputId
@@ -176,40 +176,21 @@ function pageMarkup() {
           <div class="controls-group">
             <div class="icon-toolbar" role="toolbar" aria-label="Aksi audit">
               <label class="btn-icon upload-button" title="Unggah mutasi BSI" aria-label="Unggah mutasi BSI">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                  <polyline points="17 8 12 3 7 8"></polyline>
-                  <line x1="12" y1="3" x2="12" y2="15"></line>
-                </svg>
+                <span class="hi hi--upload" style="width:18px;height:18px" aria-hidden="true"></span>
                 <input id="statementFile" type="file" multiple accept=".xlsx,.xls,.csv,.txt,.docx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
               </label>
               <button id="fullscreenEdit" class="btn-icon" type="button" title="Edit layar penuh" aria-label="Edit teks di layar penuh">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="15 3 21 3 21 9"></polyline>
-                  <polyline points="9 21 3 21 3 15"></polyline>
-                  <line x1="21" y1="3" x2="14" y2="10"></line>
-                  <line x1="3" y1="21" x2="10" y2="14"></line>
-                </svg>
+                <span class="hi hi--maximize" style="width:18px;height:18px" aria-hidden="true"></span>
               </button>
               <button id="downloadButton" class="btn-icon" type="button" title="Unduh DOCX" aria-label="Unduh hasil audit ke DOCX" disabled>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                  <polyline points="7 10 12 15 17 10"></polyline>
-                  <line x1="12" y1="15" x2="12" y2="3"></line>
-                </svg>
+                <span class="hi hi--download" style="width:18px;height:18px" aria-hidden="true"></span>
               </button>
               <button id="copyValuesToolbar" class="btn-icon hidden-state" type="button" title="Salin Cash, EDC, BSI, QRIS untuk Excel" aria-label="Salin nilai untuk Excel">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
-                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
-                </svg>
+                <span class="hi hi--copy" style="width:18px;height:18px" aria-hidden="true"></span>
               </button>
               <span class="toolbar-separator" aria-hidden="true"></span>
               <button id="btnClear" class="btn-icon btn-delete" type="button" title="Bersihkan data" aria-label="Bersihkan data" disabled>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="3 6 5 6 21 6"></polyline>
-                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                </svg>
+                <span class="hi hi--trash" style="width:18px;height:18px" aria-hidden="true"></span>
               </button>
             </div>
 
@@ -268,10 +249,7 @@ function pageMarkup() {
           <div class="fs-edit-head-actions">
             <button id="fsToggle" class="fs-edit-toggle" type="button" hidden>Tampilkan semua</button>
             <button id="fsClose" class="fs-edit-close" type="button" aria-label="Tutup editor">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <line x1="18" y1="6" x2="6" y2="18"></line>
-                <line x1="6" y1="6" x2="18" y2="18"></line>
-              </svg>
+              <span class="hi hi--x" style="width:16px;height:16px" aria-hidden="true"></span>
             </button>
           </div>
         </div>
@@ -454,10 +432,10 @@ function computeAndRenderPeriod() {
 }
 
 const ACTION_ICONS = {
-    ops: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--hl-ops-txt)" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
-    qris: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--hl-qris-txt)" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
-    setoran: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--hl-setoran-txt)" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
-    remove: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text-danger)" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>'
+    ops: '<span class="hi hi--circle-check" style="width:14px;height:14px" aria-hidden="true"></span>',
+    qris: '<span class="hi hi--circle-check" style="width:14px;height:14px" aria-hidden="true"></span>',
+    setoran: '<span class="hi hi--plus" style="width:14px;height:14px" aria-hidden="true"></span>',
+    remove: '<span class="hi hi--circle-x" style="width:14px;height:14px" aria-hidden="true"></span>'
 };
 
 function rowClasses(tx) {
@@ -534,7 +512,7 @@ function copyText(text, button, timeout = 1500) {
         if (!button) return;
         if (!button.dataset.label) button.dataset.label = button.innerHTML;
         button.classList.add('success');
-        button.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+        button.innerHTML = '<span class="hi hi--check" style="width:18px;height:18px" aria-hidden="true"></span>';
         window.clearTimeout(button._copyTimer);
         button._copyTimer = window.setTimeout(() => {
             button.classList.remove('success');

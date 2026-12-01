@@ -21,6 +21,7 @@
 .hi--chevron-down { --hi: url('../assets/icons/chevron-down.svg'); }
 .hi--chevron-right { --hi: url('../assets/icons/chevron-right.svg'); }
 .hi--circle-check { --hi: url('../assets/icons/circle-check.svg'); }
+.hi--circle-x { --hi: url('../assets/icons/circle-x.svg'); }
 .hi--clock { --hi: url('../assets/icons/clock.svg'); }
 .hi--copy { --hi: url('../assets/icons/copy.svg'); }
 .hi--download { --hi: url('../assets/icons/download.svg'); }
@@ -35,14 +36,18 @@
 .hi--list { --hi: url('../assets/icons/list.svg'); }
 .hi--lock { --hi: url('../assets/icons/lock.svg'); }
 .hi--maximize { --hi: url('../assets/icons/maximize.svg'); }
+.hi--menu { --hi: url('../assets/icons/menu.svg'); }
 .hi--minus { --hi: url('../assets/icons/minus.svg'); }
 .hi--moon { --hi: url('../assets/icons/moon.svg'); }
 .hi--more { --hi: url('../assets/icons/more.svg'); }
+.hi--pencil { --hi: url('../assets/icons/pencil.svg'); }
 .hi--pie-chart { --hi: url('../assets/icons/pie-chart.svg'); }
 .hi--plus { --hi: url('../assets/icons/plus.svg'); }
 .hi--refresh { --hi: url('../assets/icons/refresh.svg'); }
+.hi--save { --hi: url('../assets/icons/save.svg'); }
 .hi--search { --hi: url('../assets/icons/search.svg'); }
 .hi--settings { --hi: url('../assets/icons/settings.svg'); }
+.hi--square-pen { --hi: url('../assets/icons/square-pen.svg'); }
 .hi--star { --hi: url('../assets/icons/star.svg'); }
 .hi--sun { --hi: url('../assets/icons/sun.svg'); }
 .hi--trash { --hi: url('../assets/icons/trash.svg'); }

@@ -51,12 +51,12 @@ const HEADER_COLS = [
 
 const NAV_COLS = [1, 2, 3, 4, 5, 6, 7];
 
-const SVG_CHECK = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--text-success)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
-const SVG_TRASH = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>';
-const SVG_ADD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"></path></svg>';
-const SVG_MENU = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>';
-const SVG_RESULT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>';
-const SVG_DOWNLOAD = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>';
+const SVG_CHECK = '<span class="hi hi--check" style="width:12px;height:12px" aria-hidden="true"></span>';
+const SVG_TRASH = '<span class="hi hi--trash" style="width:12px;height:12px" aria-hidden="true"></span>';
+const SVG_ADD = '<span class="hi hi--plus" aria-hidden="true"></span>';
+const SVG_MENU = '<span class="hi hi--menu" aria-hidden="true"></span>';
+const SVG_RESULT = '<span class="hi hi--file" aria-hidden="true"></span>';
+const SVG_DOWNLOAD = '<span class="hi hi--download" style="width:12px;height:12px" aria-hidden="true"></span>';
 
 function later(fn, ms) {
   const id = window.setTimeout(() => {

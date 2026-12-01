@@ -13,8 +13,8 @@ import { escapeHtml, downloadBlob } from './tool-shared.js';
 
 const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const MONTH_NAMES = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-const X_BUTTON = '<button class="rj-x" type="button" tabindex="-1" title="Hapus" aria-label="Hapus isian"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>';
-const CAL_ICON = '<svg class="rj-cal" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>';
+const X_BUTTON = '<button class="rj-x" type="button" tabindex="-1" title="Hapus" aria-label="Hapus isian"><span class="hi hi--x" style="width:10px;height:10px" aria-hidden="true"></span></button>';
+const CAL_ICON = '<span class="hi hi--calendar rj-cal" style="width:14px;height:14px" aria-hidden="true"></span>';
 
 let root = null;
 let els = {};
@@ -391,7 +391,7 @@ function pageMarkup() {
             <div class="branch-picker branch-wrapper">
               <input id="branchSelect" class="branch-select" placeholder="Cari cabang" autocomplete="off" aria-autocomplete="list" aria-controls="branchDropdown">
               <button id="branchClear" class="branch-clear" type="button" title="Lepas cabang" aria-label="Lepas cabang" hidden>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+                <span class="hi hi--x" style="width:13px;height:13px" aria-hidden="true"></span>
               </button>
             </div>
             <span id="branchInfo" class="rj-muted"></span>

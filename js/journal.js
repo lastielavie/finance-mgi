@@ -858,27 +858,19 @@ function renderDocumentTabs() {
 
 function checkIcon() {
   return `
-    <svg class="check-icon" width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M3.5 8.3 6.5 11 12.6 4.8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path>
-    </svg>
+    <span class="hi hi--check check-icon" style="width:12px;height:12px" aria-hidden="true"></span>
   `;
 }
 
 function editIcon() {
   return `
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M12 20h9"></path>
-      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
-    </svg>
+    <span class="hi hi--pencil" style="width:13px;height:13px" aria-hidden="true"></span>
   `;
 }
 
 function resetIcon() {
   return `
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M3 12a9 9 0 1 0 3-6.7"></path>
-      <path d="M3 4v6h6"></path>
-    </svg>
+    <span class="hi hi--refresh" style="width:13px;height:13px" aria-hidden="true"></span>
   `;
 }
 
@@ -1264,14 +1256,14 @@ function visibleTransactionRows() {
 }
 
 const icons = {
-  copy: () => '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h8"></path></svg>',
-  copyDone: () => '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 4.5 4.5L20 5.5"></path></svg>',
-  check: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8 12 2.5 2.5L16 9"></path></svg>',
-  hide: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>',
-  remove: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>',
-  save: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"></path><path d="M17 21v-8H7v8"></path><path d="M7 3v5h8"></path></svg>',
-  split: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>',
-  unsplit: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path></svg>'
+  copy: () => '<span class="hi hi--copy" style="width:13px;height:13px" aria-hidden="true"></span>',
+  copyDone: () => '<span class="hi hi--check" style="width:13px;height:13px" aria-hidden="true"></span>',
+  check: '<span class="hi hi--circle-check" style="width:17px;height:17px" aria-hidden="true"></span>',
+  hide: '<span class="hi hi--x" style="width:14px;height:14px" aria-hidden="true"></span>',
+  remove: '<span class="hi hi--x" style="width:13px;height:13px" aria-hidden="true"></span>',
+  save: '<span class="hi hi--save" style="width:14px;height:14px" aria-hidden="true"></span>',
+  split: '<span class="hi hi--minus" style="width:14px;height:14px" aria-hidden="true"></span>',
+  unsplit: '<span class="hi hi--minus" style="width:14px;height:14px" aria-hidden="true"></span>'
 };
 
 function renderSplitEditor(rowKey, row) {
@@ -2704,8 +2696,8 @@ function hideExportDropdown() {
 function showExportDropdown() {
   if (!state.documents.length) return;
 
-  const downloadSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>`;
-  const allSvg = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><polyline points="9 15 12 18 15 15"></polyline></svg>`;
+  const downloadSvg = `<span class="hi hi--download" style="width:14px;height:14px" aria-hidden="true"></span>`;
+  const allSvg = `<span class="hi hi--file" style="width:14px;height:14px" aria-hidden="true"></span>`;
 
   const readyDocuments = state.documents.filter(d => d.journalRows.length > 0 && !documentHasPendingManual(d));
 
@@ -3311,67 +3303,35 @@ function pageMarkup() {
           <div class="upload-row">
             <div class="accurate-toolbar icon-toolbar" role="toolbar" aria-label="Aksi jurnal">
               <label class="btn-icon upload-button" title="Unggah mutasi BSI" aria-label="Unggah mutasi BSI">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                  <polyline points="17 8 12 3 7 8"></polyline>
-                  <line x1="12" y1="3" x2="12" y2="15"></line>
-                </svg>
+                <span class="hi hi--upload" style="width:18px;height:18px" aria-hidden="true"></span>
                 <span id="fileLabel" class="sr-only">Unggah</span>
                 <input id="docxInput" type="file" multiple accept=".docx,.csv,text/csv,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
               </label>
               <button id="fullscreenEdit" class="btn-icon" type="button" title="Edit layar penuh" aria-label="Edit teks di layar penuh">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="15 3 21 3 21 9"></polyline>
-                  <polyline points="9 21 3 21 3 15"></polyline>
-                  <line x1="21" y1="3" x2="14" y2="10"></line>
-                  <line x1="3" y1="21" x2="10" y2="14"></line>
-                </svg>
+                <span class="hi hi--maximize" style="width:18px;height:18px" aria-hidden="true"></span>
               </button>
               <button id="exportButton" class="btn-icon" type="button" title="Unduh template jurnal" aria-label="Unduh template jurnal" disabled>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                  <polyline points="7 10 12 15 17 10"></polyline>
-                  <line x1="12" y1="15" x2="12" y2="3"></line>
-                </svg>
+                <span class="hi hi--download" style="width:18px;height:18px" aria-hidden="true"></span>
               </button>
               <button id="importJournalButton" class="btn-icon" type="button" title="Impor jurnal ke Accurate" aria-label="Impor jurnal ke Accurate" disabled>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 16V4"></path>
-                  <polyline points="7 9 12 4 17 9"></polyline>
-                  <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"></path>
-                </svg>
+                <span class="hi hi--upload" style="width:18px;height:18px" aria-hidden="true"></span>
               </button>
               <a id="calculatorLink" class="btn-icon" href="calculator.html" target="_blank" rel="noopener" title="Kalkulator" aria-label="Buka kalkulator di halaman baru">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect x="4" y="3" width="16" height="18" rx="2"></rect>
-                  <path d="M8 7h8"></path>
-                  <path d="M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h.01M12 19h.01M16 19h.01"></path>
-                </svg>
+                <span class="hi hi--calculator" style="width:18px;height:18px" aria-hidden="true"></span>
               </a>
               <button id="manualJournalButton" class="btn-icon" type="button" title="Tambah jurnal manual" aria-label="Tambah jurnal manual" disabled>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path>
-                  <polyline points="14 2 14 8 20 8"></polyline>
-                  <line x1="12" y1="18" x2="12" y2="12"></line>
-                  <line x1="9" y1="15" x2="15" y2="15"></line>
-                </svg>
+                <span class="hi hi--file" style="width:18px;height:18px" aria-hidden="true"></span>
               </button>
               <span class="toolbar-separator" aria-hidden="true"></span>
               <button id="clearButton" class="btn-icon btn-delete" type="button" title="Bersihkan mutasi dan jurnal manual" aria-label="Bersihkan mutasi dan jurnal manual" disabled>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="3 6 5 6 21 6"></polyline>
-                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                </svg>
+                <span class="hi hi--trash" style="width:18px;height:18px" aria-hidden="true"></span>
               </button>
             </div>
 
             <div class="branch-picker branch-wrapper">
               <input id="branchSelect" class="branch-select" placeholder="Cari cabang" autocomplete="off" aria-autocomplete="list" aria-controls="branchDropdown">
               <button id="branchClear" class="branch-clear" type="button" title="Lepas cabang" aria-label="Lepas cabang" hidden>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M18 6 6 18"></path>
-                  <path d="m6 6 12 12"></path>
-                </svg>
+                <span class="hi hi--x" style="width:13px;height:13px" aria-hidden="true"></span>
               </button>
               <div id="branchDropdown" class="branch-dropdown hidden-state"></div>
             </div>
@@ -3498,10 +3458,7 @@ function pageMarkup() {
           <div class="fs-edit-head-actions">
             <button id="fsToggle" class="fs-edit-toggle" type="button" hidden>Tampilkan semua</button>
             <button id="fsClose" class="fs-edit-close" type="button" aria-label="Tutup editor">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <line x1="18" y1="6" x2="6" y2="18"></line>
-                <line x1="6" y1="6" x2="18" y2="18"></line>
-              </svg>
+              <span class="hi hi--x" style="width:16px;height:16px" aria-hidden="true"></span>
             </button>
           </div>
         </div>

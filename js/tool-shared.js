@@ -6,7 +6,7 @@ export const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (ch
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[char]);
 
-const SVG_CHECK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+const SVG_CHECK = '<span class="hi hi--check" style="width:14px;height:14px" aria-hidden="true"></span>';
 
 function fallbackCopy(text) {
   const area = document.createElement('textarea');
@@ -87,9 +87,7 @@ function buildFullscreen() {
         <div class="fs-edit-head-actions">
           <button type="button" class="fs-edit-toggle" style="display:none"></button>
           <button type="button" class="fs-edit-close" aria-label="Close editor">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
+            <span class="hi hi--x" style="width:16px;height:16px" aria-hidden="true"></span>
           </button>
         </div>
       </div>
