@@ -72,6 +72,8 @@ export const REPORTS = [
     dateType: 'single',
     itemDetail: false,
     xlsx: true,
+    invoiceDetail: true,
+    purchaseInvoiceDetail: true,
     branchPicker: true
   },
   {

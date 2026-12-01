@@ -155,12 +155,13 @@ export async function fetchReport(reportId, branchId, filters = {}, branchIds = 
   return value;
 }
 
-export async function fetchInvoice(branchId, number) {
+export async function fetchInvoice(branchId, number, options = {}) {
   if (!connection.configured || !connection.baseUrl) {
     throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
   }
 
   const params = new URLSearchParams({ branch: branchId, number });
+  if (options.purchase) params.set('type', 'purchase');
   const response = await fetch(`${connection.baseUrl}/invoice?${params}`, { headers: { Accept: 'application/json' } });
 
   if (!response.ok) throw await readError(response);

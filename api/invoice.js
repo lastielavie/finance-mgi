@@ -1,5 +1,6 @@
 import { getSession, ApiError } from '../lib/accurate.js';
 import { fetchInvoiceDetail } from '../lib/invoice.js';
+import { fetchPurchaseInvoiceDetail } from '../lib/purchase.js';
 import { requireSession } from '../lib/auth.js';
 
 export default async function handler(req, res) {
@@ -14,6 +15,7 @@ export default async function handler(req, res) {
 
   const branch = String(req.query.branch ?? '').trim();
   const number = String(req.query.number ?? '').trim();
+  const type = String(req.query.type ?? '').trim().toLowerCase();
 
   if (!branch || !number) {
     res.status(400).json({
@@ -25,10 +27,13 @@ export default async function handler(req, res) {
 
   try {
     const session = await getSession(branch);
-    const result = await fetchInvoiceDetail(session, number);
+    const result = type === 'purchase'
+      ? await fetchPurchaseInvoiceDetail(session, number)
+      : await fetchInvoiceDetail(session, number);
     res.status(200).json(result);
   } catch (error) {
-    if (error instanceof ApiError && error.code === 'INVOICE_NOT_FOUND') {
+    if (error instanceof ApiError &&
+      (error.code === 'INVOICE_NOT_FOUND' || error.code === 'PURCHASE_INVOICE_NOT_FOUND')) {
       res.status(404).json({ error: error.code, detail: error.message });
       return;
     }

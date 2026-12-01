@@ -740,7 +740,10 @@ function groupRowsByDate(report, rows, matches) {
 
 function tableMarkup(report, rows, options = {}) {
   const numberIndex = report.invoiceDetail
-    ? report.columns.findIndex((column) => column.toLowerCase().includes('nomor faktur'))
+    ? report.columns.findIndex((column) => {
+        const label = column.toLowerCase();
+        return label.includes('nomor faktur') || /no[ ._-]*faktur/.test(label);
+      })
     : -1;
   const totalIndex = report.columns.findIndex((column) => column.trim().toLowerCase() === 'total');
   const dateIndex = report.columns.findIndex((column) => column.trim().toLowerCase() === 'tanggal');
@@ -779,7 +782,7 @@ function tableMarkup(report, rows, options = {}) {
 
       if (index === numberIndex && options.branchId && value) {
         cells.push(
-          `<td><button type="button" class="table__link" data-action="open-invoice" data-branch="${esc(
+          `<td><button type="button" class="table__link" data-action="open-invoice" data-purchase="${report.purchaseInvoiceDetail ? 'true' : 'false'}" data-branch="${esc(
             options.branchId
           )}" data-branch-name="${esc(options.branchName ?? '')}" data-number="${esc(value)}">${esc(value)}</button></td>`
         );
@@ -1450,17 +1453,17 @@ async function logout() {
   }
 }
 
-async function openInvoiceDetail(branchId, branchNameValue, number) {
+async function openInvoiceDetail(branchId, branchNameValue, number, purchase = false) {
   if (!invoiceDialog || !invoiceBody) return;
 
   const requestId = ++invoiceRequestId;
   const title = invoiceDialog.querySelector('#invoice-title');
-  if (title) title.textContent = `Rincian faktur ${number}`;
+  if (title) title.textContent = `Rincian faktur ${purchase ? 'pembelian' : 'penjualan'} ${number}`;
   invoiceBody.innerHTML = '<p class="panel__text">Menarik rincian faktur...</p>';
   if (!invoiceDialog.open) invoiceDialog.showModal();
 
   try {
-    const detail = await fetchInvoice(branchId, number);
+    const detail = await fetchInvoice(branchId, number, { purchase });
     if (requestId !== invoiceRequestId) return;
 
     const invoice = detail.invoice ?? {};
@@ -1479,7 +1482,7 @@ async function openInvoiceDetail(branchId, branchNameValue, number) {
     const meta = `<dl class="invoice-meta">
       <div><dt>Cabang</dt><dd>${esc(branchNameValue || branchId)}</dd></div>
       <div><dt>Nomor faktur</dt><dd>${esc(invoice.number ?? number)}</dd></div>
-      <div><dt>Pelanggan</dt><dd>${esc(invoice.customer ?? '')}</dd></div>
+      <div><dt>${purchase ? 'Pemasok' : 'Pelanggan'}</dt><dd>${esc(invoice.customer ?? '')}</dd></div>
       <div><dt>Tanggal</dt><dd>${esc(invoice.date ?? '')}</dd></div>
     </dl>`;
 
@@ -1497,7 +1500,7 @@ async function openInvoiceDetail(branchId, branchNameValue, number) {
         <span class="invoice-total__value">${esc(formatRupiah(invoice.total ?? 0))}</span>
       </div>
       <div class="invoice-total ${owingClass}">
-        <span class="invoice-total__label">Piutang</span>
+        <span class="invoice-total__label">${purchase ? 'Utang' : 'Piutang'}</span>
         <span class="invoice-total__value">${esc(owingText)}</span>
       </div>
     </div>`;
@@ -2236,7 +2239,12 @@ document.addEventListener('click', (event) => {
     trigger.textContent = isClosed ? 'Tutup semua detail' : 'Buka semua detail';
   }
   if (action === 'open-invoice') {
-    openInvoiceDetail(trigger.dataset.branch, trigger.dataset.branchName, trigger.dataset.number);
+    openInvoiceDetail(
+      trigger.dataset.branch,
+      trigger.dataset.branchName,
+      trigger.dataset.number,
+      trigger.dataset.purchase === 'true'
+    );
   }
   if (action === 'close-invoice') invoiceDialog?.close();
   if (action === 'retry') {
