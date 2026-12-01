@@ -161,7 +161,10 @@ export async function fetchInvoice(branchId, number, options = {}) {
   }
 
   const params = new URLSearchParams({ branch: branchId, number });
-  if (options.purchase) params.set('type', 'purchase');
+  if (options.purchase) {
+    params.set('type', 'purchase');
+    if (options.id) params.set('id', options.id);
+  }
   const response = await fetch(`${connection.baseUrl}/invoice?${params}`, { headers: { Accept: 'application/json' } });
 
   if (!response.ok) throw await readError(response);

@@ -5,7 +5,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { inflateRawSync } from 'node:zlib';
 
-import { isoFromAccurate, parseInvoiceIdsParam, toPurchaseRows } from '../lib/purchase.js';
+import {
+  fetchPurchaseInvoiceDetail,
+  isoFromAccurate,
+  parseInvoiceIdsParam,
+  toPurchaseRows
+} from '../lib/purchase.js';
+import { REPORT_SOURCES } from '../lib/mapping.js';
 import {
   buildPurchaseWorkbook,
   excelSerialFromIsoDate,
@@ -99,6 +105,68 @@ test('toPurchaseRows memetakan kolom laporan Accurate', () => {
 test('status jatuh ke kode kalau statusName kosong', () => {
   const rows = toPurchaseRows({ ...invoice, statusName: '', detailItem: invoice.detailItem.slice(0, 1) }, categories);
   assert.equal(rows[0].status, 'Lunas');
+});
+
+test('laporan faktur pembelian menyertakan ID internal tersembunyi', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () =>
+    new Response(
+      JSON.stringify({
+        s: true,
+        sp: { pageCount: 1 },
+        d: [{ ...invoice, id: 12345, totalAmount: 256000, primeOwing: 128000 }]
+      }),
+      { headers: { 'Content-Type': 'application/json' } }
+    );
+
+  try {
+    const rows = await REPORT_SOURCES['faktur-pembelian-belum-lunas'](
+      { host: 'https://accurate.example', apiToken: 'test-token', signatureSecret: 'test-secret' },
+      {}
+    );
+
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].length, 8);
+    assert.deepEqual(rows[0][7], { accurateId: '12345' });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('rincian pembelian langsung memakai ID internal tanpa mencari semua halaman', async () => {
+  const requests = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    requests.push(new URL(input));
+    return new Response(
+      JSON.stringify({
+        s: true,
+        d: {
+          ...invoice,
+          subTotal: 256000,
+          totalAmount: 256000,
+          primeOwing: 128000
+        }
+      }),
+      { headers: { 'Content-Type': 'application/json' } }
+    );
+  };
+
+  try {
+    const result = await fetchPurchaseInvoiceDetail(
+      { host: 'https://accurate.example', apiToken: 'test-token', signatureSecret: 'test-secret' },
+      invoice.number,
+      '12345'
+    );
+
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].pathname, '/accurate/api/purchase-invoice/detail.do');
+    assert.equal(requests[0].searchParams.get('id'), '12345');
+    assert.equal(result.invoice.number, invoice.number);
+    assert.equal(result.items.length, invoice.detailItem.length);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test('tanggal menjadi serial Excel yang sama dengan file Accurate', () => {

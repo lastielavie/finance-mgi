@@ -16,6 +16,7 @@ export default async function handler(req, res) {
   const branch = String(req.query.branch ?? '').trim();
   const number = String(req.query.number ?? '').trim();
   const type = String(req.query.type ?? '').trim().toLowerCase();
+  const id = String(req.query.id ?? '').trim();
 
   if (!branch || !number) {
     res.status(400).json({
@@ -25,10 +26,18 @@ export default async function handler(req, res) {
     return;
   }
 
+  if (type === 'purchase' && id && !/^\d{1,20}$/.test(id)) {
+    res.status(400).json({
+      error: 'PURCHASE_INVOICE_ID_INVALID',
+      detail: 'ID faktur pembelian harus berupa angka.'
+    });
+    return;
+  }
+
   try {
     const session = await getSession(branch);
     const result = type === 'purchase'
-      ? await fetchPurchaseInvoiceDetail(session, number)
+      ? await fetchPurchaseInvoiceDetail(session, number, id)
       : await fetchInvoiceDetail(session, number);
     res.status(200).json(result);
   } catch (error) {

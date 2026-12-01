@@ -253,9 +253,9 @@ function recapDayDetailMarkup(key, day) {
   </tr>`;
 }
 
-const rowMatches = (row, needle) => {
+const rowMatches = (row, needle, columnCount) => {
   if (!needle) return true;
-  const text = Array.isArray(row) ? row.join(' ') : Object.values(row ?? {}).join(' ');
+  const text = Array.isArray(row) ? row.slice(0, columnCount).join(' ') : Object.values(row ?? {}).join(' ');
   return String(text).toLowerCase().includes(needle);
 };
 
@@ -274,7 +274,7 @@ function applyDisplay(data, report) {
     : null;
 
   const keep = (row, branchId) => {
-    if (!rowMatches(row, needle)) return false;
+    if (!rowMatches(row, needle, report.columns.length)) return false;
     if (!numberSets) return true;
 
     const numbers = numberSets.get(branchId);
@@ -781,8 +781,12 @@ function tableMarkup(report, rows, options = {}) {
       }
 
       if (index === numberIndex && options.branchId && value) {
+        const purchaseInvoiceId =
+          report.purchaseInvoiceDetail && Array.isArray(row) ? row[report.columns.length]?.accurateId ?? '' : '';
         cells.push(
-          `<td><button type="button" class="table__link" data-action="open-invoice" data-purchase="${report.purchaseInvoiceDetail ? 'true' : 'false'}" data-branch="${esc(
+          `<td><button type="button" class="table__link" data-action="open-invoice" data-purchase="${report.purchaseInvoiceDetail ? 'true' : 'false'}" data-purchase-invoice-id="${esc(
+            purchaseInvoiceId
+          )}" data-branch="${esc(
             options.branchId
           )}" data-branch-name="${esc(options.branchName ?? '')}" data-number="${esc(value)}">${esc(value)}</button></td>`
         );
@@ -1453,7 +1457,7 @@ async function logout() {
   }
 }
 
-async function openInvoiceDetail(branchId, branchNameValue, number, purchase = false) {
+async function openInvoiceDetail(branchId, branchNameValue, number, purchase = false, purchaseInvoiceId = '') {
   if (!invoiceDialog || !invoiceBody) return;
 
   const requestId = ++invoiceRequestId;
@@ -1463,7 +1467,7 @@ async function openInvoiceDetail(branchId, branchNameValue, number, purchase = f
   if (!invoiceDialog.open) invoiceDialog.showModal();
 
   try {
-    const detail = await fetchInvoice(branchId, number, { purchase });
+    const detail = await fetchInvoice(branchId, number, { purchase, id: purchaseInvoiceId });
     if (requestId !== invoiceRequestId) return;
 
     const invoice = detail.invoice ?? {};
@@ -2243,7 +2247,8 @@ document.addEventListener('click', (event) => {
       trigger.dataset.branch,
       trigger.dataset.branchName,
       trigger.dataset.number,
-      trigger.dataset.purchase === 'true'
+      trigger.dataset.purchase === 'true',
+      trigger.dataset.purchaseInvoiceId
     );
   }
   if (action === 'close-invoice') invoiceDialog?.close();
