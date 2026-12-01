@@ -2643,6 +2643,9 @@ function setImportMessage(text, isError = false) {
 function closeImportDialog() {
   if (els.importDialog) els.importDialog.hidden = true;
   if (els.importDialog) els.importDialog.classList.remove('import-dialog--checking');
+  if (els.importDialog) els.importDialog.classList.remove('import-dialog--success');
+  if (els.importDialog) els.importDialog.setAttribute('aria-labelledby', 'importDialogTitle');
+  if (els.importSuccess) els.importSuccess.hidden = true;
   if (els.importConfirmCheck) els.importConfirmCheck.checked = false;
   if (els.importExecute) els.importExecute.disabled = true;
   hideImportLoading();
@@ -2656,6 +2659,9 @@ async function previewImport() {
 
   els.importDialog.hidden = false;
   els.importDialog.classList.add('import-dialog--checking');
+  els.importDialog.classList.remove('import-dialog--success');
+  els.importDialog.setAttribute('aria-labelledby', 'importDialogTitle');
+  els.importSuccess.hidden = true;
   els.importConfirmCheck.checked = false;
   els.importExecute.disabled = true;
   els.importList.innerHTML = '<p class="journal-hint">Memeriksa jurnal ke Accurate...</p>';
@@ -2705,12 +2711,21 @@ async function executeImport() {
     const summary = data.summary ?? {};
     const failures = [...(data.postErrors ?? []), ...(data.skipped ?? [])]
       .map(item => `${(item.dates ?? [item.date]).join(', ')} — ${item.reason}`);
-    setImportMessage(
-      `Berhasil ${summary.created ?? 0} dari ${summary.requested ?? 0} transaksi.${failures.length ? `\n${failures.join('\n')}` : ''}`,
-      Boolean(summary.failedBatches)
-    );
-    if (!(data.postErrors ?? []).length) {
+    const completed = summary.requested > 0
+      && summary.created === summary.requested
+      && failures.length === 0;
+    if (completed) {
+      els.importSuccessTitle.textContent = `Transaksi berhasil ${summary.created} dari ${summary.requested} transaksi`;
+      els.importSuccess.hidden = false;
+      els.importDialog.classList.add('import-dialog--success');
+      els.importDialog.setAttribute('aria-labelledby', 'importSuccessTitle');
+      els.importSuccessClose.focus();
       els.importConfirmCheck.checked = false;
+    } else {
+      setImportMessage(
+        `Berhasil ${summary.created ?? 0} dari ${summary.requested ?? 0} transaksi.${failures.length ? `\n${failures.join('\n')}` : ''}`,
+        Boolean(summary.failedBatches)
+      );
     }
   } catch (error) {
     setImportMessage(error instanceof ApiError ? `${error.message} — ${error.detail ?? ''}` : String(error?.message ?? error), true);
@@ -3264,6 +3279,7 @@ function bindEvents(signal) {
   els.importJournalButton.addEventListener('click', () => { void previewImport(); });
   els.importClose.addEventListener('click', closeImportDialog);
   els.importCancel.addEventListener('click', closeImportDialog);
+  els.importSuccessClose.addEventListener('click', closeImportDialog);
   els.importConfirmCheck.addEventListener('change', () => {
     els.importExecute.disabled = !els.importConfirmCheck.checked;
   });
@@ -3467,6 +3483,13 @@ function pageMarkup() {
     <div id="importDialog" class="manual-backdrop" hidden>
       <section class="manual-sheet import-sheet" role="dialog" aria-modal="true" aria-labelledby="importDialogTitle">
         <button id="importClose" class="manual-close" type="button" aria-label="Tutup impor">×</button>
+        <div id="importSuccess" class="import-success" role="status" hidden>
+          <svg class="import-success__icon" viewBox="0 0 64 64" aria-hidden="true">
+            <path d="M17 33.5 27 43l21-23" />
+          </svg>
+          <h2 id="importSuccessTitle">Transaksi berhasil</h2>
+          <button id="importSuccessClose" class="btn-primary" type="button">Tutup</button>
+        </div>
         <h2 id="importDialogTitle">Impor Jurnal Umum ke Accurate</h2>
         <p class="journal-hint">Periksa tanggal dan total debit/kredit sebelum menulis jurnal. Jurnal yang sudah ada akan dilewati.</p>
         <div id="importList" class="import-list"></div>
