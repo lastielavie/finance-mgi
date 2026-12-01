@@ -3342,9 +3342,6 @@ function pageMarkup() {
               <button id="exportButton" class="btn-icon" type="button" title="Unduh template jurnal" aria-label="Unduh template jurnal" disabled>
                 <span class="hi hi--download" style="width:18px;height:18px" aria-hidden="true"></span>
               </button>
-              <button id="importJournalButton" class="btn-icon" type="button" title="Impor jurnal ke Accurate" aria-label="Impor jurnal ke Accurate" disabled>
-                <span class="hi hi--database" style="width:18px;height:18px" aria-hidden="true"></span>
-              </button>
               <a id="calculatorLink" class="btn-icon" href="calculator.html" target="_blank" rel="noopener" title="Kalkulator" aria-label="Buka kalkulator di halaman baru">
                 <span class="hi hi--calculator" style="width:18px;height:18px" aria-hidden="true"></span>
               </a>
@@ -3365,11 +3362,16 @@ function pageMarkup() {
               <div id="branchDropdown" class="branch-dropdown hidden-state"></div>
             </div>
 
-            <div class="journal-mode-picker" title="Mode header ekspor Accurate">
-              <select id="journalModeSelect" class="journal-mode-select" aria-label="Mode header ekspor Accurate">
-                <option value="multi">Pisah header (Mode 2)</option>
-                <option value="single">Gabung 1 tanggal (Mode 1)</option>
-              </select>
+            <div class="journal-mode-group">
+              <div class="journal-mode-picker" title="Mode header ekspor Accurate">
+                <select id="journalModeSelect" class="journal-mode-select" aria-label="Mode header ekspor Accurate">
+                  <option value="multi">Pisah header (Mode 2)</option>
+                  <option value="single">Gabung 1 tanggal (Mode 1)</option>
+                </select>
+              </div>
+              <button id="importJournalButton" class="btn-icon" type="button" title="Impor jurnal ke Accurate" aria-label="Impor jurnal ke Accurate" disabled>
+                <span class="hi hi--database" style="width:18px;height:18px" aria-hidden="true"></span>
+              </button>
             </div>
             <span id="branchNotice" class="branch-notice" hidden>Pilih cabang dulu</span>
           </div>
