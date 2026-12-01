@@ -7,6 +7,7 @@
 // menggagalkan seluruh tarikan.
 
 import { fetchBranches, fetchPurchase } from './api.js';
+import { dateFieldMarkup, initDatePickers, syncDatePickers } from './date-picker.js';
 import { GROUPS } from './data.js';
 import { buildPurchaseWorkbook, purchaseFileName } from '../lib/purchase-export.js';
 
@@ -109,18 +110,8 @@ function pageMarkup() {
     <div class="detail__body">
       <form class="panel purchase__form" id="purchase-form" novalidate>
         <div class="filters">
-          <div class="field field--date">
-            <label class="field__label" for="purchase-from">Dari tanggal</label>
-            <input class="field__input" type="date" id="purchase-from" name="from" value="${esc(range.from)}">
-          </div>
-          <div class="field field--date">
-            <label class="field__label" for="purchase-to">Sampai tanggal</label>
-            <input class="field__input" type="date" id="purchase-to" name="to" value="${esc(range.to)}">
-          </div>
-          <div class="filters__actions purchase__shortcuts">
-            <button type="button" class="btn btn--quiet btn--small" data-action="today">Hari ini</button>
-            <button type="button" class="btn btn--quiet btn--small" data-action="month">Bulan ini</button>
-          </div>
+          ${dateFieldMarkup('from', 'Dari tanggal', range.from)}
+          ${dateFieldMarkup('to', 'Sampai tanggal', range.to)}
           <div class="field field--wide">
             <span class="field__label">Cabang</span>
             <div class="branch-picker" id="purchase-branches">${branchOptionsMarkup()}</div>
@@ -390,6 +381,7 @@ function readForm() {
 function setRange(from, to) {
   els.from.value = from;
   els.to.value = to;
+  syncDatePickers(els.form);
 }
 
 async function pull() {
@@ -643,14 +635,6 @@ function bindEvents(container, signal) {
       if (!trigger) return;
       const action = trigger.dataset.action;
 
-      if (action === 'today') {
-        const today = isoLocal(new Date());
-        setRange(today, today);
-      }
-      if (action === 'month') {
-        const range = defaultRange();
-        setRange(range.from, range.to);
-      }
       if (action === 'select-all') setAll(true);
       if (action === 'clear') setAll(false);
       if (action === 'download') download();
@@ -678,8 +662,8 @@ function bindEvents(container, signal) {
 function mountEls(container) {
   els = {
     form: container.querySelector('#purchase-form'),
-    from: container.querySelector('#purchase-from'),
-    to: container.querySelector('#purchase-to'),
+    from: container.querySelector('[data-date-field][data-name="from"] input'),
+    to: container.querySelector('[data-date-field][data-name="to"] input'),
     branches: container.querySelector('#purchase-branches'),
     status: container.querySelector('#purchase-status'),
     run: container.querySelector('#purchase-run'),
@@ -692,6 +676,7 @@ export async function renderPurchasePage(container) {
   disposePurchasePage();
   container.innerHTML = pageMarkup();
   mountEls(container);
+  initDatePickers(container);
 
   state.status = 'idle';
   state.statusText = '';
