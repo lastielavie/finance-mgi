@@ -1042,6 +1042,8 @@ function branchRowSummary(report, rows, matches) {
   return { totalQty, totalPrice, hasQty, rowCount: rows.length };
 }
 
+const hasSummaryTotal = (report, total) => report.id === 'neraca-kas' ? total !== 0 : total > 0;
+
 function allBranchesMarkup(report, data) {
   const groups = data.groups ?? [];
   const ok = data.summary?.ok ?? groups.filter((group) => !group.error).length;
@@ -1094,7 +1096,7 @@ function allBranchesMarkup(report, data) {
       const qtyBadge = summary.hasQty
         ? `<span class="branch-stat branch-stat--qty"><strong>${formatQuantity(summary.totalQty)}</strong> Qty</span>`
         : '';
-      const totalBadge = summary.totalPrice > 0
+      const totalBadge = hasSummaryTotal(report, summary.totalPrice)
         ? `<span class="branch-stat branch-stat--total"><strong>${formatRupiah(summary.totalPrice)}</strong></span>`
         : '';
       const rowsBadge = `<span class="branch-stat branch-stat--rows">${rows.length} baris</span>`;
@@ -1148,7 +1150,7 @@ function allBranchesMarkup(report, data) {
     .join('');
 
   const grandQtyText = grandHasQty ? ` · ${formatQuantity(grandTotalQty)} Qty` : '';
-  const grandTotalText = grandTotalPrice > 0 ? ` · ${formatRupiah(grandTotalPrice)}` : '';
+  const grandTotalText = hasSummaryTotal(report, grandTotalPrice) ? ` · ${formatRupiah(grandTotalPrice)}` : '';
   const label = failed
     ? `${ok} dari ${total} cabang, ${failed} gagal, ${rowCount} baris${grandQtyText}${grandTotalText}`
     : `${ok} dari ${total} cabang, ${rowCount} baris${grandQtyText}${grandTotalText}`;
@@ -1245,7 +1247,7 @@ function panelMarkup(report) {
 
     const summary = branchRowSummary(report, rows, recapMatches(report, state.branch));
     const qtyText = summary.hasQty ? ` · ${formatQuantity(summary.totalQty)} Qty` : '';
-    const totalText = summary.totalPrice > 0 ? ` · ${formatRupiah(summary.totalPrice)}` : '';
+    const totalText = hasSummaryTotal(report, summary.totalPrice) ? ` · ${formatRupiah(summary.totalPrice)}` : '';
     const statsLabel = `${rows.length} baris${qtyText}${totalText}`;
 
     return `${recap}<div class="panel__bar">
