@@ -93,9 +93,9 @@ function prosesKonversi() {
   els.resultsCount.innerText = `${validNotaCount} Receipts`;
 }
 
-const SVG_TRASH = '<span class="hi hi--trash" style="width:12px;height:12px" aria-hidden="true"></span>';
-const SVG_FULLSCREEN = '<span class="hi hi--maximize" style="width:12px;height:12px" aria-hidden="true"></span>';
-const SVG_COPY = '<span class="hi hi--copy" style="width:12px;height:12px" aria-hidden="true"></span>';
+const SVG_TRASH = '<span class="hi hi--trash" style="width:14px;height:14px" aria-hidden="true"></span>';
+const SVG_FULLSCREEN = '<span class="hi hi--maximize" style="width:14px;height:14px" aria-hidden="true"></span>';
+const SVG_COPY = '<span class="hi hi--copy" style="width:14px;height:14px" aria-hidden="true"></span>';
 
 function pageMarkup() {
   return `<div class="refund">

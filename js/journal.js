@@ -858,7 +858,7 @@ function renderDocumentTabs() {
 
 function checkIcon() {
   return `
-    <span class="hi hi--check check-icon" style="width:12px;height:12px" aria-hidden="true"></span>
+    <span class="hi hi--check check-icon" style="width:14px;height:14px" aria-hidden="true"></span>
   `;
 }
 
