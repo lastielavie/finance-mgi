@@ -1,0 +1,54 @@
+﻿/* Hairline Icons (MIT) — dipakai lewat mask supaya mengikuti warna teks. */
+.hi {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  vertical-align: middle;
+  background-color: currentColor;
+  -webkit-mask: var(--hi) no-repeat center / contain;
+  mask: var(--hi) no-repeat center / contain;
+}
+
+.hi--alert { --hi: url('../assets/icons/alert.svg'); }
+.hi--arrow-down { --hi: url('../assets/icons/arrow-down.svg'); }
+.hi--arrow-left { --hi: url('../assets/icons/arrow-left.svg'); }
+.hi--arrow-up { --hi: url('../assets/icons/arrow-up.svg'); }
+.hi--bar-chart { --hi: url('../assets/icons/bar-chart.svg'); }
+.hi--calculator { --hi: url('../assets/icons/calculator.svg'); }
+.hi--calendar { --hi: url('../assets/icons/calendar.svg'); }
+.hi--check { --hi: url('../assets/icons/check.svg'); }
+.hi--chevron-down { --hi: url('../assets/icons/chevron-down.svg'); }
+.hi--chevron-right { --hi: url('../assets/icons/chevron-right.svg'); }
+.hi--circle-check { --hi: url('../assets/icons/circle-check.svg'); }
+.hi--clock { --hi: url('../assets/icons/clock.svg'); }
+.hi--copy { --hi: url('../assets/icons/copy.svg'); }
+.hi--download { --hi: url('../assets/icons/download.svg'); }
+.hi--external-link { --hi: url('../assets/icons/external-link.svg'); }
+.hi--eye { --hi: url('../assets/icons/eye.svg'); }
+.hi--eye-off { --hi: url('../assets/icons/eye-off.svg'); }
+.hi--file { --hi: url('../assets/icons/file.svg'); }
+.hi--filter { --hi: url('../assets/icons/filter.svg'); }
+.hi--folder { --hi: url('../assets/icons/folder.svg'); }
+.hi--info { --hi: url('../assets/icons/info.svg'); }
+.hi--line-chart { --hi: url('../assets/icons/line-chart.svg'); }
+.hi--list { --hi: url('../assets/icons/list.svg'); }
+.hi--lock { --hi: url('../assets/icons/lock.svg'); }
+.hi--maximize { --hi: url('../assets/icons/maximize.svg'); }
+.hi--minus { --hi: url('../assets/icons/minus.svg'); }
+.hi--moon { --hi: url('../assets/icons/moon.svg'); }
+.hi--more { --hi: url('../assets/icons/more.svg'); }
+.hi--pie-chart { --hi: url('../assets/icons/pie-chart.svg'); }
+.hi--plus { --hi: url('../assets/icons/plus.svg'); }
+.hi--refresh { --hi: url('../assets/icons/refresh.svg'); }
+.hi--search { --hi: url('../assets/icons/search.svg'); }
+.hi--settings { --hi: url('../assets/icons/settings.svg'); }
+.hi--star { --hi: url('../assets/icons/star.svg'); }
+.hi--sun { --hi: url('../assets/icons/sun.svg'); }
+.hi--trash { --hi: url('../assets/icons/trash.svg'); }
+.hi--upload { --hi: url('../assets/icons/upload.svg'); }
+.hi--x { --hi: url('../assets/icons/x.svg'); }
+
+/* Ukuran bawaan tombol ikon. */
+.btn-icon .hi, .theme-toggle .hi { width: 18px; height: 18px; }
+
