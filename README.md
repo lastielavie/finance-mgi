@@ -47,7 +47,7 @@ npx vercel dev
 | `css/app.css` | Seluruh tampilan, termasuk breakpoint 860px dan 620px |
 | `css/catalog.css` | Katalog typography-first (tanpa sidebar/kartu), tab teks, bintang favorit, dan tampilan pencarian |
 | `css/audit.css` | Tampilan halaman Audit Mutasi BSI memakai tema Finance MGI |
-| `js/data.js` | 7 laporan dalam 5 kelompok: judul, modul, ringkasan, kolom, frekuensi |
+| `js/data.js` | 8 laporan dalam 5 kelompok: judul, modul, ringkasan, kolom, frekuensi |
 | `js/api.js` | Panggilan `/branches`, `/report` (termasuk `report=purchase`, `report=gross-profit`, dan `report=sales-return`), `/invoice`, `/invoices`, `/daily`, `/item-recap`, `/autosync`, dan `/coa`, termasuk pesan error |
 | `js/app.js` | Routing hash, filter kelompok, pencarian, pemilih cabang, filter tanggal, unduh XLSX, modal rincian faktur |
 | `js/audit.js` | Halaman Audit Mutasi BSI: paste/unggah XLSX, CSV, DOCX, atau teks; tab periode, tanda QRIS/EDC/OPS/SETORAN, salin nilai, ekspor DOCX |
@@ -1005,6 +1005,14 @@ sheet `11` lalu `12`. Tiap sheet mengikuti layout Book1:
   formula `=E-D` (Data Actual − Data Accurate) dengan font merah, termasuk
   baris TOTAL.
 - Tidak ada sheet Ringkasan atau Mapping COA di file hasil unduhan.
+
+## Neraca Kas dan Setara Kas
+
+Laporan `neraca-kas` memanggil `glaccount/get-bs-account-amount.do` dengan
+`asOfDate` (format `dd/mm/yyyy`) untuk membaca saldo Neraca pada tanggal yang
+dipilih. Tabel menampilkan akun bertipe `CASH_BANK` sesuai urutan dan nominal
+yang diberikan Accurate, termasuk baris induk dan rinciannya. Saldo induk tidak
+dijumlahkan ulang dengan saldo anak.
 
 ## Yang perlu dicek saat integrasi
 

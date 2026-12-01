@@ -77,6 +77,18 @@ export const REPORTS = [
     branchPicker: true
   },
   {
+    id: 'neraca-kas',
+    title: 'Neraca Kas dan Setara Kas',
+    group: 'kas-bank',
+    module: 'Kas & Bank',
+    summary: 'Saldo Kas & Bank per tanggal dari laporan Neraca Accurate, beserta akun induk dan rinciannya.',
+    columns: ['Akun', 'Saldo', 'Jenis akun'],
+    cadence: 'Harian',
+    dateType: 'single',
+    itemDetail: false,
+    branchPicker: true
+  },
+  {
     id: 'daily-kas-bank',
     title: 'Daily kas & bank',
     group: 'kas-bank',
