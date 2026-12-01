@@ -1491,14 +1491,14 @@ function resetAllData() {
 
 /* ---------------------------- markup -------------------------------------- */
 
-const SVG_UP = '<span class="hi hi--upload" aria-hidden="true"></span>';
-const SVG_EYE = '<span class="hi hi--eye" aria-hidden="true"></span>';
-const SVG_DOWN = '<span class="hi hi--download" aria-hidden="true"></span>';
-const SVG_GEAR = '<span class="hi hi--settings" style="width:15px;height:15px" aria-hidden="true"></span>';
-const SVG_SEARCH = '<span class="hi hi--search" aria-hidden="true"></span>';
-const SVG_CLOSE = '<span class="hi hi--x" aria-hidden="true"></span>';
-const SVG_FILE = '<span class="hi hi--file" aria-hidden="true"></span>';
-const SVG_TRASH = '<span class="hi hi--trash" aria-hidden="true"></span>';
+const SVG_UP = '<span class="hi hi--upload" style="width:18px;height:18px" aria-hidden="true"></span>';
+const SVG_EYE = '<span class="hi hi--eye" style="width:18px;height:18px" aria-hidden="true"></span>';
+const SVG_DOWN = '<span class="hi hi--download" style="width:18px;height:18px" aria-hidden="true"></span>';
+const SVG_GEAR = '<span class="hi hi--settings" style="width:18px;height:18px" aria-hidden="true"></span>';
+const SVG_SEARCH = '<span class="hi hi--search" style="width:18px;height:18px" aria-hidden="true"></span>';
+const SVG_CLOSE = '<span class="hi hi--x" style="width:18px;height:18px" aria-hidden="true"></span>';
+const SVG_FILE = '<span class="hi hi--file" style="width:18px;height:18px" aria-hidden="true"></span>';
+const SVG_TRASH = '<span class="hi hi--trash" style="width:18px;height:18px" aria-hidden="true"></span>';
 
 function pageMarkup() {
   return `<div class="slipgaji">

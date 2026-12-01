@@ -53,9 +53,9 @@ const NAV_COLS = [1, 2, 3, 4, 5, 6, 7];
 
 const SVG_CHECK = '<span class="hi hi--check" style="width:18px;height:18px" aria-hidden="true"></span>';
 const SVG_TRASH = '<span class="hi hi--trash" style="width:18px;height:18px" aria-hidden="true"></span>';
-const SVG_ADD = '<span class="hi hi--plus" aria-hidden="true"></span>';
-const SVG_MENU = '<span class="hi hi--menu" aria-hidden="true"></span>';
-const SVG_RESULT = '<span class="hi hi--file" aria-hidden="true"></span>';
+const SVG_ADD = '<span class="hi hi--plus" style="width:18px;height:18px" aria-hidden="true"></span>';
+const SVG_MENU = '<span class="hi hi--menu" style="width:18px;height:18px" aria-hidden="true"></span>';
+const SVG_RESULT = '<span class="hi hi--file" style="width:18px;height:18px" aria-hidden="true"></span>';
 const SVG_DOWNLOAD = '<span class="hi hi--download" style="width:18px;height:18px" aria-hidden="true"></span>';
 
 function later(fn, ms) {

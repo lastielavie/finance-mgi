@@ -8,8 +8,8 @@ import { parseProportionInput, proportionShares } from '../lib/journal-core.js';
 import { formatStatementAmount } from '../lib/statement.js';
 
 const icons = {
-  copy: '<span class="hi hi--copy" style="width:13px;height:13px" aria-hidden="true"></span>',
-  copyDone: '<span class="hi hi--check" style="width:13px;height:13px" aria-hidden="true"></span>'
+  copy: '<span class="hi hi--copy" style="width:14px;height:14px" aria-hidden="true"></span>',
+  copyDone: '<span class="hi hi--check" style="width:14px;height:14px" aria-hidden="true"></span>'
 };
 
 const els = {

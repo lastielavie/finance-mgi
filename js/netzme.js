@@ -15,8 +15,8 @@ const num = (v) => {
 };
 const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 const BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-const CP_SVG = '<span class="hi hi--copy" aria-hidden="true"></span>';
-const OK_SVG = '<span class="hi hi--check" aria-hidden="true"></span>';
+const CP_SVG = '<span class="hi hi--copy" style="width:14px;height:14px" aria-hidden="true"></span>';
+const OK_SVG = '<span class="hi hi--check" style="width:14px;height:14px" aria-hidden="true"></span>';
 const cp = (n) => `<button type="button" class="cp-btn" data-v="${n}" title="Salin nominal" aria-label="Salin nominal ${n}">${CP_SVG}</button>`;
 
 let els = {};

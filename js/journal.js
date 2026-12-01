@@ -864,13 +864,13 @@ function checkIcon() {
 
 function editIcon() {
   return `
-    <span class="hi hi--pencil" style="width:13px;height:13px" aria-hidden="true"></span>
+    <span class="hi hi--pencil" style="width:14px;height:14px" aria-hidden="true"></span>
   `;
 }
 
 function resetIcon() {
   return `
-    <span class="hi hi--refresh" style="width:13px;height:13px" aria-hidden="true"></span>
+    <span class="hi hi--refresh" style="width:14px;height:14px" aria-hidden="true"></span>
   `;
 }
 
@@ -1256,11 +1256,11 @@ function visibleTransactionRows() {
 }
 
 const icons = {
-  copy: () => '<span class="hi hi--copy" style="width:13px;height:13px" aria-hidden="true"></span>',
-  copyDone: () => '<span class="hi hi--check" style="width:13px;height:13px" aria-hidden="true"></span>',
-  check: '<span class="hi hi--circle-check" style="width:17px;height:17px" aria-hidden="true"></span>',
+  copy: () => '<span class="hi hi--copy" style="width:14px;height:14px" aria-hidden="true"></span>',
+  copyDone: () => '<span class="hi hi--check" style="width:14px;height:14px" aria-hidden="true"></span>',
+  check: '<span class="hi hi--circle-check" style="width:14px;height:14px" aria-hidden="true"></span>',
   hide: '<span class="hi hi--x" style="width:14px;height:14px" aria-hidden="true"></span>',
-  remove: '<span class="hi hi--x" style="width:13px;height:13px" aria-hidden="true"></span>',
+  remove: '<span class="hi hi--x" style="width:14px;height:14px" aria-hidden="true"></span>',
   save: '<span class="hi hi--save" style="width:14px;height:14px" aria-hidden="true"></span>',
   split: '<span class="hi hi--minus" style="width:14px;height:14px" aria-hidden="true"></span>',
   unsplit: '<span class="hi hi--minus" style="width:14px;height:14px" aria-hidden="true"></span>'
@@ -3331,7 +3331,7 @@ function pageMarkup() {
             <div class="branch-picker branch-wrapper">
               <input id="branchSelect" class="branch-select" placeholder="Cari cabang" autocomplete="off" aria-autocomplete="list" aria-controls="branchDropdown">
               <button id="branchClear" class="branch-clear" type="button" title="Lepas cabang" aria-label="Lepas cabang" hidden>
-                <span class="hi hi--x" style="width:13px;height:13px" aria-hidden="true"></span>
+                <span class="hi hi--x" style="width:14px;height:14px" aria-hidden="true"></span>
               </button>
               <div id="branchDropdown" class="branch-dropdown hidden-state"></div>
             </div>
