@@ -174,10 +174,6 @@ function pageMarkup() {
         <div class="filters">
           ${dateFieldMarkup('from', 'Dari tanggal', range.from)}
           ${dateFieldMarkup('to', 'Sampai tanggal', range.to)}
-          <div class="filters__actions gross-profit__shortcuts">
-            <button type="button" class="btn btn--quiet btn--small" data-action="today">Hari ini</button>
-            <button type="button" class="btn btn--quiet btn--small" data-action="month">Bulan ini</button>
-          </div>
           <div class="field field--wide">
             <span class="field__label">Cabang</span>
             <div class="branch-picker" id="gross-profit-branches">${branchOptionsMarkup()}</div>
@@ -580,14 +576,6 @@ function bindEvents(container, signal) {
       if (!trigger) return;
       const action = trigger.dataset.action;
 
-      if (action === 'today') {
-        const today = isoLocal(new Date());
-        setRange(today, today);
-      }
-      if (action === 'month') {
-        const range = defaultRange();
-        setRange(range.from, range.to);
-      }
       if (action === 'select-all') setAll(true);
       if (action === 'clear') setAll(false);
       if (action === 'reset') resetPage();
