@@ -14,17 +14,18 @@ const displayOf = (value) => {
 const addDays = (date, count) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + count);
 const monthKey = (date) => `${date.getFullYear()}-${date.getMonth()}`;
 
-export function dateFieldMarkup(name, label, value) {
-  return `<div class="field field--date">
-    <label class="field__label">${label}</label>
-    <div class="date-field" data-date-field data-name="${name}">
-      <button type="button" class="date-trigger field__input" aria-haspopup="dialog" aria-expanded="false">
-        <span class="hi hi--calendar" style="width:16px;height:16px" aria-hidden="true"></span>
-        <span class="date-value"></span>
-      </button>
-      <input type="hidden" name="${name}" value="${value ?? ''}">
-    </div>
+export function dateFieldMarkup(name, label, value, options = {}) {
+  const field = `<div class="date-field${options.compact ? ' date-field--inline' : ''}" data-date-field data-name="${name}">
+    <button type="button" class="date-trigger ${options.compact ? 'date-trigger--compact' : 'field__input'}" aria-haspopup="dialog" aria-expanded="false">
+      <span class="hi hi--calendar" style="width:16px;height:16px" aria-hidden="true"></span>
+      <span class="date-value"></span>
+    </button>
+    <input type="hidden" name="${name}"${options.id ? ` id="${options.id}"` : ''} value="${value ?? ''}">
   </div>`;
+
+  return options.compact
+    ? `<label class="filter-label">${label} ${field}</label>`
+    : `<div class="field field--date"><label class="field__label">${label}</label>${field}</div>`;
 }
 
 function popoverMarkup() {

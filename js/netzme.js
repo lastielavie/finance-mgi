@@ -5,6 +5,7 @@
 
 import { readXlsxRows } from '../lib/xlsx-read.js';
 import { escapeHtml } from './tool-shared.js';
+import { dateFieldMarkup, initDatePickers, syncDatePickers } from './date-picker.js';
 
 const fmt = (n) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
 const num = (v) => {
@@ -31,6 +32,7 @@ export function renderNetzmePage(container) {
   container.innerHTML = pageMarkup();
   els = {};
   for (const node of container.querySelectorAll('[id]')) els[node.id] = node;
+  initDatePickers(container);
 
   controller = new AbortController();
   const on = (element, type, handler) => element?.addEventListener(type, handler, { signal: controller.signal });
@@ -147,6 +149,7 @@ function init(fileName) {
 
   els.from.value = st.from;
   els.to.value = st.to;
+  syncDatePickers(document);
   els.q.value = '';
   els.hide.checked = false;
   els.status.innerHTML = '<option value="">Semua</option>' + statuses.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
@@ -363,8 +366,8 @@ function pageMarkup() {
               <button id="resetBtn" class="btn-icon btn-delete" type="button" title="Kosongkan" aria-label="Kosongkan" disabled>${SVG_TRASH}</button>
             </div>
             <div id="filterControls" class="filter-picker">
-              <label class="filter-label">Dari <input id="from" type="date"></label>
-              <label class="filter-label">Sampai <input id="to" type="date"></label>
+              ${dateFieldMarkup('from', 'Dari', '', { compact: true, id: 'from' })}
+              ${dateFieldMarkup('to', 'Sampai', '', { compact: true, id: 'to' })}
               <label class="filter-label">Status <select id="status"><option value="">Semua</option></select></label>
               <input id="q" class="compact-search" type="search" placeholder="Cari nama/ID" aria-label="Cari nama atau ID">
               <label class="filter-toggle"><input id="hide" type="checkbox"> Hide 0</label>

@@ -26,6 +26,7 @@ import {
 import { parseBsiDocx } from '../lib/docx.js';
 import { buildJournalWorkbook } from '../lib/journal-export.js';
 import { ApiError, fetchBranches, fetchCoa, importJournal, saveCoaRoles } from './api.js';
+import { dateFieldMarkup, initDatePickers, syncDatePickers } from './date-picker.js';
 import { GROUPS } from './data.js';
 
 const labels = { edc: 'EDC', qris: 'QRIS', belanja: 'BELANJA', setoranTunai: 'SETORAN TUNAI', biayaAdmin: 'BIAYA ADMIN' };
@@ -1551,6 +1552,7 @@ function openJournalDialog(entry = null) {
 
   els.journalDialogTitle.textContent = entry ? 'Ubah jurnal manual' : 'Jurnal manual';
   els.journalDate.value = entry?.date || currentDocument()?.date || todayIsoDate();
+  syncDatePickers(els.journalDialog);
   els.journalMemo.value = entry?.memo || '';
   els.journalError.hidden = true;
   els.journalError.textContent = '';
@@ -3409,10 +3411,7 @@ function pageMarkup() {
         <h2 id="journalDialogTitle">Jurnal manual</h2>
         <p class="journal-hint">Tidak berasal dari mutasi bank. Debit dan kredit harus seimbang.</p>
         <div class="journal-head">
-          <label>
-            <span>Tanggal</span>
-            <input id="journalDate" type="date">
-          </label>
+          ${dateFieldMarkup('journalDate', 'Tanggal', '', { id: 'journalDate' })}
           <label>
             <span>Keterangan</span>
             <input id="journalMemo" type="text" maxlength="120" placeholder="Contoh: Penyesuaian biaya listrik">
@@ -3478,6 +3477,7 @@ export async function renderJournalPage(container) {
   disposeJournalPage();
   container.innerHTML = pageMarkup();
   mountEls(container);
+  initDatePickers(container);
   state.journalMode = (() => {
     try { return localStorage.getItem(JOURNAL_MODE_KEY) || 'multi'; } catch { return 'multi'; }
   })();

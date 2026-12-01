@@ -10,6 +10,7 @@
 // - setiap addEventListener memakai satu AbortController, dilepas saat dispose.
 
 import { downloadBlob } from './tool-shared.js';
+import { dateFieldMarkup, initDatePickers, syncDatePickers } from './date-picker.js';
 import {
   OPS_ACCOUNTS,
   BELANJA_ACCOUNTS,
@@ -128,6 +129,7 @@ export function renderBulkTransferPage(container) {
   root.innerHTML = pageMarkup();
   els = {};
   for (const node of root.querySelectorAll('[id]')) els[node.id] = node;
+  initDatePickers(root);
 
   dropdownEl = document.createElement('div');
   dropdownEl.id = 'bulkGlobalDropdown';
@@ -146,6 +148,7 @@ export function renderBulkTransferPage(container) {
   const onWindow = (type, handler, options) => on(window, type, handler, options);
 
   els.uploadDate.value = getJakartaDateValue();
+  syncDatePickers(root);
 
   on(els.fileId, 'input', onParamChange);
   on(els.uploadDate, 'input', onParamChange);
@@ -255,10 +258,7 @@ function pageMarkup() {
               <label>Upload File ID <span class="req">*</span></label>
               <input type="text" id="fileId" maxlength="10" placeholder="10 characters">
             </div>
-            <div class="field">
-              <label>Upload Date <span class="req">*</span></label>
-              <input type="date" id="uploadDate">
-            </div>
+            ${dateFieldMarkup('uploadDate', 'Upload Date <span class="req">*</span>', '', { id: 'uploadDate' })}
             <div class="field">
               <label>Num of Record</label>
               <input type="text" id="numRecord" readonly>

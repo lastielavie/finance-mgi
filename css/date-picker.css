@@ -3,6 +3,17 @@
   position: relative;
 }
 
+.date-field--inline {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+.date-trigger--compact {
+  width: auto;
+  padding: 4px 8px;
+  font-size: inherit;
+}
+
 .date-trigger {
   display: flex;
   align-items: center;

@@ -3,6 +3,7 @@
 // Penjualan di Accurate, dengan akun kas/bank yang sama.
 
 import { fetchBranches, fetchCoa, fetchReport, settleInvoices, ApiError } from './api.js';
+import { dateFieldMarkup, initDatePickers } from './date-picker.js';
 import { escapeHtml } from './tool-shared.js';
 
 let root = null;
@@ -68,10 +69,7 @@ function pageMarkup() {
             <span>Akun Kas / Bank (dari COA Jurnal BSI)</span>
             <select id="settleBank" class="settle-input"><option value="">Memuat akun...</option></select>
           </label>
-          <label class="settle-field">
-            <span>Tanggal Pelunasan</span>
-            <input id="settleDate" type="date" class="settle-input">
-          </label>
+          ${dateFieldMarkup('settleDate', 'Tanggal Pelunasan', todayJakartaISO(), { id: 'settleDate' })}
         </div>
 
         <div class="settle-actions">
@@ -400,10 +398,9 @@ export function renderSettleInvoicesPage(container) {
   els.loadingDetail = els['settle_LoadingDetail'];
   els.loadingTime = els['settle_LoadingTime'];
 
+  initDatePickers(root);
   controller = new AbortController();
   const on = (node, type, handler) => node?.addEventListener(type, handler, { signal: controller.signal });
-
-  els.date.value = todayJakartaISO();
 
   const resetResult = () => {
     previewRows = [];
