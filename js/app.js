@@ -996,10 +996,19 @@ function branchRowSummary(report, rows, matches) {
   const withMatches = Boolean(matches);
   const numberIndex = report.columns.findIndex((c) => c.toLowerCase().includes('nomor'));
   const totalIndex = report.columns.findIndex((c) => c.trim().toLowerCase() === 'total');
+  const balanceIndex = report.id === 'neraca-kas'
+    ? report.columns.findIndex((c) => c.trim().toLowerCase() === 'saldo')
+    : -1;
   const qtyIndex = report.columns.findIndex((c) => c.toLowerCase().includes('qty') || c.toLowerCase().includes('kuantitas'));
 
   for (const row of rows) {
-    if (withMatches && numberIndex >= 0) {
+    if (balanceIndex >= 0) {
+      if (rowColumnValue(report, row, 2) === 'Induk') {
+        const val = rowColumnValue(report, row, balanceIndex);
+        const n = Number(String(val ?? '').replace(/\./g, '').replace(',', '.'));
+        if (Number.isFinite(n)) totalPrice += n;
+      }
+    } else if (withMatches && numberIndex >= 0) {
       const number = String((Array.isArray(row) ? row[numberIndex] : row[report.columns[numberIndex]]) ?? '');
       const match = matches.get(number);
       if (match) {
@@ -1090,7 +1099,10 @@ function allBranchesMarkup(report, data) {
         : '';
       const rowsBadge = `<span class="branch-stat branch-stat--rows">${rows.length} baris</span>`;
 
-      const stats = [qtyBadge, totalBadge, rowsBadge].filter(Boolean).join('<span class="branch-stat__sep">·</span>');
+      const stats = (report.id === 'neraca-kas'
+        ? [rowsBadge, totalBadge]
+        : [qtyBadge, totalBadge, rowsBadge]
+      ).filter(Boolean).join('<span class="branch-stat__sep">·</span>');
       const dayGroups = groupRowsByDate(report, rows, matches);
       const dayStrip = dayGroups.length
         ? `<div class="branch-group__days" aria-label="Subtotal per tanggal">
