@@ -2642,6 +2642,7 @@ function setImportMessage(text, isError = false) {
 
 function closeImportDialog() {
   if (els.importDialog) els.importDialog.hidden = true;
+  if (els.importDialog) els.importDialog.classList.remove('import-dialog--checking');
   if (els.importConfirmCheck) els.importConfirmCheck.checked = false;
   if (els.importExecute) els.importExecute.disabled = true;
   hideImportLoading();
@@ -2654,6 +2655,7 @@ async function previewImport() {
   if (!payload.documents.length) { setErrors(['Belum ada jurnal yang siap diimpor.']); return; }
 
   els.importDialog.hidden = false;
+  els.importDialog.classList.add('import-dialog--checking');
   els.importConfirmCheck.checked = false;
   els.importExecute.disabled = true;
   els.importList.innerHTML = '<p class="journal-hint">Memeriksa jurnal ke Accurate...</p>';
@@ -2686,6 +2688,7 @@ async function previewImport() {
     setImportMessage(error instanceof ApiError ? `${error.message} — ${error.detail ?? ''}` : String(error?.message ?? error), true);
   } finally {
     hideImportLoading();
+    els.importDialog.classList.remove('import-dialog--checking');
   }
 }
 

@@ -2332,6 +2332,28 @@
 
 .journal .import-loading[hidden] { display: none; }
 
+.journal .import-dialog--checking .import-sheet > :not(.import-loading) {
+  display: none;
+}
+
+.journal .import-dialog--checking .import-sheet {
+  display: flex;
+  min-height: 220px;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.journal .import-dialog--checking .import-loading {
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+
 .journal .import-loading__spinner {
   width: 16px;
   height: 16px;
@@ -2340,6 +2362,18 @@
   border-top-color: var(--green);
   border-radius: 50%;
   animation: journal-spin 0.8s linear infinite;
+}
+
+.journal .import-dialog--checking .import-loading__spinner {
+  width: 48px;
+  height: 48px;
+  border-width: 4px;
+}
+
+.journal .import-dialog--checking .import-loading__time {
+  margin-left: 0;
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .journal .import-loading__time {
