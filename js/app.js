@@ -765,6 +765,10 @@ function tableMarkup(report, rows, options = {}) {
   const rowValue = (row, index) => rowColumnValue(report, row, index);
   const renderRow = (row) => {
     const number = numberIndex >= 0 ? String(rowValue(row, numberIndex)) : '';
+    const isCashTotalRow =
+      report.id === 'neraca-kas' &&
+      rowValue(row, 0) === 'Total Kas dan Setara Kas' &&
+      rowValue(row, 2) === 'Induk';
     const match = withItems ? matches.get(number) : null;
     const cells = [];
 
@@ -795,7 +799,7 @@ function tableMarkup(report, rows, options = {}) {
       }
     }
 
-    return `<tr>${cells.join('')}</tr>`;
+    return `<tr${isCashTotalRow ? ' class="balance-sheet__total"' : ''}>${cells.join('')}</tr>`;
   };
 
   // Detail per cabang: kelompokkan baris per tanggal dan tutup tiap grup

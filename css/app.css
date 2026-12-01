@@ -984,6 +984,10 @@ body.in-detail .masthead {
   background: var(--surface-soft);
 }
 
+.data-table .balance-sheet__total td {
+  font-weight: 700;
+}
+
 /* Rekap barang saat filter nama barang dipakai */
 .recap {
   margin: 4px 0 16px;
