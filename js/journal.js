@@ -2664,9 +2664,9 @@ async function previewImport() {
   els.importSuccess.hidden = true;
   els.importConfirmCheck.checked = false;
   els.importExecute.disabled = true;
-  els.importList.innerHTML = '<p class="journal-hint">Memeriksa jurnal ke Accurate...</p>';
+  els.importList.innerHTML = '<p class="journal-hint">Menyiapkan ringkasan jurnal...</p>';
   setImportMessage('');
-  showImportLoading('Memeriksa jurnal ke Accurate...');
+  showImportLoading('Menyiapkan ringkasan jurnal...');
 
   try {
     const data = await importJournal(payload, 'journal-preview');
@@ -2680,7 +2680,6 @@ async function previewImport() {
           <span>${doc.detail.length} baris</span>
           <span>Debit ${formatRupiah(doc.debit)}</span>
           <span>Kredit ${formatRupiah(doc.credit)}</span>
-          ${doc.existing ? '<em>Sudah ada di Accurate — akan dilewati</em>' : ''}
         </div>`),
       ...errors.map(item => `<div class="import-row import-row--error"><strong>${escapeHtml(item.date || '-')}</strong><span>${escapeHtml(item.reason)}</span></div>`)
     ].join('') || '<p class="journal-hint">Tidak ada jurnal yang bisa diimpor.</p>';
@@ -3491,7 +3490,7 @@ function pageMarkup() {
           <button id="importSuccessClose" class="btn-primary" type="button">Tutup</button>
         </div>
         <h2 id="importDialogTitle">Impor Jurnal Umum ke Accurate</h2>
-        <p class="journal-hint">Periksa tanggal dan total debit/kredit sebelum menulis jurnal. Jurnal yang sudah ada akan dilewati.</p>
+        <p class="journal-hint">Periksa tanggal dan total debit/kredit sebelum menulis jurnal ke Accurate.</p>
         <div id="importList" class="import-list"></div>
         <div id="importLoading" class="import-loading" hidden>
           <span class="import-loading__spinner" aria-hidden="true"></span>
