@@ -88,7 +88,8 @@
   min-width: 0;
 }
 
-.bulk-transfer .field label {
+.bulk-transfer .field label,
+.bulk-transfer .field__label {
   font-size: 11px;
   font-weight: 700;
   color: var(--text-muted);
@@ -98,6 +99,7 @@
 
 .bulk-transfer .field input {
   width: 100%;
+  height: 44px;
   padding: 8px 12px;
   background: var(--input-bg);
   border: 2px solid var(--border-color);
@@ -121,6 +123,37 @@
   cursor: default;
 }
 
+.bulk-transfer .field--date {
+  max-width: none;
+}
+
+.bulk-transfer .field--date .field__label {
+  margin: 0 0 6px;
+  line-height: normal;
+}
+
+.bulk-transfer .field--date .date-field {
+  width: 100%;
+}
+
+.bulk-transfer .field--date .date-trigger {
+  min-height: 44px;
+  height: 44px;
+  padding: 8px 12px;
+  border: 2px solid var(--border-color);
+  border-radius: var(--r-md);
+  background: var(--input-bg);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.bulk-transfer .field--date .date-trigger:focus,
+.bulk-transfer .field--date .date-trigger[aria-expanded="true"] {
+  border-color: var(--accent-color);
+  box-shadow: 0 0 0 3px var(--accent-shadow);
+}
+
 .bulk-transfer .req {
   color: var(--accent-color);
 }
@@ -132,6 +165,18 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.bulk-transfer #transactionHeader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  flex-wrap: nowrap;
+}
+
+.bulk-transfer #transactionHeader .toolbar {
+  justify-content: flex-end;
+  flex-wrap: nowrap;
 }
 
 .bulk-transfer .template-wrap {
@@ -701,5 +746,15 @@
 
   .bulk-transfer .param-grid {
     grid-template-columns: repeat(2, 1fr);
+  }
+
+  .bulk-transfer #transactionHeader {
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+
+  .bulk-transfer #transactionHeader .toolbar {
+    width: 100%;
+    justify-content: flex-start;
   }
 }
