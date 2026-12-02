@@ -352,6 +352,7 @@ function getDynamicPotonganCols(columns, categories) {
     const cStr = String(col).trim();
     const cLow = cStr.toLowerCase();
     if (!cStr || knownSummary.has(cLow) || catColsLower.has(cLow)) return;
+    if (isTopupGajiColumn(cStr)) return;
     if (cLow.startsWith('unnamed:') || cLow.startsWith('pembanding ')) return;
     if (cLow.includes('tabungan')) return;
     potCols.push(cStr);
@@ -361,6 +362,22 @@ function getDynamicPotonganCols(columns, categories) {
 }
 
 /* ----------------------------- parser ------------------------------------ */
+
+// Kolom gaji/topup dibaca sebagai pendapatan, bukan potongan. Beberapa
+// variasi nama dipakai di workbook RAW maupun FINAL, jadi disamakan dulu.
+const TOPUP_GAJI_HEADERS = new Set([
+  'gaji',
+  'gaji teknisi',
+  'slip gaji',
+  'topup gaji',
+  'top up gaji',
+  'pendapatan lain lain'
+]);
+
+function isTopupGajiColumn(col) {
+  const norm = String(col).trim().toLowerCase().replace(/[\s_\-]+/g, ' ');
+  return TOPUP_GAJI_HEADERS.has(norm);
+}
 
 function extractBankInfoFromFinalSheet(workbook) {
   const bankInfoMap = {};
@@ -451,7 +468,7 @@ function parseRawSheet(sheet, sheetName, bankInfoMap = {}) {
   let colBruto = null;
   let colTotalPot = null;
   let colOmzetTotal = null;
-  let colPendapatanLain = null;
+  let colTopupGaji = null;
   let colCadanganBulan = null;
   let colCadanganTotal = null;
 
@@ -461,7 +478,7 @@ function parseRawSheet(sheet, sheetName, bankInfoMap = {}) {
     else if (cu === 'CABANG') colCabang = col;
     else if (cu === 'BAGI HASIL (ATURAN)' || cu === 'BAGI HASIL' || cu === 'BAGI_HASIL' || cu === 'BRUTO') colBruto = col;
     else if (cu === 'TOTAL POTONGAN' || cu === 'TOTAL_POTONGAN') colTotalPot = col;
-    else if (cLow(col) === 'pendapatan lain-lain') colPendapatanLain = col;
+    else if (isTopupGajiColumn(col)) colTopupGaji = col;
     else if (cLow(col) === 'cadangan 7 tahun / bulan') colCadanganBulan = col;
     else if (cLow(col) === 'total cadangan 7 tahun') colCadanganTotal = col;
     else if (cLow(col) === 'omzet jasa (total)' || cLow(col) === 'omzet total') colOmzetTotal = col;
@@ -548,10 +565,10 @@ function parseRawSheet(sheet, sheetName, bankInfoMap = {}) {
       }
     });
 
-    if (colPendapatanLain && row[colPendapatanLain]) {
-      const pendapatanLain = parseFloat(row[colPendapatanLain]) || 0.0;
-      if (pendapatanLain !== 0) {
-        kualifikasi.push({ cat: 'Pendapatan Lain-lain', omzet: 0.0, akadPct: 0.0, bh: pendapatanLain });
+    if (colTopupGaji && row[colTopupGaji]) {
+      const topupGaji = parseFloat(row[colTopupGaji]) || 0.0;
+      if (topupGaji !== 0) {
+        kualifikasi.push({ cat: 'Topup Gaji', omzet: 0.0, akadPct: 0.0, bh: topupGaji });
       }
     }
 
@@ -636,7 +653,7 @@ function parseFinalSheet(sheet, sheetName) {
   let colRekening = 'DATA REKENING';
   let colOmzetService = null;
   let colBhService = null;
-  let colLainLain = null;
+  let colTopupGaji = null;
   let colBruto = null;
   let colTotalPot = null;
 
@@ -649,7 +666,7 @@ function parseFinalSheet(sheet, sheetName) {
     else if (cu === 'DATA REKENING' || cu === 'REKENING') colRekening = col;
     else if (cu.includes('TOTAL LABA KOTOR') || cu.includes('OMZET')) colOmzetService = col;
     else if (cu.includes('PENERIMAAN BAGI HASIL') || cu === 'BAGI HASIL') colBhService = col;
-    else if (cu.includes('PENDAPATAN LAIN')) colLainLain = col;
+    else if (isTopupGajiColumn(col)) colTopupGaji = col;
     else if (cu === 'TOTAL PENDAPATAN' || cu === 'TOTAL BAGI HASIL' || cu === 'BRUTO') colBruto = col;
     else if (cu === 'TOTAL POTONGAN') colTotalPot = col;
   });
@@ -666,6 +683,7 @@ function parseFinalSheet(sheet, sheetName) {
     const cStr = String(col).trim();
     const cLowStr = cLow(col);
     if (!cStr || knownNonPot.has(cLowStr) || cLowStr.startsWith('unnamed:')) return;
+    if (isTopupGajiColumn(cStr)) return;
     potCols.push(cStr);
   });
 
@@ -690,8 +708,8 @@ function parseFinalSheet(sheet, sheetName) {
     const akadPct = omzet > 0 ? (bh / omzet) : 0.0;
 
     const kualifikasi = [{ cat: 'Jasa Service HP', omzet, akadPct, bh }];
-    const lainVal = colLainLain ? (parseFloat(row[colLainLain]) || 0.0) : 0.0;
-    if (lainVal !== 0) kualifikasi.push({ cat: 'Pendapatan Lain-lain', omzet: 0.0, akadPct: 0.0, bh: lainVal });
+    const topupGaji = colTopupGaji ? (parseFloat(row[colTopupGaji]) || 0.0) : 0.0;
+    if (topupGaji !== 0) kualifikasi.push({ cat: 'Topup Gaji', omzet: 0.0, akadPct: 0.0, bh: topupGaji });
 
     let bruto = kualifikasi.reduce((sum, item) => sum + item.bh, 0);
     if (!bruto && colBruto && row[colBruto] !== undefined) bruto = parseFloat(row[colBruto]) || 0.0;
@@ -713,7 +731,7 @@ function parseFinalSheet(sheet, sheetName) {
       status,
       nik: String(row['NIK'] || '').trim(),
       categories: kualifikasi,
-      topupGaji: lainVal,
+      topupGaji,
       bruto,
       potongan,
       totalPotongan: totalPot,
