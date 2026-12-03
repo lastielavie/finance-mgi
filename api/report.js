@@ -401,10 +401,11 @@ export default async function handler(req, res) {
 
   if (!(await requireSession(req, res, [ROLE_ADMIN, ROLE_GROSS_PROFIT]))) return;
 
-  // User kedua hanya boleh membaca Gross Profit melalui endpoint ini.
+  // User kedua hanya boleh membaca laporan terbatas yang diizinkan.
   // Middleware juga memeriksa izin sebagai lapis kedua.
   const reportParam = String(req.query.report ?? '').trim();
-  if ((await sessionRole(req.headers?.cookie ?? '')) !== ROLE_ADMIN && reportParam !== 'gross-profit') {
+  const limitedReports = ['gross-profit', 'faktur-pembelian-belum-lunas'];
+  if ((await sessionRole(req.headers?.cookie ?? '')) !== ROLE_ADMIN && !limitedReports.includes(reportParam)) {
     res.status(403).json({
       error: 'FORBIDDEN',
       detail: 'Akun ini tidak memiliki izin untuk membuka laporan tersebut.'
