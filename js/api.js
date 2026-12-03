@@ -428,6 +428,34 @@ export async function fetchGrossProfit(branchId, from, to) {
   return value;
 }
 
+// Saldo akhir satu akun COA pada satu tanggal. Sengaja tidak pakai memo:
+// tombol refresh harus selalu menarik angka terbaru dari Accurate.
+export async function fetchAccountBalance(branchId, date, code) {
+  if (!connection.configured || !connection.baseUrl) {
+    throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
+  }
+
+  const params = new URLSearchParams({ report: 'account-balance', branch: branchId, date, code });
+  const response = await fetch(`${connection.baseUrl}/report?${params}`, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(45_000),
+    cache: 'no-store'
+  });
+
+  if (!response.ok) throw await readError(response);
+
+  const payload = await response.json();
+  const amount = payload.amount === null || payload.amount === undefined ? null : Number(payload.amount);
+  return {
+    branch: payload.branch ?? { id: branchId },
+    date: payload.date ?? date,
+    code: payload.code ?? code,
+    accountName: payload.accountName ?? null,
+    amount: Number.isFinite(amount) ? amount : null,
+    found: Boolean(payload.found)
+  };
+}
+
 export async function fetchCoa(branchId, { refresh = false } = {}) {
   if (!connection.configured || !connection.baseUrl) {
     throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');

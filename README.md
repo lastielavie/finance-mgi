@@ -942,6 +942,15 @@ Setiap tanggal menampilkan penanda `balance`, `cocok mutasi` (perubahan bersih
 akun BSI Ops sama dengan mutasi), atau selisihnya. Baris yang belum dijurnal
 tidak ikut ke file sampai dijurnal manual atau dilewati.
 
+Di samping pil **SALDO AKHIR** (saldo terakhir dari mutasi yang ditempel) ada
+tombol **Cek Accurate** dan **Refresh**. Klik **Cek Accurate** untuk menarik
+saldo akhir akun peran `BSI_OPS` dari Neraca Accurate
+(`glaccount/get-bs-account-amount.do` dengan `asOfDate` = tanggal tab aktif)
+lewat `/api/report?report=account-balance`. Nilainya disimpan per tanggal, jadi
+tetap tampil saat berpindah tab; **Refresh** menarik ulang tanpa cache. Peran
+`BSI_OPS` harus sudah dikonfirmasi. Endpoint ini menumpang `/api/report`
+supaya jumlah Serverless Function paket Hobby tidak bertambah.
+
 Tombol **kalkulator** di toolbar membuka alat bagi biaya bersama di tab baru
 (`calculator.html`), sama seperti Calculator di Pandora: tempel daftar biaya
 (mis. `Sewa tempat 1.000.000`), tulis jumlah cabang di mana saja (`2 cabang`),

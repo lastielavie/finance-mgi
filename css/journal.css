@@ -397,6 +397,52 @@
   text-shadow: 0 1px 1px rgba(0, 0, 0, .18);
 }
 
+/* "Cek Accurate": chip aksi di samping SALDO AKHIR. Sengaja tidak memakai
+   status-chip--ready karena gradasi hijau sudah dipakai SALDO AKHIR. */
+.journal .status-chip--cek {
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
+  background: transparent;
+  color: var(--accent);
+  text-shadow: none;
+  cursor: pointer;
+}
+
+.journal .status-chip--cek:hover:not(:disabled) {
+  background: var(--green-wash);
+  border-color: var(--accent);
+}
+
+.journal .status-chip--cek:disabled {
+  cursor: default;
+  opacity: .55;
+}
+
+.journal .status-chip--cek-ready {
+  border-color: var(--accent);
+  background: var(--green-wash);
+}
+
+.journal .status-chip--cek-loading {
+  color: var(--text-muted);
+  border-color: color-mix(in srgb, var(--text-muted) 34%, transparent);
+}
+
+.journal .status-chip--cek-error {
+  color: var(--text-danger);
+  border-color: color-mix(in srgb, var(--text-danger) 45%, transparent);
+}
+
+.journal .status-chip--action {
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.journal .status-chip--action .hi {
+  width: 13px;
+  height: 13px;
+}
+
 .journal .status-edit {
   width: 18px;
   height: 18px;

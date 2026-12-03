@@ -25,7 +25,7 @@ import {
 } from '../lib/statement.js';
 import { parseBsiDocx } from '../lib/docx.js';
 import { buildJournalWorkbook } from '../lib/journal-export.js';
-import { ApiError, fetchBranches, fetchCoa, importJournal, saveCoaRoles } from './api.js';
+import { ApiError, fetchAccountBalance, fetchBranches, fetchCoa, importJournal, saveCoaRoles } from './api.js';
 import { dateFieldMarkup, initDatePickers, syncDatePickers } from './date-picker.js';
 import { GROUPS } from './data.js';
 
@@ -132,7 +132,8 @@ function createDocumentState({ fileName = '', fileNames = [], date = '', classif
     showAllTransactions: false,
     showSavedTransactions: false,
     showUnsavedTransactions: false,
-    journalRows: []
+    journalRows: [],
+    accurateBalance: null
   };
 }
 
@@ -442,6 +443,10 @@ async function warmCoaCache() {
 }
 
 async function loadBranch(branchId, { refresh = false } = {}) {
+  // Saldo Accurate melekat pada cabang, jadi buang yang lama saat ganti cabang.
+  if (state.branch && state.branch !== branchId) {
+    state.documents.forEach((doc) => { doc.accurateBalance = null; });
+  }
   state.branch = branchId;
   if (!branchId) {
     state.accounts = null;
@@ -522,6 +527,7 @@ function clearBranchSelection({ focus = true } = {}) {
   state.selectedRoles = {};
   state.roleNotice = null;
   state.branchActiveIndex = 0;
+  state.documents.forEach((doc) => { doc.accurateBalance = null; });
   els.branchSelect.value = '';
   hideBranchDropdown();
   hideAllInlineAccountDropdowns();
@@ -939,6 +945,92 @@ function renderSaldoAkhir() {
   const last = rows.at(-1);
   els.saldoAkhirReview.className = `status-chip ${last ? 'status-chip--balance' : 'status-chip--muted'}`;
   els.saldoAkhirReview.textContent = last ? `SALDO AKHIR Rp ${formatStatementAmount(last.balanceText || last.balance)}` : 'SALDO AKHIR -';
+}
+
+// Saldo akhir akun BSI Ops menurut Accurate, disimpan per tanggal supaya
+// berpindah tab tanggal tidak kehilangan angka yang sudah ditarik.
+function renderCekAccurate() {
+  const documentState = currentDocument();
+  const entry = documentState?.accurateBalance;
+  const chip = els.cekAccurateReview;
+  const refresh = els.refreshCekAccurate;
+  if (!chip || !refresh) return;
+
+  const code = String(state.accounts?.BSI_OPS?.code ?? '').trim();
+  const canFetch = Boolean(documentState && state.branch && code && documentState.date);
+  const loading = entry?.status === 'loading';
+  refresh.disabled = !canFetch || loading;
+  refresh.title = canFetch ? 'Muat ulang saldo Accurate' : 'Pilih cabang dan konfirmasi peran BSI OPS dulu';
+
+  if (entry?.status === 'ready') {
+    if (!entry.found || !Number.isFinite(entry.amount)) {
+      chip.className = 'status-chip status-chip--cek status-chip--cek-error';
+      chip.textContent = 'Cek Accurate: akun tidak ada';
+      chip.title = `Akun ${entry.code || code} tidak ditemukan di Neraca Accurate ${documentState.date}`;
+    } else {
+      chip.className = 'status-chip status-chip--cek status-chip--cek-ready';
+      chip.textContent = `Cek Accurate: Rp ${formatStatementAmount(entry.amount)}`;
+      chip.title = entry.accountName
+        ? `${entry.code} - ${entry.accountName} per ${documentState.date}`
+        : `Akun ${entry.code} per ${documentState.date}`;
+    }
+    return;
+  }
+
+  if (loading) {
+    chip.className = 'status-chip status-chip--cek status-chip--cek-loading';
+    chip.textContent = 'Cek Accurate: memuat…';
+    chip.title = 'Menarik saldo dari Accurate';
+    return;
+  }
+
+  if (entry?.status === 'error') {
+    chip.className = 'status-chip status-chip--cek status-chip--cek-error';
+    chip.textContent = 'Cek Accurate: gagal';
+    chip.title = entry.error || 'Gagal menarik saldo dari Accurate';
+    return;
+  }
+
+  chip.className = 'status-chip status-chip--cek';
+  chip.textContent = 'Cek Accurate: -';
+  chip.title = canFetch ? 'Klik untuk menarik saldo dari Accurate' : 'Pilih cabang dan konfirmasi peran BSI OPS dulu';
+}
+
+async function loadAccurateBalance() {
+  const documentState = currentDocument();
+  if (!documentState || documentState.accurateBalance?.status === 'loading') return;
+
+  const branchId = String(state.branch ?? '').trim();
+  const code = String(state.accounts?.BSI_OPS?.code ?? '').trim();
+  const date = String(documentState.date ?? '').trim();
+  if (!branchId || !code || !date) {
+    setErrors(['Pilih cabang dan konfirmasi peran BSI OPS dulu sebelum mengecek saldo Accurate.']);
+    return;
+  }
+
+  documentState.accurateBalance = { status: 'loading' };
+  renderCekAccurate();
+
+  try {
+    const result = await fetchAccountBalance(branchId, date, code);
+    if (currentDocument() !== documentState || state.branch !== branchId) return;
+    documentState.accurateBalance = {
+      status: 'ready',
+      amount: result.amount,
+      accountName: result.accountName,
+      code: result.code,
+      found: result.found,
+      fetchedAt: Date.now()
+    };
+  } catch (error) {
+    if (currentDocument() !== documentState || state.branch !== branchId) return;
+    documentState.accurateBalance = {
+      status: 'error',
+      error: error instanceof ApiError ? error.message : String(error?.message ?? error)
+    };
+  }
+
+  renderCekAccurate();
 }
 
 function selectedAccountFromValue(value) {
@@ -1683,6 +1775,7 @@ function render() {
   renderReviewLine('setoranTunai', 'SETORAN TUNAI', els.setoranTunaiReview);
   renderReviewLine('biayaAdmin', 'BIAYA ADMIN', els.biayaAdminReview);
   renderSaldoAkhir();
+  renderCekAccurate();
   renderTransactionList();
   renderManualJournals();
   renderRolePanel();
@@ -2958,6 +3051,10 @@ function bindEvents(signal) {
     render();
   });
   els.reviewLine.addEventListener('click', event => {
+    if (event.target.closest('[data-refresh-accurate], [data-cek-accurate]')) {
+      loadAccurateBalance();
+      return;
+    }
     const reset = event.target.closest('[data-unignore-kind]');
     if (reset) {
       unignoreSettlement(reset.dataset.unignoreKind);
@@ -3406,6 +3503,8 @@ function pageMarkup() {
             <span id="setoranTunaiReview" class="status-chip status-chip--muted">SETORAN TUNAI -</span>
             <span id="biayaAdminReview" class="status-chip status-chip--muted">BIAYA ADMIN -</span>
             <span id="saldoAkhirReview" class="status-chip status-chip--muted">SALDO AKHIR -</span>
+            <button id="cekAccurateReview" class="status-chip status-chip--cek" type="button" data-cek-accurate>Cek Accurate: -</button>
+            <button id="refreshCekAccurate" class="status-chip status-chip--cek status-chip--action" type="button" data-refresh-accurate aria-label="Muat ulang saldo Accurate" title="Muat ulang saldo Accurate">${resetIcon()}<span>Refresh</span></button>
           </div>
           <div id="transactionPanel" class="transaction-panel" hidden>
             <div class="transaction-panel-head">

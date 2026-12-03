@@ -9,6 +9,7 @@ import {
   MAX_RETRY_INVOICE_IDS
 } from '../lib/purchase.js';
 import { fetchGrossProfit, MAX_GROSS_PROFIT_DAYS } from '../lib/gross-profit.js';
+import { fetchAccountBalance as fetchAccurateAccountBalance } from '../lib/account-balance.js';
 import {
   resolveSalesReturn,
   hydrateReturns,
@@ -347,6 +348,54 @@ async function handleSalesReturn(req, res) {
   }
 }
 
+// Saldo akhir akun BSI per tanggal menumpang /api/report supaya jumlah
+// Serverless Function tidak melewati batas paket Hobby Vercel (12 fungsi).
+// Endpoint ini tidak memakai cache laporan: tombol refresh harus selalu
+// menarik angka terbaru dari Accurate.
+async function handleAccountBalance(req, res) {
+  const branchId = String(req.query.branch ?? '').trim();
+  const code = String(req.query.code ?? '').trim();
+  const rawDate = String(req.query.date ?? req.query.to ?? '').trim();
+  const date = parseIsoDate(rawDate);
+
+  if (!branchId || !code || !rawDate) {
+    res.status(400).json({
+      error: 'PARAMETER_MISSING',
+      detail: 'Parameter branch, code, dan date (YYYY-MM-DD) wajib diisi.'
+    });
+    return;
+  }
+
+  if (date === null) {
+    res.status(400).json({
+      error: 'DATE_INVALID',
+      detail: 'Parameter date harus tanggal YYYY-MM-DD yang valid.'
+    });
+    return;
+  }
+
+  const branch = listBranches({ includeJournalOnly: true }).find((item) => item.id === branchId);
+  if (!branch) {
+    res.status(404).json({
+      error: 'BRANCH_NOT_FOUND',
+      detail: `Cabang "${branchId}" tidak ditemukan di ACCURATE_BRANCHES.`
+    });
+    return;
+  }
+
+  try {
+    const session = await getSession(branch.id);
+    res.status(200).json({
+      branch: { id: branch.id, name: branch.name },
+      ...(await fetchAccurateAccountBalance(session, { code, date }))
+    });
+  } catch (error) {
+    const status = error instanceof ApiError && error.code === 'BRANCH_NOT_CONFIGURED' ? 503 : 502;
+    const { code: errorCode, detail } = describeError(error);
+    res.status(status).json({ error: errorCode, detail });
+  }
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
 
@@ -381,6 +430,11 @@ export default async function handler(req, res) {
 
   if (String(req.query.report ?? '').trim() === 'sales-return') {
     await handleSalesReturn(req, res);
+    return;
+  }
+
+  if (reportParam === 'account-balance') {
+    await handleAccountBalance(req, res);
     return;
   }
 
