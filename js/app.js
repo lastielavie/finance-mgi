@@ -289,13 +289,20 @@ function applyDisplay(data, report) {
     return { ...data, rows: (data.rows ?? []).filter((row) => keep(row, state.branch)) };
   }
 
-  const groups = (data.groups ?? [])
+  const allGroups = data.groups ?? [];
+  // Grup dengan nol baris tetap dipertahankan supaya jelas cabang itu memang
+  // ditarik, hanya saja tidak punya data pada periode yang dipilih.
+  const groups = allGroups
     .filter((group) => !view || group.id === view)
-    .map((group) => (group.error ? group : { ...group, rows: (group.rows ?? []).filter((row) => keep(row, group.id)) }))
-    .filter((group) => group.error || view || (group.rows?.length ?? 0) > 0);
+    .map((group) => (group.error ? group : { ...group, rows: (group.rows ?? []).filter((row) => keep(row, group.id)) }));
 
   const ok = groups.filter((group) => !group.error).length;
-  return { ...data, groups, summary: { total: groups.length, ok, failed: groups.length - ok } };
+  return {
+    ...data,
+    groups,
+    fetchedGroupCount: allGroups.length,
+    summary: { total: groups.length, ok, failed: groups.length - ok }
+  };
 }
 
 function flashButton(button, text) {
@@ -1064,6 +1071,12 @@ function allBranchesMarkup(report, data) {
           ? 'Pilih cabang lain pada dropdown di atas.'
           : 'Ubah kata kunci pencarian, nama barang, atau pilih cabang lain pada dropdown di atas.'
         }</p>`;
+    }
+
+    if (data.fetchedGroupCount > 0) {
+      return `<div class="panel__label">Kosong</div>
+        <h2 class="panel__title">Tidak ada data pada periode ini</h2>
+        <p class="panel__text">Cabang yang dipilih tidak mengembalikan baris. Coba tanggal lain atau pilih cabang lain, lalu klik Terapkan.</p>`;
     }
 
     return `<div class="panel__label">Kosong</div>

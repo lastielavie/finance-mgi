@@ -360,7 +360,8 @@ Setelah data tampil, dropdown **cabang tampil** (sejajar tombol Reset) dan kolom
 lagi. Unduhan XLSX/CSV mengikuti baris yang sedang terlihat. Angka Qty, total
 (Rp), dan jumlah baris di kepala blok cabang — termasuk subtotal per tanggal —
 bisa diblok dengan klik-tahan lalu disalin; menyeret angka tidak membuka detail
-cabang.
+cabang. Cabang yang dipilih tetapi tidak punya baris pada periode itu tetap
+tampil dengan penanda **Kosong**, supaya jelas cabangnya sudah ditarik.
 
 Konsekuensinya:
 
