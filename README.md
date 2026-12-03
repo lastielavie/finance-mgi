@@ -951,6 +951,12 @@ tetap tampil saat berpindah tab; **Refresh** menarik ulang tanpa cache. Peran
 `BSI_OPS` harus sudah dikonfirmasi. Endpoint ini menumpang `/api/report`
 supaya jumlah Serverless Function paket Hobby tidak bertambah.
 
+Tombol **Impor jurnal ke Accurate** di toolbar langsung menulis jurnal: tidak
+ada pratinjau dan tidak ada centang konfirmasi. Dialog yang muncul hanya
+menampilkan progres dan hasil. Pastikan baris jurnal sudah seimbang sebelum
+menekan tombol, karena jurnal yang terkirim tidak bisa dibatalkan dari aplikasi
+ini.
+
 Tombol **kalkulator** di toolbar membuka alat bagi biaya bersama di tab baru
 (`calculator.html`), sama seperti Calculator di Pandora: tempel daftar biaya
 (mis. `Sewa tempat 1.000.000`), tulis jumlah cabang di mana saja (`2 cabang`),

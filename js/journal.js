@@ -2706,6 +2706,7 @@ function importPayload() {
 }
 
 let importLoadingTimer = 0;
+let importBusy = false;
 
 function showImportLoading(text) {
   if (!els.importLoading) return;
@@ -2739,65 +2740,30 @@ function closeImportDialog() {
   if (els.importDialog) els.importDialog.classList.remove('import-dialog--success');
   if (els.importDialog) els.importDialog.setAttribute('aria-labelledby', 'importDialogTitle');
   if (els.importSuccess) els.importSuccess.hidden = true;
-  if (els.importConfirmCheck) els.importConfirmCheck.checked = false;
-  if (els.importExecute) els.importExecute.disabled = true;
   hideImportLoading();
   setImportMessage('');
 }
 
-async function previewImport() {
+// Impor langsung: sekali klik tombol di toolbar, jurnal ditulis ke Accurate.
+// Dialog yang muncul hanya menampilkan progres dan hasil, bukan konfirmasi.
+async function runImport() {
+  if (importBusy) return;
   if (!state.branch) { setErrors(['Pilih cabang dulu sebelum mengimpor.']); return; }
   const payload = importPayload();
   if (!payload.documents.length) { setErrors(['Belum ada jurnal yang siap diimpor.']); return; }
+
+  importBusy = true;
+  els.importJournalButton.disabled = true;
 
   els.importDialog.hidden = false;
   els.importDialog.classList.add('import-dialog--checking');
   els.importDialog.classList.remove('import-dialog--success');
   els.importDialog.setAttribute('aria-labelledby', 'importDialogTitle');
   els.importSuccess.hidden = true;
-  els.importConfirmCheck.checked = false;
-  els.importExecute.disabled = true;
-  els.importList.innerHTML = '<p class="journal-hint">Menyiapkan ringkasan jurnal...</p>';
-  setImportMessage('');
-  showImportLoading('Menyiapkan ringkasan jurnal...');
-
-  try {
-    const data = await importJournal(payload, 'journal-preview');
-    const documents = Array.isArray(data.documents) ? data.documents : [];
-    const errors = Array.isArray(data.errors) ? data.errors : [];
-
-    els.importList.innerHTML = [
-      ...documents.map(doc => `
-        <div class="import-row${doc.existing ? ' import-row--existing' : ''}">
-          <strong>${escapeHtml(doc.date)}</strong>
-          <span>${doc.detail.length} baris</span>
-          <span>Debit ${formatRupiah(doc.debit)}</span>
-          <span>Kredit ${formatRupiah(doc.credit)}</span>
-        </div>`),
-      ...errors.map(item => `<div class="import-row import-row--error"><strong>${escapeHtml(item.date || '-')}</strong><span>${escapeHtml(item.reason)}</span></div>`)
-    ].join('') || '<p class="journal-hint">Tidak ada jurnal yang bisa diimpor.</p>';
-
-    if (data.summary) {
-      const s = data.summary;
-      setImportMessage(`${s.transactions} transaksi · ${s.lines} baris · total debit ${formatRupiah(s.totalDebit)}${s.duplicate ? ` · ${s.duplicate} sudah ada` : ''}`);
-    }
-  } catch (error) {
-    els.importList.innerHTML = '';
-    setImportMessage(error instanceof ApiError ? `${error.message} — ${error.detail ?? ''}` : String(error?.message ?? error), true);
-  } finally {
-    hideImportLoading();
-    els.importDialog.classList.remove('import-dialog--checking');
-  }
-}
-
-async function executeImport() {
-  if (!els.importConfirmCheck.checked || els.importExecute.disabled) return;
-  const payload = importPayload();
-  if (!payload.documents.length) return;
-
-  els.importExecute.disabled = true;
+  els.importList.innerHTML = '';
   setImportMessage('');
   showImportLoading('Mengirim jurnal ke Accurate...');
+
   try {
     const data = await importJournal({ ...payload, confirm: true }, 'journal-confirm');
     const summary = data.summary ?? {};
@@ -2806,13 +2772,13 @@ async function executeImport() {
     const completed = summary.requested > 0
       && summary.created === summary.requested
       && failures.length === 0;
+
     if (completed) {
       els.importSuccessTitle.textContent = `Transaksi berhasil ${summary.created} dari ${summary.requested} transaksi`;
       els.importSuccess.hidden = false;
       els.importDialog.classList.add('import-dialog--success');
       els.importDialog.setAttribute('aria-labelledby', 'importSuccessTitle');
       els.importSuccessClose.focus();
-      els.importConfirmCheck.checked = false;
     } else {
       setImportMessage(
         `Berhasil ${summary.created ?? 0} dari ${summary.requested ?? 0} transaksi.${failures.length ? `\n${failures.join('\n')}` : ''}`,
@@ -2823,7 +2789,11 @@ async function executeImport() {
     setImportMessage(error instanceof ApiError ? `${error.message} — ${error.detail ?? ''}` : String(error?.message ?? error), true);
   } finally {
     hideImportLoading();
-    els.importExecute.disabled = !els.importConfirmCheck.checked;
+    if (els.importDialog) {
+      els.importDialog.classList.remove('import-dialog--checking');
+      render();
+    }
+    importBusy = false;
   }
 }
 
@@ -3372,14 +3342,10 @@ function bindEvents(signal) {
     if (remove) deleteManualJournal(remove.dataset.journalDelete);
   });
   els.exportButton.addEventListener('click', handleExport);
-  els.importJournalButton.addEventListener('click', () => { void previewImport(); });
+  els.importJournalButton.addEventListener('click', () => { void runImport(); });
   els.importClose.addEventListener('click', closeImportDialog);
   els.importCancel.addEventListener('click', closeImportDialog);
   els.importSuccessClose.addEventListener('click', closeImportDialog);
-  els.importConfirmCheck.addEventListener('change', () => {
-    els.importExecute.disabled = !els.importConfirmCheck.checked;
-  });
-  els.importExecute.addEventListener('click', () => { void executeImport(); });
   els.clearButton.addEventListener('click', clearMutasi);
   els.exportButton.addEventListener('pointerenter', prefetchExportLibrary);
   els.exportButton.addEventListener('focus', prefetchExportLibrary);
@@ -3589,21 +3555,16 @@ function pageMarkup() {
           <button id="importSuccessClose" class="btn-primary" type="button">Tutup</button>
         </div>
         <h2 id="importDialogTitle">Impor Jurnal Umum ke Accurate</h2>
-        <p class="journal-hint">Periksa tanggal dan total debit/kredit sebelum menulis jurnal ke Accurate.</p>
-        <div id="importList" class="import-list"></div>
+        <p class="journal-hint">Jurnal dikirim langsung ke Accurate. Jangan tutup halaman sampai selesai.</p>
+        <div id="importList" class="import-list" hidden></div>
         <div id="importLoading" class="import-loading" hidden>
           <span class="import-loading__spinner" aria-hidden="true"></span>
           <span id="importLoadingText">Memproses...</span>
           <span id="importLoadingTime" class="import-loading__time">0 detik</span>
         </div>
         <p id="importMessage" class="journal-error" hidden></p>
-        <label class="import-confirm">
-          <input id="importConfirmCheck" type="checkbox">
-          <span>Saya sudah memeriksa daftar di atas dan ingin mengimpor jurnal ke Accurate.</span>
-        </label>
         <div class="manual-actions">
           <button id="importCancel" class="btn-secondary" type="button">Tutup</button>
-          <button id="importExecute" class="btn-primary" type="button" disabled>Impor ke Accurate</button>
         </div>
       </section>
     </div>
