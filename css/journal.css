@@ -405,6 +405,9 @@
   color: var(--accent);
   text-shadow: none;
   cursor: pointer;
+  /* Angka saldo bisa diblok/diseret untuk disalin seperti teks biasa. */
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .journal .status-chip--cek:hover:not(:disabled) {

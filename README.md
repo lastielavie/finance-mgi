@@ -947,9 +947,11 @@ tombol **Cek Accurate** dan **Refresh**. Klik **Cek Accurate** untuk menarik
 saldo akhir akun peran `BSI_OPS` dari Neraca Accurate
 (`glaccount/get-bs-account-amount.do` dengan `asOfDate` = tanggal tab aktif)
 lewat `/api/report?report=account-balance`. Nilainya disimpan per tanggal, jadi
-tetap tampil saat berpindah tab; **Refresh** menarik ulang tanpa cache. Peran
-`BSI_OPS` harus sudah dikonfirmasi. Endpoint ini menumpang `/api/report`
-supaya jumlah Serverless Function paket Hobby tidak bertambah.
+tetap tampil saat berpindah tab; **Refresh** menarik ulang tanpa cache. Angka
+yang tampil bisa diblok dengan klik-tahan lalu disalin seperti teks biasa
+(menyeret angka tidak memicu penarikan ulang). Peran `BSI_OPS` harus sudah
+dikonfirmasi. Endpoint ini menumpang `/api/report` supaya jumlah Serverless
+Function paket Hobby tidak bertambah.
 
 Tombol **Impor jurnal ke Accurate** di toolbar langsung menulis jurnal: tidak
 ada pratinjau dan tidak ada centang konfirmasi. Dialog yang muncul hanya

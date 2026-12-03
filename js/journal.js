@@ -970,9 +970,10 @@ function renderCekAccurate() {
     } else {
       chip.className = 'status-chip status-chip--cek status-chip--cek-ready';
       chip.textContent = `Cek Accurate: Rp ${formatStatementAmount(entry.amount)}`;
-      chip.title = entry.accountName
+      const detail = entry.accountName
         ? `${entry.code} - ${entry.accountName} per ${documentState.date}`
         : `Akun ${entry.code} per ${documentState.date}`;
+      chip.title = `${detail} • Klik: muat ulang • Seret: salin angka`;
     }
     return;
   }
@@ -3020,8 +3021,17 @@ function bindEvents(signal) {
     closeManualDialog();
     render();
   });
+  let cekPointerStart = null;
+  els.reviewLine.addEventListener('pointerdown', event => {
+    const chip = event.target.closest('[data-cek-accurate]');
+    cekPointerStart = chip ? { x: event.clientX, y: event.clientY } : null;
+  });
   els.reviewLine.addEventListener('click', event => {
     if (event.target.closest('[data-refresh-accurate], [data-cek-accurate]')) {
+      const start = cekPointerStart;
+      cekPointerStart = null;
+      // Seret untuk menyalin angka bukan klik untuk menarik saldo.
+      if (start && Math.abs(event.clientX - start.x) + Math.abs(event.clientY - start.y) > 4) return;
       loadAccurateBalance();
       return;
     }
@@ -3032,6 +3042,12 @@ function bindEvents(signal) {
     }
     const button = event.target.closest('[data-kind]');
     if (button) openManualDialog(button.dataset.kind);
+  });
+  els.reviewLine.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    if (!event.target.closest('[data-cek-accurate]')) return;
+    event.preventDefault();
+    loadAccurateBalance();
   });
   els.transactionList.addEventListener('click', event => {
     const clearInput = event.target.closest('[data-clear-input]');
@@ -3469,7 +3485,7 @@ function pageMarkup() {
             <span id="setoranTunaiReview" class="status-chip status-chip--muted">SETORAN TUNAI -</span>
             <span id="biayaAdminReview" class="status-chip status-chip--muted">BIAYA ADMIN -</span>
             <span id="saldoAkhirReview" class="status-chip status-chip--muted">SALDO AKHIR -</span>
-            <button id="cekAccurateReview" class="status-chip status-chip--cek" type="button" data-cek-accurate>Cek Accurate: -</button>
+            <span id="cekAccurateReview" class="status-chip status-chip--cek" role="button" tabindex="0" data-cek-accurate>Cek Accurate: -</span>
             <button id="refreshCekAccurate" class="status-chip status-chip--cek status-chip--action" type="button" data-refresh-accurate aria-label="Muat ulang saldo Accurate" title="Muat ulang saldo Accurate">${resetIcon()}<span>Refresh</span></button>
           </div>
           <div id="transactionPanel" class="transaction-panel" hidden>
