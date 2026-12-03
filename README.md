@@ -357,7 +357,10 @@ dilakukan di server:
 
 Setelah data tampil, dropdown **cabang tampil** (sejajar tombol Reset) dan kolom
 **Cari** hanya menyaring hasil yang sudah ditarik — tanpa memanggil Accurate
-lagi. Unduhan XLSX/CSV mengikuti baris yang sedang terlihat.
+lagi. Unduhan XLSX/CSV mengikuti baris yang sedang terlihat. Angka Qty, total
+(Rp), dan jumlah baris di kepala blok cabang — termasuk subtotal per tanggal —
+bisa diblok dengan klik-tahan lalu disalin; menyeret angka tidak membuka detail
+cabang.
 
 Konsekuensinya:
 

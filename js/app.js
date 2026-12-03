@@ -2221,10 +2221,23 @@ async function exportReport(reportId, buttonEl) {
   }
 }
 
+let branchPointerStart = null;
+document.addEventListener('pointerdown', (event) => {
+  const head = event.target.closest('.branch-group__head');
+  branchPointerStart = head ? { x: event.clientX, y: event.clientY } : null;
+});
+
 document.addEventListener('click', (event) => {
   const trigger = event.target.closest('[data-action]');
   if (!trigger) return;
   const action = trigger.dataset.action;
+
+  // Menyeret angka di header untuk menyalin bukan klik membuka detail cabang.
+  if (action === 'toggle-branch') {
+    const start = branchPointerStart;
+    branchPointerStart = null;
+    if (start && Math.abs(event.clientX - start.x) + Math.abs(event.clientY - start.y) > 4) return;
+  }
 
   if (action === 'select-group') {
     state.group = String(trigger.dataset.group ?? 'favorit');

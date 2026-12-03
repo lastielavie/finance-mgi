@@ -1185,6 +1185,18 @@ body.in-detail .masthead {
   background: var(--surface-soft);
 }
 
+/* Angka rekap boleh diblok/diseret untuk disalin. Header tetap bisa diklik
+   untuk membuka detail, jadi series `user-select: none` di atas ditimpa hanya
+   pada bagian stats dan strip tanggal. */
+.branch-group__stats,
+.branch-stat,
+.branch-stat strong,
+.branch-group__days,
+.branch-day {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 .branch-group__title-area {
   display: flex;
   align-items: center;
