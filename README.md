@@ -203,7 +203,7 @@ environment dan masing-masing menentukan peran:
 | --- | --- | --- |
 | `AUTH_PASSWORD` | user utama | semua laporan dan tools |
 | `AUTH_PASSWORD_GROSS_PROFIT` | user kedua | Gross Profit, Faktur pembelian belum lunas, Daily kas & bank, Audit Mutasi BSI, dan Netzme |
-| `AUTH_PASSWORD_KAS_BANK` | user ketiga | hanya grup Kas & Bank: Neraca Kas dan Setara Kas, serta Daily kas & bank |
+| `AUTH_PASSWORD_KAS_BANK` | user ketiga | hanya Neraca Kas dan Setara Kas (bukan Daily kas & bank) |
 
 Kalau password user kedua/ketiga kosong, peran itu tidak ada. Kalau dua password
 diisi sama, password itu dianggap milik peran yang diperiksa lebih dulu (user
@@ -224,7 +224,7 @@ Cara kerjanya:
    Daily kas & bank, Audit Mutasi BSI, dan Netzme. Endpoint yang diperlukan
    adalah `/api/branches`, `/api/daily`, serta `/api/report` dengan `report`
    berupa `gross-profit` atau `faktur-pembelian-belum-lunas`. User ketiga hanya
-   boleh membuka Neraca Kas (`/api/report?report=neraca-kas`) dan Daily kas &
+   boleh membuka Neraca Kas (`/api/report?report=neraca-kas`), tanpa Daily kas &
    bank (`/api/daily`). Permintaan lain dijawab `403`; daftar laporan di browser
    hanya menampilkan fitur-fitur yang diizinkan untuk perannya.
 4. Cookie sengaja **tanpa `Max-Age`**: begitu browser ditutup, sesi hilang dan
@@ -238,7 +238,7 @@ Setelan:
 ```text
 AUTH_PASSWORD=<password user utama>
 AUTH_PASSWORD_GROSS_PROFIT=<password user kedua>
-AUTH_PASSWORD_KAS_BANK=<password user ketiga, hanya Kas & Bank>
+AUTH_PASSWORD_KAS_BANK=<password user ketiga, hanya Neraca Kas dan Setara Kas>
 # AUTH_SESSION_HOURS=12
 ```
 

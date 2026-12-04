@@ -69,8 +69,8 @@ const LIMITED_REPORT_IDS = [
   'netzme',
   'faktur-pembelian-belum-lunas'
 ];
-// User ketiga hanya melihat grup Kas & Bank.
-const KAS_BANK_REPORT_IDS = ['neraca-kas', 'daily-kas-bank'];
+// User ketiga hanya melihat Neraca Kas dan Setara Kas.
+const KAS_BANK_REPORT_IDS = ['neraca-kas'];
 const LIMITED_ROLES = ['gross-profit', 'kas-bank'];
 const isLimitedRole = () => LIMITED_ROLES.includes(state.role);
 
