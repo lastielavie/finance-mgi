@@ -28,7 +28,8 @@ import {
   REPORTS_FOR_KAS_BANK_ROLE
 } from '../lib/auth.js';
 
-const FANOUT_LIMIT = 4;
+// Setiap cabang memakai token sendiri, jadi parallel antar cabang aman.
+const FANOUT_LIMIT = 6;
 const MAX_PURCHASE_RANGE_DAYS = 92;
 const MAX_SALES_RETURN_NUMBERS = 50;
 

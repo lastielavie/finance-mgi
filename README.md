@@ -15,9 +15,11 @@ tanpa pustaka dari luar.
 Untuk **Faktur pembelian belum lunas**, semua faktur yang masih punya sisa utang
 (termasuk sisa negatif) ditarik lalu disaring di aplikasi, kolom **Pembayaran**
 memakai nilai dari Accurate apa adanya, dan **Umur** dihitung per tanggal sehari
-sebelum tanggal laporan supaya sama dengan export Accurate. Nomor faktur tetap
-memakai field `number` dari API; Accurate bisa menampilkan nomor kustom yang
-berbeda untuk sebagian faktur.
+sebelum tanggal laporan supaya sama dengan export Accurate. Filter
+`outstanding=true` dipakai supaya jumlah halaman tetap kecil, dengan tambahan
+tarikan ekor 7 hari tanpa filter itu agar faktur baru tidak terlewat. Nomor
+faktur tetap memakai field `number` dari API; Accurate bisa menampilkan nomor
+kustom yang berbeda untuk sebagian faktur.
 
 Tema terang/gelap bisa diganti lewat tombol di pojok kanan bawah. Pilihan
 tersimpan di `localStorage` (`finance-mgi.theme`); kalau belum ada pilihan,
@@ -360,7 +362,7 @@ dilakukan di server:
 
 1. Dashboard mengirim satu permintaan dengan `branch=*`.
 2. `api/report.js` membaca `ACCURATE_BRANCHES`, lalu menarik laporan yang sama
-   dari tiap cabang dengan batas 4 cabang bersamaan (`lib/fanout.js`).
+   dari tiap cabang dengan batas 6 cabang bersamaan (`lib/fanout.js`).
 3. Hasil dikembalikan per cabang, termasuk cabang yang gagal, tanpa data
    pengganti.
 4. Di UI, pilih **Semua cabang** pada pemilih cabang. Setiap cabang tampil
@@ -378,13 +380,13 @@ tampil dengan penanda **Kosong**, supaya jelas cabangnya sudah ditarik.
 Konsekuensinya:
 
 - **Waktu**: 10 cabang berarti 10 tarikan di server. Batas `api/report.js` di
-  `vercel.json` adalah 30 detik. Kalau cabang bertambah banyak, naikkan batas
-  sesuai paket Vercel atau pecah per kelompok cabang.
+  `vercel.json` adalah 60 detik. Kalau cabang bertambah banyak, pecah per
+  kelompok cabang.
 - **Batas pemanggilan Accurate**: setiap cabang melakukan satu `api-token.do`
   saat cache kosong, lalu satu tarikan. Menurut dokumentasi API Token, batasnya
-  8 request per detik dan 8 proses paralel per token. Batas konkurensi 4 dipilih
-  supaya tidak menabrak batas itu. Turunkan `FANOUT_LIMIT` di `api/report.js`
-  kalau akun Accurate membatasi lebih ketat.
+  8 request per detik dan 8 proses paralel per token. Batas konkurensi 6 aman
+  karena tiap cabang memakai token sendiri. Turunkan `FANOUT_LIMIT` di
+  `api/report.js` kalau akun Accurate membatasi lebih ketat.
 - **Sebagian gagal**: status di masthead menjadi "Tersambung" kalau minimal satu
   cabang berhasil, dan blok cabang yang gagal menampilkan kode serta keterangan
   yang bisa ditindaklanjuti.
