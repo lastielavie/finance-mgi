@@ -9,7 +9,7 @@
 // tidak menambah beban pada setiap permintaan gambar/gaya.
 
 import { next } from '@vercel/functions';
-import { isAuthEnabled, readSession, roleCanAccessPath } from './lib/auth.js';
+import { isAuthEnabled, readSession, roleCanAccessPath, roleLandingPath } from './lib/auth.js';
 
 export const config = {
   matcher: ['/', '/index.html', '/login.html', '/calculator.html', '/api/:path*']
@@ -61,7 +61,7 @@ export default async function middleware(request) {
       );
     }
 
-    return Response.redirect(new URL('/#/gross-profit', url), 302);
+    return Response.redirect(new URL(roleLandingPath(session.role), url), 302);
   }
 
   return next();

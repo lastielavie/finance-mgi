@@ -196,17 +196,18 @@ cabang karena kredensialnya dibaca dari environment.
 
 ## Login aplikasi
 
-Login tetap memakai satu kolom password, tanpa username. Ada dua password di
+Login tetap memakai satu kolom password, tanpa username. Ada tiga password di
 environment dan masing-masing menentukan peran:
 
 | Environment | Peran | Akses |
 | --- | --- | --- |
 | `AUTH_PASSWORD` | user utama | semua laporan dan tools |
 | `AUTH_PASSWORD_GROSS_PROFIT` | user kedua | Gross Profit, Faktur pembelian belum lunas, Daily kas & bank, Audit Mutasi BSI, dan Netzme |
+| `AUTH_PASSWORD_KAS_BANK` | user ketiga | hanya grup Kas & Bank: Neraca Kas dan Setara Kas, serta Daily kas & bank |
 
-Kalau `AUTH_PASSWORD_GROSS_PROFIT` kosong, user kedua tidak ada dan hanya user
-utama yang bisa masuk. Kalau dua password diisi sama, password itu dianggap
-milik user utama (akses penuh).
+Kalau password user kedua/ketiga kosong, peran itu tidak ada. Kalau dua password
+diisi sama, password itu dianggap milik peran yang diperiksa lebih dulu (user
+utama, lalu user kedua, lalu user ketiga).
 
 Cara kerjanya:
 
@@ -215,15 +216,17 @@ Cara kerjanya:
    dijawab `401` JSON. Selain itu tiap fungsi `/api` memeriksa sesi sendiri
    lewat `requireSession` (`lib/auth.js`), jadi data tetap tertutup walau
    middleware meleset.
-2. `/api/login` mencocokkan password dengan kedua nilai di atas, lalu memasang
+2. `/api/login` mencocokkan password dengan ketiga nilai di atas, lalu memasang
    cookie `mgi_session` berisi masa berlaku, peran, dan tanda tangan HMAC.
-   Tanda tangan dihitung dari kedua password, jadi mengganti salah satunya
+   Tanda tangan dihitung dari ketiga password, jadi mengganti salah satunya
    otomatis membatalkan semua sesi yang beredar.
 3. User kedua hanya boleh membuka Gross Profit, Faktur pembelian belum lunas,
    Daily kas & bank, Audit Mutasi BSI, dan Netzme. Endpoint yang diperlukan
    adalah `/api/branches`, `/api/daily`, serta `/api/report` dengan `report`
-   berupa `gross-profit` atau `faktur-pembelian-belum-lunas`. Permintaan lain
-   dijawab `403`; daftar laporan di browser hanya menampilkan fitur-fitur itu.
+   berupa `gross-profit` atau `faktur-pembelian-belum-lunas`. User ketiga hanya
+   boleh membuka Neraca Kas (`/api/report?report=neraca-kas`) dan Daily kas &
+   bank (`/api/daily`). Permintaan lain dijawab `403`; daftar laporan di browser
+   hanya menampilkan fitur-fitur yang diizinkan untuk perannya.
 4. Cookie sengaja **tanpa `Max-Age`**: begitu browser ditutup, sesi hilang dan
    pengguna harus masuk lagi. Selain itu ada batas keras 12 jam
    (`AUTH_SESSION_HOURS`, maksimal 72) untuk jaga-jaga kalau Chrome memulihkan
@@ -235,6 +238,7 @@ Setelan:
 ```text
 AUTH_PASSWORD=<password user utama>
 AUTH_PASSWORD_GROSS_PROFIT=<password user kedua>
+AUTH_PASSWORD_KAS_BANK=<password user ketiga, hanya Kas & Bank>
 # AUTH_SESSION_HOURS=12
 ```
 

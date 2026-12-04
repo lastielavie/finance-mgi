@@ -23,7 +23,9 @@ import {
   sessionRole,
   ROLE_ADMIN,
   ROLE_GROSS_PROFIT,
-  REPORTS_FOR_GROSS_PROFIT_ROLE
+  ROLE_KAS_BANK,
+  REPORTS_FOR_GROSS_PROFIT_ROLE,
+  REPORTS_FOR_KAS_BANK_ROLE
 } from '../lib/auth.js';
 
 const FANOUT_LIMIT = 4;
@@ -405,15 +407,19 @@ async function handleAccountBalance(req, res) {
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
 
-  if (!(await requireSession(req, res, [ROLE_ADMIN, ROLE_GROSS_PROFIT]))) return;
+  if (!(await requireSession(req, res, [ROLE_ADMIN, ROLE_GROSS_PROFIT, ROLE_KAS_BANK]))) return;
 
-  // User kedua hanya boleh membaca laporan terbatas yang diizinkan.
+  // Peran terbatas hanya boleh membaca laporan yang tercantum di daftar izinnya.
   // Middleware memeriksa daftar yang sama sebagai lapis kedua.
   const reportParam = String(req.query.report ?? '').trim();
-  if (
-    (await sessionRole(req.headers?.cookie ?? '')) !== ROLE_ADMIN &&
-    !REPORTS_FOR_GROSS_PROFIT_ROLE.includes(reportParam)
-  ) {
+  const role = await sessionRole(req.headers?.cookie ?? '');
+  const allowedReports =
+    role === ROLE_GROSS_PROFIT
+      ? REPORTS_FOR_GROSS_PROFIT_ROLE
+      : role === ROLE_KAS_BANK
+        ? REPORTS_FOR_KAS_BANK_ROLE
+        : null;
+  if (allowedReports && !allowedReports.includes(reportParam)) {
     res.status(403).json({
       error: 'FORBIDDEN',
       detail: 'Akun ini tidak memiliki izin untuk membuka laporan tersebut.'

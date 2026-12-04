@@ -69,10 +69,16 @@ const LIMITED_REPORT_IDS = [
   'netzme',
   'faktur-pembelian-belum-lunas'
 ];
-const visibleReports = () =>
-  state.role === 'gross-profit'
-    ? LIMITED_REPORT_IDS.map((id) => reportById(id)).filter(Boolean)
-    : REPORTS;
+// User ketiga hanya melihat grup Kas & Bank.
+const KAS_BANK_REPORT_IDS = ['neraca-kas', 'daily-kas-bank'];
+const LIMITED_ROLES = ['gross-profit', 'kas-bank'];
+const isLimitedRole = () => LIMITED_ROLES.includes(state.role);
+
+const visibleReports = () => {
+  if (state.role === 'kas-bank') return KAS_BANK_REPORT_IDS.map(reportById).filter(Boolean);
+  if (state.role === 'gross-profit') return LIMITED_REPORT_IDS.map((id) => reportById(id)).filter(Boolean);
+  return REPORTS;
+};
 const canOpenReport = (id) => visibleReports().some((report) => report.id === id);
 const inGroup = (id) => visibleReports().filter((report) => report.group === id).length;
 const pad = (n) => String(n).padStart(2, '0');
@@ -442,7 +448,7 @@ function filteredReports() {
       return haystack.includes(query);
     });
   }
-  if (state.role === 'gross-profit') return reports;
+  if (isLimitedRole()) return reports;
   if (state.group === 'favorit') return favoriteReports();
   if (state.group === 'semua') return reports;
   return reports.filter((report) => report.group === state.group);
@@ -450,7 +456,7 @@ function filteredReports() {
 
 function resultsMarkup(reports) {
   if (!reports.length) {
-    const isFavoriteTab = state.role !== 'gross-profit' && state.group === 'favorit' && !state.query.trim();
+    const isFavoriteTab = !isLimitedRole() && state.group === 'favorit' && !state.query.trim();
     return `<div class="empty-state">
       <p class="empty-state__title">${isFavoriteTab ? 'Belum ada laporan favorit' : 'Tidak ada laporan yang cocok'}</p>
       <p class="empty-state__text">${isFavoriteTab ? 'Klik ☆ pada laporan untuk menyimpan di sini.' : 'Coba kata kunci pencarian lain.'}</p>
@@ -461,7 +467,7 @@ function resultsMarkup(reports) {
   const row = (report) => `<a class="report-row" href="#/${esc(report.id)}" title="${esc(report.summary)}">
     <span class="report-row__title">${esc(report.title)}</span>
     <span class="report-row__meta">${esc(report.cadence || 'Harian')}</span>
-    ${state.role === 'gross-profit' ? '' : favoriteStar(report)}
+    ${isLimitedRole() ? '' : favoriteStar(report)}
     <span class="report-row__arrow" aria-hidden="true">&rarr;</span>
   </a>`;
 
@@ -512,7 +518,7 @@ function favoriteStar(report) {
 
 function filterTabs() {
   const reports = visibleReports();
-  if (state.role === 'gross-profit') {
+  if (isLimitedRole()) {
     return `<button type="button" class="filter-tab on" data-action="select-group" data-group="favorit">Favorit <small>${reports.length}</small></button>`;
   }
 
@@ -554,7 +560,7 @@ function renderList() {
       <nav class="type-tabs" aria-label="Filter laporan">${filterTabs()}</nav>
       <div id="results">${resultsMarkup(reports)}</div>
       <p class="visually-hidden" id="results-status" aria-live="polite">${reports.length} laporan ditampilkan.</p>
-      <p class="type-hint">${state.role === 'gross-profit'
+      <p class="type-hint">${isLimitedRole()
         ? 'Tekan <kbd>/</kbd> untuk mencari laporan.'
         : 'Tekan <kbd>/</kbd> untuk mencari laporan. Klik <span>&#9734;</span> untuk menyimpan laporan ke Favorit.'}</p>
     </div>
@@ -2507,7 +2513,7 @@ async function initSessionUi() {
     if (!response.ok) return;
     const payload = await response.json();
     state.sessionEnabled = Boolean(payload.enabled);
-    state.role = payload.role === 'gross-profit' ? 'gross-profit' : 'admin';
+    state.role = LIMITED_ROLES.includes(payload.role) ? payload.role : 'admin';
   } catch {
     // biarkan default; server tetap menolak permintaan yang tidak diizinkan
   }

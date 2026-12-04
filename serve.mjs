@@ -84,7 +84,7 @@ const types = {
 createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
 
-  const { isAuthEnabled, readSession, roleCanAccessPath } = await import('./lib/auth.js');
+  const { isAuthEnabled, readSession, roleCanAccessPath, roleLandingPath } = await import('./lib/auth.js');
   const authEnabled = isAuthEnabled();
   const session = authEnabled
     ? await readSession(req.headers.cookie ?? '')
@@ -117,7 +117,7 @@ createServer(async (req, res) => {
       return;
     }
 
-    res.writeHead(302, { Location: '/#/gross-profit' });
+    res.writeHead(302, { Location: roleLandingPath(session.role) });
     res.end();
     return;
   }

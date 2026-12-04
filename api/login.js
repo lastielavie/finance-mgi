@@ -1,7 +1,7 @@
-// Login satu kolom password. Password user utama ada di AUTH_PASSWORD, password
-// user kedua di AUTH_PASSWORD_GROSS_PROFIT. Endpoint ini menentukan peran
-// dari password yang cocok, lalu memasang cookie sesi bertanda tangan. Tidak ada
-// sesi yang disimpan di server.
+// Login satu kolom password. Password user utama ada di AUTH_PASSWORD, user
+// kedua di AUTH_PASSWORD_GROSS_PROFIT, dan user ketiga di AUTH_PASSWORD_KAS_BANK.
+// Endpoint ini menentukan peran dari password yang cocok, lalu memasang cookie
+// sesi bertanda tangan. Tidak ada sesi yang disimpan di server.
 
 import { createSessionToken, isAuthEnabled, sessionCookie, verifyRole } from '../lib/auth.js';
 

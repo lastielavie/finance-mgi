@@ -1,12 +1,12 @@
 import { listBranches, journalOnlySlugs } from '../lib/accurate.js';
-import { requireSession, ROLE_ADMIN, ROLE_GROSS_PROFIT } from '../lib/auth.js';
+import { requireSession, ROLE_ADMIN, ROLE_GROSS_PROFIT, ROLE_KAS_BANK } from '../lib/auth.js';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
 
   // Daftar cabang juga dibutuhkan halaman Gross Profit, jadi user terbatas
   // boleh membacanya. Isinya hanya nama cabang, bukan data laporan.
-  if (!(await requireSession(req, res, [ROLE_ADMIN, ROLE_GROSS_PROFIT]))) return;
+  if (!(await requireSession(req, res, [ROLE_ADMIN, ROLE_GROSS_PROFIT, ROLE_KAS_BANK]))) return;
 
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'METHOD_NOT_ALLOWED', detail: 'Gunakan GET.' });

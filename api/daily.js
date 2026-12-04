@@ -12,7 +12,7 @@ import { getSession, listBranches, accurateGet, ApiError } from '../lib/accurate
 import { mapWithConcurrency } from '../lib/fanout.js';
 import { resolveCoa } from '../lib/coa-map.js';
 import { DAILY_ROLES, readRolesForBranches } from '../lib/coa.js';
-import { requireSession, ROLE_ADMIN, ROLE_GROSS_PROFIT } from '../lib/auth.js';
+import { requireSession, ROLE_ADMIN, ROLE_GROSS_PROFIT, ROLE_KAS_BANK } from '../lib/auth.js';
 
 const BRANCH_CONCURRENCY = 6;
 const ACCOUNT_CONCURRENCY = 6;
@@ -132,7 +132,7 @@ function enumerateDates(from, to) {
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
 
-  if (!(await requireSession(req, res, [ROLE_ADMIN, ROLE_GROSS_PROFIT]))) return;
+  if (!(await requireSession(req, res, [ROLE_ADMIN, ROLE_GROSS_PROFIT, ROLE_KAS_BANK]))) return;
 
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'METHOD_NOT_ALLOWED', detail: 'Gunakan GET.' });
