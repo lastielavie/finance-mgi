@@ -12,6 +12,13 @@ digabung dari beberapa cabang dalam satu file XLSX. Audit Mutasi BSI hadir sebag
 halaman mandiri: statement dipaste atau diunggah, hasilnya bisa diunduh ke DOCX
 tanpa pustaka dari luar.
 
+Untuk **Faktur pembelian belum lunas**, semua faktur yang masih punya sisa utang
+(termasuk sisa negatif) ditarik lalu disaring di aplikasi, kolom **Pembayaran**
+memakai nilai dari Accurate apa adanya, dan **Umur** dihitung per tanggal sehari
+sebelum tanggal laporan supaya sama dengan export Accurate. Nomor faktur tetap
+memakai field `number` dari API; Accurate bisa menampilkan nomor kustom yang
+berbeda untuk sebagian faktur.
+
 Tema terang/gelap bisa diganti lewat tombol di pojok kanan bawah. Pilihan
 tersimpan di `localStorage` (`finance-mgi.theme`); kalau belum ada pilihan,
 tema mengikuti preferensi sistem.
@@ -195,7 +202,7 @@ environment dan masing-masing menentukan peran:
 | Environment | Peran | Akses |
 | --- | --- | --- |
 | `AUTH_PASSWORD` | user utama | semua laporan dan tools |
-| `AUTH_PASSWORD_GROSS_PROFIT` | user kedua | Gross Profit, Daily kas & bank, Audit Mutasi BSI, dan Netzme |
+| `AUTH_PASSWORD_GROSS_PROFIT` | user kedua | Gross Profit, Faktur pembelian belum lunas, Daily kas & bank, Audit Mutasi BSI, dan Netzme |
 
 Kalau `AUTH_PASSWORD_GROSS_PROFIT` kosong, user kedua tidak ada dan hanya user
 utama yang bisa masuk. Kalau dua password diisi sama, password itu dianggap
@@ -212,10 +219,11 @@ Cara kerjanya:
    cookie `mgi_session` berisi masa berlaku, peran, dan tanda tangan HMAC.
    Tanda tangan dihitung dari kedua password, jadi mengganti salah satunya
    otomatis membatalkan semua sesi yang beredar.
-3. User kedua hanya boleh membuka Gross Profit, Daily kas & bank, Audit Mutasi
-   BSI, dan Netzme. Endpoint yang diperlukan adalah `/api/branches`,
-   `/api/daily`, serta `/api/report?report=gross-profit`. Permintaan lain
-   dijawab `403`; daftar laporan di browser hanya menampilkan empat fitur itu.
+3. User kedua hanya boleh membuka Gross Profit, Faktur pembelian belum lunas,
+   Daily kas & bank, Audit Mutasi BSI, dan Netzme. Endpoint yang diperlukan
+   adalah `/api/branches`, `/api/daily`, serta `/api/report` dengan `report`
+   berupa `gross-profit` atau `faktur-pembelian-belum-lunas`. Permintaan lain
+   dijawab `403`; daftar laporan di browser hanya menampilkan fitur-fitur itu.
 4. Cookie sengaja **tanpa `Max-Age`**: begitu browser ditutup, sesi hilang dan
    pengguna harus masuk lagi. Selain itu ada batas keras 12 jam
    (`AUTH_SESSION_HOURS`, maksimal 72) untuk jaga-jaga kalau Chrome memulihkan

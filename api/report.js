@@ -18,7 +18,13 @@ import {
   toSalesReturnResult
 } from '../lib/sales-return.js';
 import { resolveTechnicianField, forgetTechnicianField } from '../lib/technician-field.js';
-import { requireSession, sessionRole, ROLE_ADMIN, ROLE_GROSS_PROFIT } from '../lib/auth.js';
+import {
+  requireSession,
+  sessionRole,
+  ROLE_ADMIN,
+  ROLE_GROSS_PROFIT,
+  REPORTS_FOR_GROSS_PROFIT_ROLE
+} from '../lib/auth.js';
 
 const FANOUT_LIMIT = 4;
 const MAX_PURCHASE_RANGE_DAYS = 92;
@@ -402,10 +408,12 @@ export default async function handler(req, res) {
   if (!(await requireSession(req, res, [ROLE_ADMIN, ROLE_GROSS_PROFIT]))) return;
 
   // User kedua hanya boleh membaca laporan terbatas yang diizinkan.
-  // Middleware juga memeriksa izin sebagai lapis kedua.
+  // Middleware memeriksa daftar yang sama sebagai lapis kedua.
   const reportParam = String(req.query.report ?? '').trim();
-  const limitedReports = ['gross-profit', 'faktur-pembelian-belum-lunas'];
-  if ((await sessionRole(req.headers?.cookie ?? '')) !== ROLE_ADMIN && !limitedReports.includes(reportParam)) {
+  if (
+    (await sessionRole(req.headers?.cookie ?? '')) !== ROLE_ADMIN &&
+    !REPORTS_FOR_GROSS_PROFIT_ROLE.includes(reportParam)
+  ) {
     res.status(403).json({
       error: 'FORBIDDEN',
       detail: 'Akun ini tidak memiliki izin untuk membuka laporan tersebut.'
