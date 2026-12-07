@@ -28,7 +28,8 @@ export const MASTER_SUPPLIERS = Object.freeze([
 
 const GENERIC_TOKENS = new Set([
   'pt', 'cv', 'ud', 'tbk', 'toko', 'indonesia', 'global', 'teknologi',
-  'technology', 'asia', 'bandung', 'jakarta', 'trading', 'sparepart'
+  'technology', 'asia', 'bandung', 'jakarta', 'trading', 'sparepart',
+  'computer', 'komputer', 'ponsel', 'gadget', 'murah', 'shop', 'distributor'
 ]);
 
 let els = {};
@@ -267,14 +268,27 @@ function vendorsByTab(tab = viewFilter) {
   return vendors;
 }
 
+function matchRank(vendor) {
+  if (vendor.match?.kind === 'exact') return 0;
+  if (vendor.match?.kind === 'similar') return 1;
+  return 2;
+}
+
 function filteredVendors() {
   const base = vendorsByTab();
   const query = String(els.searchInput?.value ?? '').trim().toLowerCase();
-  if (!query) return base;
-  return base.filter((vendor) =>
-    [vendor.name, vendor.no, vendor.category, vendor.phone, vendor.email, vendor.match?.master]
-      .some((value) => String(value ?? '').toLowerCase().includes(query))
-  );
+  const list = query
+    ? base.filter((vendor) =>
+        [vendor.name, vendor.no, vendor.category, vendor.phone, vendor.email, vendor.match?.master]
+          .some((value) => String(value ?? '').toLowerCase().includes(query))
+      )
+    : [...base];
+
+  return list.sort((a, b) => {
+    const rankDiff = matchRank(a) - matchRank(b);
+    if (rankDiff !== 0) return rankDiff;
+    return a.name.localeCompare(b.name, 'id', { sensitivity: 'base' });
+  });
 }
 
 function renderFilterTabs() {
@@ -407,9 +421,10 @@ function rowMarkup(vendor, index) {
              ${isSaving ? 'Menyimpan…' : 'Samakan'}
            </button>`
         : '';
+    const editBtnClass = vendor.match?.kind === 'exact' ? 'btn btn--quiet btn--small' : 'btn btn--small';
     actionCell = `<div class="vn-actions">
       ${quickBtn}
-      <button type="button" class="btn btn--small" data-action="edit-vendor" data-id="${vendor.id}" ${savingId !== null ? 'disabled' : ''}>
+      <button type="button" class="${editBtnClass}" data-action="edit-vendor" data-id="${vendor.id}" ${savingId !== null ? 'disabled' : ''}>
         Ubah nama
       </button>
     </div>`;
