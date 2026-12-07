@@ -1110,6 +1110,8 @@ function applyTemplatePBMmt() {
 /* ---------- template Mflash Care ---------- */
 
 const CARE_PREF_KEY = 'finance-mgi.bulk-care-branches';
+// Nominal default per cabang, dikirim dari Jurnal BSI saat antrean dibuka.
+const carePrefillAmounts = new Map();
 
 function readCarePref() {
   try {
@@ -1156,7 +1158,10 @@ function applyCarePrefill() {
       return [...accountTokens].every((token) => tokens.has(token))
         || [...tokens].every((token) => accountTokens.has(token));
     });
-    if (ops && !codes.includes(ops.code)) codes.push(ops.code);
+    if (!ops) continue;
+    if (!codes.includes(ops.code)) codes.push(ops.code);
+    const amount = Number(branch?.amount ?? 0);
+    if (Number.isFinite(amount) && amount > 0) carePrefillAmounts.set(ops.code, amount);
   }
   if (!codes.length) return;
 
@@ -1257,6 +1262,8 @@ function applyCareSelection(button) {
     };
 
     add(cadangan.code, cadangan.name);
+    const defaultAmount = carePrefillAmounts.get(ops.code);
+    if (Number(defaultAmount) > 0) rows[rows.length - 1].amount = Number(defaultAmount);
     add(mmt.code, mmt.name);
 
     rowCounter += 1;

@@ -2675,22 +2675,51 @@ function singleJournalRows(documentState) {
 function readCareQueue() {
   try {
     const parsed = JSON.parse(localStorage.getItem(JOURNAL_CARE_QUEUE_KEY) ?? '[]');
-    return Array.isArray(parsed) ? [...new Set(parsed.map((item) => String(item.id ?? item)))] : [];
+    if (!Array.isArray(parsed)) return [];
+    const unique = new Map();
+    for (const item of parsed) {
+      const id = String(item?.id ?? item ?? '').trim();
+      if (!id) continue;
+      const amount = Number(item?.amount ?? 0);
+      const prev = unique.get(id);
+      unique.set(id, {
+        id,
+        name: String(item?.name ?? prev?.name ?? ''),
+        amount: Number.isFinite(amount) && amount > 0 ? amount : Number(prev?.amount ?? 0)
+      });
+    }
+    return [...unique.values()];
   } catch {
     return [];
   }
 }
 
-function writeCareQueue(ids) {
+function writeCareQueue(items) {
   try {
-    localStorage.setItem(JOURNAL_CARE_QUEUE_KEY, JSON.stringify([...new Set(ids)]));
+    localStorage.setItem(JOURNAL_CARE_QUEUE_KEY, JSON.stringify(items));
   } catch { /* localStorage diblokir: antrean hanya berlaku untuk halaman ini */ }
   renderCareQueueButton();
 }
 
-function markCurrentBranchDone() {
+// Nominal jurnal yang diekspor dipakai sebagai default Bulk Care.
+function journalExportTotal(rows) {
+  return rows.reduce((sum, row) => {
+    if (!Array.isArray(row) || row[0] !== 'ACCOUNT' || String(row[3]).toUpperCase() !== 'DEBIT') return sum;
+    const amount = Number(row[4]);
+    return Number.isFinite(amount) ? sum + amount : sum;
+  }, 0);
+}
+
+function markCurrentBranchDone(amount = 0) {
   if (!state.branch) return;
-  writeCareQueue([...readCareQueue(), state.branch]);
+  const branch = state.branches.find((item) => item.id === state.branch);
+  const queue = readCareQueue().filter((item) => item.id !== state.branch);
+  queue.push({
+    id: state.branch,
+    name: branch?.name ?? branch?.label ?? state.branch,
+    amount: Number(amount) > 0 ? Number(amount) : 0
+  });
+  writeCareQueue(queue);
 }
 
 function renderCareQueueButton() {
@@ -2702,12 +2731,9 @@ function renderCareQueueButton() {
 }
 
 function sendCareQueueToBulk() {
-  const ids = readCareQueue();
-  if (!ids.length) return;
-  const branches = ids.map((id) => {
-    const branch = state.branches.find((item) => item.id === id);
-    return { id, name: branch?.name ?? branch?.label ?? id };
-  });
+  const queue = readCareQueue();
+  if (!queue.length) return;
+  const branches = queue.map((item) => ({ id: item.id, name: item.name, amount: item.amount }));
   const payload = encodeURIComponent(JSON.stringify({ v: 1, branches }));
   window.open(`#/bulk-transfer?care=${payload}`, '_blank', 'noopener');
 }
@@ -2732,7 +2758,7 @@ async function exportDocumentByDate(documentState) {
     const rows = singleJournalRows(documentState);
     const filename = `journal-accurate-${state.branch}-${documentState.date}.xlsx`;
     downloadWorkbook(buildJournalWorkbook(rows), filename);
-    markCurrentBranchDone();
+    markCurrentBranchDone(journalExportTotal(rows));
   } catch (error) {
     setErrors([error.message || 'Ekspor gagal.']);
   }
@@ -2753,7 +2779,7 @@ async function exportAllDocuments() {
       ? `journal-accurate-${state.branch}-${firstDate}.xlsx`
       : `journal-accurate-${state.branch}-${firstDate}_${lastDate}.xlsx`;
     downloadWorkbook(buildJournalWorkbook(allRows), filename);
-    markCurrentBranchDone();
+    markCurrentBranchDone(journalExportTotal(allRows));
   } catch (error) {
     setErrors([error.message || 'Ekspor semua gagal.']);
   }
