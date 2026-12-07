@@ -867,6 +867,12 @@ tab). Tab hanya memfilter tampilan; `buildResultLines()` tetap membaca seluruh
 **hasil unduhan tetap satu file TXT** berisi semua cabang. Tombol **Jalankan**
 kini berada di dalam kartu dialog (daftar cabang saja yang digulir).
 
+Dari **Jurnal BSI**, setiap kali template jurnal berhasil diunduh, cabang
+bersangkutan masuk antrean (`localStorage` `mgi_journal_care_queue`). Tombol
+**Ke Bulk Care (N)** di toolbar membuka tab baru ke `#/bulk-transfer?care=...`
+dengan cabang-cabang itu sudah tercentang di dialog Mflash Care; tombol kecil
+`×` mengosongkan antrean. Nominal tetap diisi manual di Bulk seperti biasa.
+
 Rekening Cadangan Garansi dan MMT ada di `CARE_ACCOUNTS` (`js/bulk-data.js`).
 Template lain (`Top-up Sparepart`, `PB > MMT`, `Solution`, `Payroll`, supplier)
 tidak berubah dan tetap menampilkan satu tabel tanpa tab.

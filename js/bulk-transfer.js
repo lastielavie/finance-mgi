@@ -207,6 +207,8 @@ export function renderBulkTransferPage(container) {
     const input = event.target.closest?.('#tableBody .td-input');
     if (input) input.classList.remove('cell-active');
   }, { capture: true });
+
+  applyCarePrefill();
 }
 
 export function disposeBulkTransferPage() {
@@ -1116,6 +1118,52 @@ function readCarePref() {
   } catch {
     return null;
   }
+}
+
+// Daftar cabang dikirim dari Jurnal BSI lewat hash. Nama cabang di sana bisa
+// "MFlash Jatimulya", sedangkan OPS_ACCOUNTS memakai "Jatimulya".
+function careTokens(value) {
+  return new Set(
+    String(value ?? '')
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((token) => token && !['mflash', 'flash', 'pt', 'mgi', 'cabang'].includes(token))
+  );
+}
+
+function readCarePrefill() {
+  const query = String(location.hash ?? '').split('?')[1];
+  if (!query) return null;
+  const encoded = new URLSearchParams(query).get('care');
+  if (!encoded) return null;
+  try {
+    const payload = JSON.parse(encoded);
+    return payload && payload.v === 1 && Array.isArray(payload.branches) ? payload : null;
+  } catch {
+    return null;
+  }
+}
+
+function applyCarePrefill() {
+  const payload = readCarePrefill();
+  if (!payload) return;
+
+  const codes = [];
+  for (const branch of payload.branches) {
+    const tokens = careTokens(branch?.name ?? branch?.id ?? branch);
+    const ops = OPS_ACCOUNTS.find((item) => {
+      const accountTokens = careTokens(item.name);
+      return [...accountTokens].every((token) => tokens.has(token))
+        || [...tokens].every((token) => accountTokens.has(token));
+    });
+    if (ops && !codes.includes(ops.code)) codes.push(ops.code);
+  }
+  if (!codes.length) return;
+
+  try {
+    window.localStorage.setItem(CARE_PREF_KEY, JSON.stringify(codes));
+  } catch { /* biarkan pilihan default kalau localStorage diblokir */ }
+  openCareModal();
 }
 
 function setCareSelection(codes) {

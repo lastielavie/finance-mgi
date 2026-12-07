@@ -84,6 +84,8 @@ const ROW_STATUS_LABEL = {
 
 const JOURNAL_MODE_KEY = 'pandorastack_accurate_journal_mode';
 const JOURNAL_BRANCH_KEY = 'mgi_journal_branch';
+// Antrean cabang yang jurnalnya sudah diunduh, dikirim ke Bulk Care nanti.
+const JOURNAL_CARE_QUEUE_KEY = 'mgi_journal_care_queue';
 // COA disimpan di browser supaya pilih cabang terasa instan. Umurnya mengikuti
 // TTL server yang dikirim di respons (COA_TTL_MINUTES).
 const COA_STORE_KEY = 'mgi_journal_coa_v1';
@@ -1821,6 +1823,7 @@ function render() {
   }
   els.exportButton.disabled = !hasBranch || !canExport;
   if (els.importJournalButton) els.importJournalButton.disabled = !hasBranch || !canExport;
+  renderCareQueueButton();
 }
 
 function updateManualDialog() {
@@ -2669,6 +2672,46 @@ function singleJournalRows(documentState) {
   return prepareJournalRowsForExport(documentState, state.journalMode);
 }
 
+function readCareQueue() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(JOURNAL_CARE_QUEUE_KEY) ?? '[]');
+    return Array.isArray(parsed) ? [...new Set(parsed.map((item) => String(item.id ?? item)))] : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeCareQueue(ids) {
+  try {
+    localStorage.setItem(JOURNAL_CARE_QUEUE_KEY, JSON.stringify([...new Set(ids)]));
+  } catch { /* localStorage diblokir: antrean hanya berlaku untuk halaman ini */ }
+  renderCareQueueButton();
+}
+
+function markCurrentBranchDone() {
+  if (!state.branch) return;
+  writeCareQueue([...readCareQueue(), state.branch]);
+}
+
+function renderCareQueueButton() {
+  if (!els.careQueueButton) return;
+  const count = readCareQueue().length;
+  els.careQueueButton.hidden = count === 0;
+  els.careQueueButton.textContent = `Ke Bulk Care (${count})`;
+  if (els.careQueueClear) els.careQueueClear.hidden = count === 0;
+}
+
+function sendCareQueueToBulk() {
+  const ids = readCareQueue();
+  if (!ids.length) return;
+  const branches = ids.map((id) => {
+    const branch = state.branches.find((item) => item.id === id);
+    return { id, name: branch?.name ?? branch?.label ?? id };
+  });
+  const payload = encodeURIComponent(JSON.stringify({ v: 1, branches }));
+  window.open(`#/bulk-transfer?care=${payload}`, '_blank', 'noopener');
+}
+
 function downloadWorkbook(bytes, filename) {
   const blob = new Blob([bytes], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -2689,6 +2732,7 @@ async function exportDocumentByDate(documentState) {
     const rows = singleJournalRows(documentState);
     const filename = `journal-accurate-${state.branch}-${documentState.date}.xlsx`;
     downloadWorkbook(buildJournalWorkbook(rows), filename);
+    markCurrentBranchDone();
   } catch (error) {
     setErrors([error.message || 'Ekspor gagal.']);
   }
@@ -2709,6 +2753,7 @@ async function exportAllDocuments() {
       ? `journal-accurate-${state.branch}-${firstDate}.xlsx`
       : `journal-accurate-${state.branch}-${firstDate}_${lastDate}.xlsx`;
     downloadWorkbook(buildJournalWorkbook(allRows), filename);
+    markCurrentBranchDone();
   } catch (error) {
     setErrors([error.message || 'Ekspor semua gagal.']);
   }
@@ -3381,6 +3426,8 @@ function bindEvents(signal) {
   els.importCancel.addEventListener('click', closeImportDialog);
   els.importSuccessClose.addEventListener('click', closeImportDialog);
   els.clearButton.addEventListener('click', clearMutasi);
+  els.careQueueButton.addEventListener('click', sendCareQueueToBulk);
+  els.careQueueClear.addEventListener('click', () => writeCareQueue([]));
   els.exportButton.addEventListener('pointerenter', prefetchExportLibrary);
   els.exportButton.addEventListener('focus', prefetchExportLibrary);
   document.addEventListener('click', event => {
@@ -3462,6 +3509,10 @@ function pageMarkup() {
               </a>
               <button id="manualJournalButton" class="btn-icon" type="button" title="Tambah jurnal manual" aria-label="Tambah jurnal manual" disabled>
                 <span class="hi hi--file" style="width:18px;height:18px" aria-hidden="true"></span>
+              </button>
+              <button id="careQueueButton" class="care-queue-button" type="button" title="Kirim daftar cabang yang sudah selesai ke Bulk Transfer Mflash Care" hidden>Ke Bulk Care (0)</button>
+              <button id="careQueueClear" class="btn-icon" type="button" title="Kosongkan antrean Bulk Care" aria-label="Kosongkan antrean Bulk Care" hidden>
+                <span class="hi hi--x" style="width:14px;height:14px" aria-hidden="true"></span>
               </button>
               <span class="toolbar-separator" aria-hidden="true"></span>
               <button id="clearButton" class="btn-icon btn-delete" type="button" title="Bersihkan mutasi dan jurnal manual" aria-label="Bersihkan mutasi dan jurnal manual" disabled>

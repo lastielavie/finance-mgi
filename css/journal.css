@@ -1671,6 +1671,24 @@
   cursor: not-allowed;
 }
 
+.journal .care-queue-button {
+  flex: none;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--green);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--green);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.journal .care-queue-button:hover {
+  background: var(--green-wash);
+}
+
 .journal .btn-delete:hover:not(:disabled) {
   border-color: var(--clay);
   color: var(--clay);
