@@ -10,6 +10,7 @@ import { readCachedItems } from '../lib/cache.js';
 import { requireSession } from '../lib/auth.js';
 import { handleSettle } from '../lib/settle.js';
 import { handleJournalImport } from '../lib/journal-import.js';
+import { handleVendors } from '../lib/vendors.js';
 
 function describeError(error) {
   return {
@@ -75,6 +76,10 @@ export default async function handler(req, res) {
   }
   if (action === 'journal-preview' || action === 'journal-confirm') {
     await handleJournalImport(res, body);
+    return;
+  }
+  if (action === 'vendor-list' || action === 'vendor-rename') {
+    await handleVendors(res, body);
     return;
   }
 

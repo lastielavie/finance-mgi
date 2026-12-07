@@ -1,0 +1,208 @@
+/* Halaman List Pemasok. Di-scope ke .vendors-page dan memakai token warna Finance MGI. */
+
+.vendors-page .panel-desc {
+  margin: 0 0 16px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.vendors-page .vn-controls {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: end;
+}
+
+.vendors-page .vn-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.vendors-page .vn-field > span {
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.vendors-page .vn-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-sm);
+  background: var(--paper-2);
+  color: var(--ink);
+  font-size: 14px;
+  font-family: var(--sans);
+}
+
+.vendors-page .vn-input:focus {
+  outline: 2px solid var(--green-wash);
+  border-color: var(--green);
+}
+
+.vendors-page .vn-hint {
+  margin: 12px 0 0;
+  color: var(--warning);
+  font-size: 12.5px;
+}
+
+.vendors-page .vn-hint:empty {
+  display: none;
+}
+
+.vendors-page .vn-message {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.vendors-page .vn-message--loading {
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+}
+
+.vendors-page .vn-message--warn {
+  background: var(--warning-bg, rgba(217, 119, 6, 0.1));
+  color: var(--warning);
+}
+
+.vendors-page .vn-message--error {
+  background: var(--danger-bg, rgba(220, 38, 38, 0.1));
+  color: var(--danger);
+}
+
+.vendors-page .vn-message--success {
+  background: var(--green-wash);
+  color: var(--green);
+}
+
+.vendors-page .vn-result__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.vendors-page .vn-result__head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.vendors-page .vn-count {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.vendors-page .vn-table-wrap {
+  overflow-x: auto;
+}
+
+.vendors-page .vn-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.vendors-page .vn-table th,
+.vendors-page .vn-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.vendors-page .vn-table th {
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.vendors-page .vn-num {
+  width: 44px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.vendors-page .vn-code {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.vendors-page .vn-name {
+  font-weight: 500;
+}
+
+.vendors-page .vn-contact {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.vendors-page .vn-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.vendors-page .vn-col-action {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.vendors-page .vn-actions {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.vendors-page .vn-edit-cell {
+  min-width: 220px;
+}
+
+.vendors-page .vn-edit-input {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--green);
+  border-radius: var(--radius-sm);
+  background: var(--paper-2);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-family: var(--sans);
+}
+
+.vendors-page .vn-edit-input:focus {
+  outline: 2px solid var(--green-wash);
+}
+
+.vendors-page .vn-row--editing {
+  background: var(--surface-soft);
+}
+
+.vendors-page .vn-empty {
+  margin: 8px 0 0;
+  color: var(--ink-soft);
+  font-size: 13.5px;
+}
+
+@media (max-width: 760px) {
+  .vendors-page .vn-controls {
+    grid-template-columns: 1fr;
+  }
+}

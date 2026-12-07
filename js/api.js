@@ -535,3 +535,40 @@ export async function fetchDaily(branches, from, to) {
   memoWrite(key, value);
   return value;
 }
+
+export async function fetchVendors(branchId) {
+  if (!connection.configured || !connection.baseUrl) {
+    throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
+  }
+
+  const response = await fetch(`${connection.baseUrl}/invoices`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ action: 'vendor-list', branch: branchId }),
+    signal: AbortSignal.timeout(60_000)
+  });
+
+  if (!response.ok) throw await readError(response);
+  const payload = await response.json();
+  return {
+    branch: payload.branch ?? branchId,
+    vendors: Array.isArray(payload.vendors) ? payload.vendors : [],
+    total: Number(payload.total ?? 0)
+  };
+}
+
+export async function renameVendor(branchId, id, name) {
+  if (!connection.configured || !connection.baseUrl) {
+    throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
+  }
+
+  const response = await fetch(`${connection.baseUrl}/invoices`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ action: 'vendor-rename', branch: branchId, id, name }),
+    signal: AbortSignal.timeout(30_000)
+  });
+
+  if (!response.ok) throw await readError(response);
+  return response.json();
+}

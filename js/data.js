@@ -77,6 +77,18 @@ export const REPORTS = [
     branchPicker: true
   },
   {
+    id: 'list-pemasok',
+    title: 'List Pemasok',
+    group: 'pembelian',
+    module: 'Pembelian',
+    summary: 'Lihat daftar pemasok per cabang dari Accurate.id, cari pemasok, dan ubah nama pemasok.',
+    columns: ['Kode', 'Nama Pemasok', 'Kategori', 'Kontak'],
+    cadence: 'Harian',
+    dateType: 'none',
+    custom: 'vendors',
+    branchPicker: true
+  },
+  {
     id: 'neraca-kas',
     title: 'Neraca Kas dan Setara Kas',
     group: 'kas-bank',

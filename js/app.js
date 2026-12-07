@@ -28,6 +28,7 @@ import { disposeJournalPage, renderJournalPage } from './journal.js';
 import { disposePurchasePage, renderPurchasePage } from './purchase.js';
 import { disposeGrossProfitPage, renderGrossProfitPage } from './gross-profit.js';
 import { disposeSalesReturnPage, renderSalesReturnPage } from './sales-return.js';
+import { disposeVendorsPage, renderVendorsPage } from './vendors.js';
 
 const main = document.getElementById('main');
 const dialog = document.getElementById('connect-dialog');
@@ -1430,6 +1431,11 @@ function renderDetail(id) {
     return;
   }
 
+  if (report.custom === 'vendors') {
+    renderVendorsPage(main);
+    return;
+  }
+
   main.innerHTML = `<div class="detail">
     <div class="detail__head">
       <div class="detail__topline">
@@ -1504,6 +1510,10 @@ function render() {
 
   if (!(route.view === 'detail' && reportById(route.id)?.custom === 'sales-return')) {
     disposeSalesReturnPage();
+  }
+
+  if (!(route.view === 'detail' && reportById(route.id)?.custom === 'vendors')) {
+    disposeVendorsPage();
   }
 
   if (route.view === 'detail') {
