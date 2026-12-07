@@ -294,7 +294,11 @@ function effectiveMatch(vendor) {
 
 function vendorsByTab(tab = viewFilter, matchedMasters = exactMatchedMasters()) {
   if (tab === 'matched') {
-    return vendors.filter((vendor) => !vendor.suspended && Boolean(effectiveMatch(vendor, matchedMasters)));
+    return vendors.filter((vendor) => {
+      const match = effectiveMatch(vendor, matchedMasters);
+      if (!match) return false;
+      return match.kind === 'similar' || !vendor.suspended;
+    });
   }
   if (tab === 'active') return vendors.filter((vendor) => !vendor.suspended);
   return vendors;
@@ -359,7 +363,7 @@ function renderFilterTabs() {
   const active = vendorsByTab('active', matchedMasters);
 
   const tabs = [
-    { id: 'matched', label: `Aktif · Cocok & Mirip (${matched.length})` },
+    { id: 'matched', label: `Cocok & Mirip (${matched.length})` },
     { id: 'active', label: `Semua Aktif (${active.length})` },
     { id: 'all', label: `Semua (${vendors.length})` }
   ];
