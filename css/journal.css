@@ -2241,6 +2241,14 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Akun dari "Proses ke jurnal" tidak bisa diganti, tapi tetap bisa disalin. */
+.journal .journal-line__account--locked {
+  opacity: .72;
+  cursor: text;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 .journal .journal-line__remove {
   width: 28px;
   height: 28px;

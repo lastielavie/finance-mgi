@@ -40,10 +40,16 @@ const roleGroups = [
 
 const settlementKinds = ['edc', 'qris', 'belanja', 'setoranTunai', 'biayaAdmin'];
 
-const ROLE_ORDER = ['BSI_OPS', 'KAS', 'EDC', 'QRIS', 'BELANJA', 'ADMIN_BANK', 'OV', 'AR'];
+const ROLE_ORDER = [
+  'BSI_OPS', 'KAS', 'EDC', 'QRIS', 'BELANJA', 'ADMIN_BANK', 'OV', 'AR',
+  'JASA_QC_DEBIT', 'JASA_QC_KREDIT'
+];
 // OV/AR hanya dipakai laporan daily, bukan jurnal BSI, jadi tidak ditampilkan
 // di panel ini. Akunnya tetap diselesaikan lewat ROLE_ORDER untuk laporan lain.
-const PANEL_ROLES = ['BSI_OPS', 'KAS', 'EDC', 'QRIS', 'BELANJA', 'ADMIN_BANK'];
+const PANEL_ROLES = [
+  'BSI_OPS', 'KAS', 'EDC', 'QRIS', 'BELANJA', 'ADMIN_BANK',
+  'JASA_QC_DEBIT', 'JASA_QC_KREDIT'
+];
 const ROLE_HELP = {
   BSI_OPS: 'Akun bank BSI operasional. Wajib: lawan semua baris jurnal.',
   KAS: 'Kas di Kasir. Dipakai untuk setoran tunai dan kolom kas di laporan daily.',
@@ -52,7 +58,9 @@ const ROLE_HELP = {
   BELANJA: 'Akun BSI Belanja. Debit untuk transfer belanja.',
   ADMIN_BANK: 'Beban admin bank. Debit untuk biaya admin dan MDR EDC/QRIS.',
   OV: 'Kas OV di luar AR. Dipakai laporan daily.',
-  AR: 'Kas AR di luar OV. Dipakai laporan daily.'
+  AR: 'Kas AR di luar OV. Dipakai laporan daily.',
+  JASA_QC_DEBIT: 'Debit untuk jurnal otomatis jasa qc (mis. Pendapatan Jasa QC).',
+  JASA_QC_KREDIT: 'Kredit untuk jurnal otomatis jasa qc (mis. Hutang Garansi).'
 };
 const STATUS_LABEL = {
   ok: 'tersimpan',
@@ -1180,6 +1188,8 @@ function handleInlineAccountKeydown(event, input) {
 // ---------- dropdown akun jurnal manual ----------
 
 let journalAccountActive = 0;
+// Jurnal hasil "Proses ke jurnal" memakai akun yang dikunci per cabang.
+let journalAccountsLocked = false;
 
 function journalAccountInputs() {
   return [...(els.journalLines?.querySelectorAll('.journal-line__account') || [])];
@@ -1598,9 +1608,9 @@ function renderJournalLines(lines) {
   hideJournalAccountDropdown();
   els.journalLines.innerHTML = lines.map((line, index) => `
     <div class="journal-line">
-      <input class="journal-line__account" autocomplete="off"
+      <input class="journal-line__account${journalAccountsLocked ? ' journal-line__account--locked' : ''}" autocomplete="off"
         value="${escapeHtml(line.value ?? '')}" placeholder="Kode atau nama akun"
-        aria-label="Akun baris ${index + 1}">
+        aria-label="Akun baris ${index + 1}"${journalAccountsLocked ? ' readonly' : ''}>
       <select class="journal-line__side" aria-label="Tipe baris ${index + 1}">
         <option value="DB"${line.side === 'CR' ? '' : ' selected'}>Debit</option>
         <option value="CR"${line.side === 'CR' ? ' selected' : ''}>Kredit</option>
@@ -1642,6 +1652,8 @@ function openJournalDialog(entry = null) {
   if (!state.accounts) return;
   state.journalEditId = entry?.id ?? null;
   journalAccountActive = 0;
+  journalAccountsLocked = Boolean(entry?.lockedAccounts);
+  els.journalAddLine.hidden = journalAccountsLocked;
 
   els.journalDialogTitle.textContent = entry ? 'Ubah jurnal manual' : 'Jurnal manual';
   els.journalDate.value = entry?.date || currentDocument()?.date || todayIsoDate();
@@ -1660,7 +1672,7 @@ function openJournalDialog(entry = null) {
 
   renderJournalLines(lines);
   els.journalDialog.hidden = false;
-  els.journalDate.focus();
+  (entry?.lockedAccounts ? els.journalMemo : els.journalDate).focus();
 }
 
 function closeJournalDialog() {
@@ -1668,6 +1680,8 @@ function closeJournalDialog() {
   hideJournalAccountDropdown();
   els.journalDialog.hidden = true;
   state.journalEditId = null;
+  journalAccountsLocked = false;
+  els.journalAddLine.hidden = false;
   if (els.journalError) {
     els.journalError.hidden = true;
     els.journalError.textContent = '';
@@ -1677,11 +1691,15 @@ function closeJournalDialog() {
 function saveJournalEntry() {
   if (!state.accounts) return;
   const lines = readJournalLinesFromEditor();
+  const lockedAccounts = state.manualJournals.some(
+    (item) => item.id === state.journalEditId && item.lockedAccounts
+  );
   const entry = {
     id: state.journalEditId || `jm-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     date: els.journalDate.value,
     memo: els.journalMemo.value.trim(),
-    lines
+    lines,
+    ...(lockedAccounts ? { lockedAccounts: true } : {})
   };
 
   try {
@@ -3306,20 +3324,20 @@ function bindEvents(signal) {
   els.journalLines.addEventListener('input', event => {
     updateJournalTotals();
     const input = event.target.closest('.journal-line__account');
-    if (!input) return;
+    if (!input || input.readOnly) return;
     journalAccountActive = 0;
     renderJournalAccountDropdown(input);
   });
   els.journalLines.addEventListener('change', updateJournalTotals);
   els.journalLines.addEventListener('focusin', event => {
     const input = event.target.closest('.journal-line__account');
-    if (!input || !input.value.trim()) return;
+    if (!input || input.readOnly || !input.value.trim()) return;
     journalAccountActive = 0;
     renderJournalAccountDropdown(input);
   });
   els.journalLines.addEventListener('keydown', event => {
     const input = event.target.closest('.journal-line__account');
-    if (!input) return;
+    if (!input || input.readOnly) return;
     const dropdownOpen = !journalAccountDropdown.classList.contains('hidden-state');
     if (!dropdownOpen) {
       // Escape diteruskan ke dialog; Enter tanpa daftar pindah ke kolom tipe,
@@ -3608,6 +3626,75 @@ function pageMarkup() {
   </div>`;
 }
 
+// Payload dari tombol "Proses ke jurnal" di Faktur penjualan. Dibaca dari
+// hash karena app.js sengaja membuang query saat menentukan rute.
+function readJournalPrefill() {
+  const query = String(location.hash ?? '').split('?')[1];
+  if (!query) return null;
+  const encoded = new URLSearchParams(query).get('prefill');
+  if (!encoded) return null;
+  try {
+    const payload = JSON.parse(encoded);
+    return payload && payload.v === 1 && Array.isArray(payload.entries) ? payload : null;
+  } catch {
+    return null;
+  }
+}
+
+async function applyJournalPrefill() {
+  const payload = readJournalPrefill();
+  if (!payload) return;
+
+  const branch = state.branches.find((item) => item.id === payload.branch);
+  if (!branch) {
+    setErrors([`Cabang "${payload.branch ?? '-'}" tidak ditemukan di daftar Jurnal BSI.`]);
+    render();
+    return;
+  }
+
+  await selectBranchChoice(branch);
+  if (!state.accounts) return;
+
+  const debit = state.accounts.JASA_QC_DEBIT?.code ?? '';
+  const credit = state.accounts.JASA_QC_KREDIT?.code ?? '';
+  if (!debit || !credit) {
+    setErrors([
+      'Akun JASA_QC_DEBIT dan JASA_QC_KREDIT belum diisi di panel COA Pilihan untuk cabang ini.'
+    ]);
+    render();
+    return;
+  }
+
+  const memo = String(payload.memo || 'adj jasa qc').slice(0, 120);
+  for (const entry of payload.entries) {
+    const date = String(entry.date ?? '').trim();
+    const amount = Number(entry.amount ?? 0);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !(amount > 0)) continue;
+
+    state.manualJournals.push({
+      id: `jm-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      date,
+      memo,
+      lockedAccounts: true,
+      lines: [
+        { accountCode: debit, side: 'DB', amount },
+        { accountCode: credit, side: 'CR', amount }
+      ]
+    });
+    ensureDocumentForDate(date);
+  }
+
+  if (!state.manualJournals.length) {
+    setErrors(['Tidak ada tanggal dan nominal yang bisa dibuatkan jurnal.']);
+    render();
+    return;
+  }
+
+  const last = state.manualJournals.at(-1);
+  state.activeDocumentIndex = state.documents.findIndex((doc) => doc.date === last.date);
+  recompute();
+}
+
 export async function renderJournalPage(container) {
   disposeJournalPage();
   container.innerHTML = pageMarkup();
@@ -3635,6 +3722,7 @@ export async function renderJournalPage(container) {
     render();
     return;
   }
+  await applyJournalPrefill();
   // Segarkan COA semua cabang di latar belakang, selagi user membaca
   // halaman/menempel mutasi.
   warmCoaCache();

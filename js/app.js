@@ -85,7 +85,12 @@ const pad = (n) => String(n).padStart(2, '0');
 const branchName = () => state.branches.find((branch) => branch.id === state.branch)?.name ?? '';
 const isAllBranches = () => state.branch === '*';
 const branchScope = () => (isAllBranches() ? 'semua cabang' : branchName() || 'cabang ini');
-const reportFilters = (id) => state.filters[id] ?? { from: '', to: '', branches: [], item: '' };
+// Faktur penjualan membuka dengan pencarian "jasa qc" sebagai default;
+// tetap bisa diubah atau dikosongkan lewat form.
+const defaultItemFilter = (id) => (id === 'faktur-penjualan' ? 'jasa qc' : '');
+const reportFilters = (id) => state.filters[id] ?? {
+  from: '', to: '', branches: [], view: '', q: '', item: defaultItemFilter(id)
+};
 
 const BRANCHES_PREF_KEY = 'finance-mgi.branches';
 
@@ -729,6 +734,14 @@ function dateSortKey(value) {
   return Number.MAX_SAFE_INTEGER;
 }
 
+// Ubah tanggal tampilan ("04 Des 2026", yyyy-mm-dd, dd/mm/yyyy) ke ISO
+// supaya bisa dipakai Jurnal BSI.
+function toIsoDate(value) {
+  const key = dateSortKey(value);
+  if (!Number.isFinite(key) || key === Number.MAX_SAFE_INTEGER) return '';
+  return new Date(key).toISOString().slice(0, 10);
+}
+
 // Dipakai dua tempat: baris subtotal di tabel dan rekap ringkas di kepala
 // kartu cabang. Satu sumber supaya angkanya tidak bisa berbeda.
 function groupRowsByDate(report, rows, matches) {
@@ -1146,12 +1159,30 @@ function allBranchesMarkup(report, data) {
           </div>`
         : '';
 
+      // Tombol jurnal hanya muncul saat rekap barang dipakai (mis. jasa qc).
+      const journalEntries = report.id === 'faktur-penjualan'
+        ? dayGroups
+          .map((day) => ({ date: toIsoDate(day.date), amount: Math.round(Number(day.amount) || 0) }))
+          .filter((entry) => entry.date && entry.amount > 0)
+        : [];
+      const journalKeyword = parseItemKeywords(reportFilters(report.id).item)[0] ?? 'jasa qc';
+      const journalPayload = encodeURIComponent(JSON.stringify({
+        v: 1,
+        branch: group.id,
+        memo: `adj ${journalKeyword}`,
+        entries: journalEntries
+      }));
+
       return `<div class="branch-group" data-branch-id="${esc(group.id)}">
         <div class="branch-group__head" data-action="toggle-branch">
           <div class="branch-group__title-area">
             <h2 class="branch-group__name">${esc(group.name)}</h2>
             <div class="branch-group__stats">${stats}</div>
           </div>
+          ${journalEntries.length
+            ? `<button type="button" class="btn btn--quiet btn--small branch-group__journal" data-action="proses-jurnal" data-payload="${esc(journalPayload)}" title="Buka Jurnal BSI dengan jurnal per tanggal untuk cabang ini">Proses ke jurnal</button>`
+            : ''
+          }
           ${rows.length
             ? `<button type="button" class="btn btn--quiet btn--small branch-group__toggle" data-action="toggle-branch" aria-expanded="false">
                 <span class="branch-group__toggle-label">Buka detail</span>
@@ -2286,6 +2317,11 @@ document.addEventListener('click', (event) => {
   if (action === 'close-dialog') dialog.close();
   if (action === 'logout') logout();
   if (action === 'toggle-recap') toggleRecapGroup(trigger);
+  if (action === 'proses-jurnal') {
+    const payload = trigger.dataset.payload ?? '';
+    window.open(`#/jurnal-bsi?prefill=${payload}`, '_blank', 'noopener');
+    return;
+  }
   if (action === 'toggle-branch') {
     const groupEl = trigger.closest('.branch-group');
     if (!groupEl) return;
@@ -2380,15 +2416,18 @@ document.addEventListener('click', (event) => {
   }
   if (action === 'reset-range') {
     const reportId = trigger.dataset.report;
-    state.filters[reportId] = { from: '', to: '', branches: [], view: '', q: '', item: '' };
+    const defaultItem = defaultItemFilter(reportId);
+    state.filters[reportId] = { from: '', to: '', branches: [], view: '', q: '', item: defaultItem };
     state.recap = { status: 'idle' };
     const form = trigger.closest('form.filters');
     if (form) {
       form.reset();
       syncDatePickers(form);
-      form.querySelectorAll('select[name="view"], input[name="q"], input[name="item"]').forEach((input) => {
+      form.querySelectorAll('select[name="view"], input[name="q"]').forEach((input) => {
         input.value = '';
       });
+      const itemInput = form.querySelector('input[name="item"]');
+      if (itemInput) itemInput.value = defaultItem;
     }
     state.panel = { status: 'idle' };
     const report = reportById(reportId);

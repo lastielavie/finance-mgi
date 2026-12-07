@@ -645,6 +645,16 @@ faktur, ekspor **XLSX + Rincian Barang** memakai `POST /api/invoices`:
    masih gagal diulang satu putaran di klien; kalau tetap gagal, barisnya tetap
    muncul dengan kolom item kosong.
 
+**Faktur penjualan** membuka dengan `Nama barang (opsional)` terisi `jasa qc`
+(default bisa diubah; **Reset** mengembalikannya ke `jasa qc`). Pada kartu
+per cabang yang punya barang cocok, tombol **Proses ke jurnal** membuka tab
+baru `#/jurnal-bsi?prefill=...`. Jurnal BSI membuat satu **jurnal manual per
+tanggal** dengan nominal sesuai rekap cabang itu dan keterangan `adj jasa qc`
+(bisa diubah). Akun debit/kredit diambil dari peran **`JASA_QC_DEBIT`** dan
+**`JASA_QC_KREDIT`** di panel **COA Pilihan**, yang disimpan per cabang lewat
+`/api/coa`; kolom akun pada jurnal hasil prefill dikunci, tanggal/keterangan/
+nominal tetap bisa diedit.
+
 Laporan yang tidak membutuhkan rincian barang cukup diberi `itemDetail: false`
 di `js/data.js` (contoh: `faktur-belum-lunas`). Tombolnya menjadi **Unduh XLSX**
 dan tidak memanggil `/api/invoices` sama sekali.
