@@ -716,8 +716,10 @@ const rowColumnValue = (report, row, index) =>
 
 // Kunci urut tanggal: menerima "29 Nov 2026", yyyy-mm-dd, dan dd/mm/yyyy.
 const MONTH_KEY = {
-  jan: 0, feb: 1, mar: 2, apr: 3, mei: 4, jun: 5,
-  jul: 6, agu: 7, sep: 8, okt: 9, nov: 10, des: 11
+  jan: 0, feb: 1, mar: 2, apr: 3,
+  mei: 4, may: 4, jun: 5, jul: 6,
+  agu: 7, aug: 7, sep: 8, okt: 9, oct: 9,
+  nov: 10, des: 11, dec: 11
 };
 
 function dateSortKey(value) {
