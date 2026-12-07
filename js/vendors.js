@@ -288,12 +288,8 @@ function exactMatchedMasters() {
   );
 }
 
-function effectiveMatch(vendor, matchedMasters = exactMatchedMasters()) {
-  if (!vendor.match) return null;
-  if (vendor.match.kind === 'similar' && matchedMasters.has(vendor.match.master)) {
-    return null;
-  }
-  return vendor.match;
+function effectiveMatch(vendor) {
+  return vendor.match ?? null;
 }
 
 function vendorsByTab(tab = viewFilter, matchedMasters = exactMatchedMasters()) {
