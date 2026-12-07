@@ -572,3 +572,19 @@ export async function renameVendor(branchId, id, name) {
   if (!response.ok) throw await readError(response);
   return response.json();
 }
+
+export async function createVendors(branchId, names) {
+  if (!connection.configured || !connection.baseUrl) {
+    throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
+  }
+
+  const response = await fetch(`${connection.baseUrl}/invoices`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ action: 'vendor-create', branch: branchId, names }),
+    signal: AbortSignal.timeout(60_000)
+  });
+
+  if (!response.ok) throw await readError(response);
+  return response.json();
+}

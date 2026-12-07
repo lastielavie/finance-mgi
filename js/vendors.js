@@ -2,7 +2,7 @@
 // sama persis atau mirip dengan 16 Master Supplier, ubah nama langsung ke
 // Accurate (vendor/save.do), serta dialog daftar Master Supplier.
 
-import { fetchBranches, fetchVendors, renameVendor } from './api.js';
+import { fetchBranches, fetchVendors, renameVendor, createVendors } from './api.js';
 import { escapeHtml, copyToClipboard, flashSuccess } from './tool-shared.js';
 
 const BRANCHES_PREF_KEY = 'finance-mgi.branches';
@@ -42,6 +42,7 @@ let viewFilter = 'matched'; // 'matched' | 'active' | 'all'
 let editingId = null;
 let savingId = null;
 let editDraft = '';
+let masterCreating = false;
 
 export function renderVendorsPage(container) {
   disposeVendorsPage();
@@ -78,6 +79,7 @@ export function renderVendorsPage(container) {
 
   on(els.btnMaster, 'click', openMasterDialog);
   on(els.btnCloseMaster, 'click', () => els.masterDialog?.close());
+  on(els.masterTopBar, 'click', handleMasterDialogClick);
   on(els.masterList, 'click', handleMasterDialogClick);
 
   on(els.searchInput, 'input', () => {
@@ -124,6 +126,7 @@ export function disposeVendorsPage() {
   editingId = null;
   savingId = null;
   editDraft = '';
+  masterCreating = false;
 }
 
 function normalizeText(value) {
@@ -608,15 +611,57 @@ async function submitRename(vendor, nextName) {
   }
 }
 
-function openMasterDialog() {
-  if (!els.masterDialog || !els.masterList) return;
+function missingMasterNamesForCreate() {
+  if (!activeBranch) return [];
+  const activeVendors = vendors.filter((v) => !v.suspended);
+  return MASTER_SUPPLIERS.filter((master) => {
+    const hasExact = activeVendors.some((v) => v.match?.kind === 'exact' && v.match.master === master.name);
+    const hasSimilar = activeVendors.some((v) => v.match?.kind === 'similar' && v.match.master === master.name);
+    return !hasExact && !hasSimilar;
+  }).map((master) => master.name);
+}
+
+function showMasterMessage(text, tone = 'info') {
+  if (!els.masterMessage) return;
+  els.masterMessage.textContent = text;
+  els.masterMessage.className = `vn-message vn-message--${tone}`;
+  els.masterMessage.hidden = false;
+}
+
+function clearMasterMessage() {
+  if (!els.masterMessage) return;
+  els.masterMessage.textContent = '';
+  els.masterMessage.hidden = true;
+}
+
+function renderMasterDialog() {
+  if (!els.masterList) return;
 
   const activeVendors = vendors.filter((v) => !v.suspended);
+  const hasBranchData = Boolean(activeBranch);
+  const toCreate = missingMasterNamesForCreate();
+
+  if (els.masterTopBar) {
+    if (hasBranchData && toCreate.length) {
+      els.masterTopBar.hidden = false;
+      els.masterTopBar.innerHTML = `
+        <span class="vn-master-top__info">${toCreate.length} pemasok belum ada di cabang ini.</span>
+        <button type="button" class="btn btn--primary btn--small" data-master-action="create-all" ${masterCreating ? 'disabled' : ''}>
+          ${masterCreating ? 'Membuat…' : `Buat semua yang belum ada (${toCreate.length})`}
+        </button>`;
+    } else {
+      els.masterTopBar.hidden = true;
+      els.masterTopBar.innerHTML = '';
+    }
+  }
+
   els.masterList.innerHTML = MASTER_SUPPLIERS.map((master, index) => {
     const hasExact = activeVendors.some((v) => v.match?.kind === 'exact' && v.match.master === master.name);
     const hasSimilar = activeVendors.some((v) => v.match?.kind === 'similar' && v.match.master === master.name);
+    const isMissing = hasBranchData && !hasExact && !hasSimilar;
+
     let statusBadge = '';
-    if (activeVendors.length) {
+    if (hasBranchData) {
       if (hasExact) statusBadge = '<span class="vn-match vn-match--exact">Sudah sesuai</span>';
       else if (hasSimilar) statusBadge = '<span class="vn-match vn-match--similar">Ada yang mirip</span>';
       else statusBadge = '<span class="vn-match vn-match--missing">Belum ada di cabang ini</span>';
@@ -630,12 +675,18 @@ function openMasterDialog() {
           ${statusBadge}
         </div>
         <div class="vn-actions">
+          ${isMissing ? `<button type="button" class="btn btn--primary btn--small" data-master-action="create-one" data-name="${escapeHtml(master.name)}" ${masterCreating ? 'disabled' : ''}>Buat</button>` : ''}
           <button type="button" class="btn btn--small" data-master-action="copy" data-name="${escapeHtml(master.name)}">Salin</button>
           ${activeVendors.length ? `<button type="button" class="btn btn--quiet btn--small" data-master-action="filter" data-name="${escapeHtml(master.name)}">Cari</button>` : ''}
         </div>
       </li>`;
   }).join('');
+}
 
+function openMasterDialog() {
+  if (!els.masterDialog) return;
+  clearMasterMessage();
+  renderMasterDialog();
   els.masterDialog.showModal();
 }
 
@@ -656,6 +707,62 @@ function handleMasterDialogClick(event) {
     if (els.searchInput) els.searchInput.value = name;
     els.masterDialog?.close();
     renderTable();
+    return;
+  }
+
+  if (action === 'create-one' && name && !masterCreating) {
+    runCreateVendors([name]);
+    return;
+  }
+
+  if (action === 'create-all' && !masterCreating) {
+    const names = missingMasterNamesForCreate();
+    if (names.length) runCreateVendors(names);
+  }
+}
+
+async function runCreateVendors(names) {
+  const branch = activeBranch;
+  if (!branch || !names.length) return;
+
+  masterCreating = true;
+  renderMasterDialog();
+  showMasterMessage(
+    names.length === 1
+      ? `Membuat pemasok "${names[0]}" di Accurate…`
+      : `Membuat ${names.length} pemasok di Accurate…`,
+    'loading'
+  );
+
+  try {
+    const result = await createVendors(branch, names);
+    if (activeBranch !== branch) return;
+
+    const createdCount = result?.created?.length ?? 0;
+    const skippedCount = result?.skipped?.length ?? 0;
+    const errors = Array.isArray(result?.errors) ? result.errors : [];
+
+    await loadVendorList(branch);
+    masterCreating = false;
+    renderMasterDialog();
+
+    if (errors.length) {
+      const firstErr = errors[0];
+      showMasterMessage(
+        `${createdCount} dibuat, ${errors.length} gagal (${firstErr.name}: ${firstErr.reason}).`,
+        createdCount ? 'warn' : 'error'
+      );
+    } else if (createdCount) {
+      const extra = skippedCount ? ` (${skippedCount} dilewati karena sudah ada)` : '';
+      showMasterMessage(`${createdCount} pemasok berhasil dibuat di Accurate.${extra}`, 'success');
+    } else {
+      showMasterMessage('Semua pemasok yang dipilih sudah ada di cabang ini.', 'info');
+    }
+  } catch (error) {
+    if (activeBranch !== branch) return;
+    masterCreating = false;
+    renderMasterDialog();
+    showMasterMessage(error?.detail || error?.message || 'Gagal membuat pemasok.', 'error');
   }
 }
 
@@ -724,6 +831,8 @@ function pageMarkup() {
       </div>
       <div class="dialog__body">
         <p class="vn-master-desc">Daftar nama baku pemasok sesuai ketentuan reward supplier.</p>
+        <div id="masterTopBar" class="vn-master-top" hidden></div>
+        <p id="masterMessage" class="vn-message vn-master-msg" role="status" aria-live="polite" hidden></p>
         <ol id="masterList" class="vn-master-list"></ol>
       </div>
     </dialog>
