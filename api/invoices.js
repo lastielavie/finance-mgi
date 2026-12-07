@@ -78,7 +78,7 @@ export default async function handler(req, res) {
     await handleJournalImport(res, body);
     return;
   }
-  if (action === 'vendor-list' || action === 'vendor-rename') {
+  if (action === 'vendor-list' || action === 'vendor-rename' || action === 'vendor-create') {
     await handleVendors(res, body);
     return;
   }
