@@ -132,6 +132,52 @@
   font-size: 13px;
 }
 
+.vendors-page .vn-missing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--rule);
+  background: var(--surface-soft);
+  font-size: 12.5px;
+}
+
+.vendors-page .vn-missing--done {
+  border-color: var(--green);
+  background: var(--green-wash);
+  color: var(--green);
+}
+
+.vendors-page .vn-missing__label {
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.vendors-page .vn-missing__pills {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.vendors-page .vn-missing__pill {
+  padding: 4px 10px;
+  border: 1px solid var(--warning);
+  border-radius: 999px;
+  background: var(--paper-2);
+  color: var(--warning);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--sans);
+  cursor: pointer;
+}
+
+.vendors-page .vn-missing__pill:hover {
+  background: var(--warning-bg, rgba(217, 119, 6, 0.12));
+}
+
 .vendors-page .vn-table-wrap {
   overflow-x: auto;
 }

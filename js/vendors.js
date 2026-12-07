@@ -28,8 +28,9 @@ export const MASTER_SUPPLIERS = Object.freeze([
 
 const GENERIC_TOKENS = new Set([
   'pt', 'cv', 'ud', 'tbk', 'toko', 'indonesia', 'global', 'teknologi',
-  'technology', 'asia', 'bandung', 'jakarta', 'trading', 'sparepart',
-  'computer', 'komputer', 'ponsel', 'gadget', 'murah', 'shop', 'distributor'
+  'technology', 'asia', 'bandung', 'jakarta', 'trading', 'sparepart', 'sperpats',
+  'computer', 'komputer', 'ponsel', 'gadget', 'murah', 'shop', 'distributor',
+  'laptop', 'laptops', 'handphone', 'hanphone'
 ]);
 
 let els = {};
@@ -87,6 +88,20 @@ export function renderVendorsPage(container) {
     const tab = event.target.closest('button[data-filter]');
     if (!tab) return;
     viewFilter = tab.dataset.filter;
+    renderFilterTabs();
+    renderTable();
+  });
+
+  on(els.missingSummary, 'click', (event) => {
+    const pill = event.target.closest('button[data-missing-master]');
+    if (!pill) return;
+    const masterName = pill.dataset.missingMaster ?? '';
+    const keyword =
+      normalizeText(masterName)
+        .split(' ')
+        .find((token) => token.length >= 3 && !GENERIC_TOKENS.has(token)) ?? masterName;
+    viewFilter = 'active';
+    if (els.searchInput) els.searchInput.value = keyword;
     renderFilterTabs();
     renderTable();
   });
@@ -262,39 +277,87 @@ async function loadVendorList(branch) {
   }
 }
 
-function vendorsByTab(tab = viewFilter) {
-  if (tab === 'matched') return vendors.filter((vendor) => !vendor.suspended && Boolean(vendor.match));
+function exactMatchedMasters() {
+  return new Set(
+    vendors
+      .filter((vendor) => !vendor.suspended && vendor.match?.kind === 'exact')
+      .map((vendor) => vendor.match.master)
+  );
+}
+
+function effectiveMatch(vendor, matchedMasters = exactMatchedMasters()) {
+  if (!vendor.match) return null;
+  if (vendor.match.kind === 'similar' && matchedMasters.has(vendor.match.master)) {
+    return null;
+  }
+  return vendor.match;
+}
+
+function vendorsByTab(tab = viewFilter, matchedMasters = exactMatchedMasters()) {
+  if (tab === 'matched') {
+    return vendors.filter((vendor) => !vendor.suspended && Boolean(effectiveMatch(vendor, matchedMasters)));
+  }
   if (tab === 'active') return vendors.filter((vendor) => !vendor.suspended);
   return vendors;
 }
 
-function matchRank(vendor) {
-  if (vendor.match?.kind === 'exact') return 0;
-  if (vendor.match?.kind === 'similar') return 1;
+function matchRank(vendor, matchedMasters) {
+  const match = effectiveMatch(vendor, matchedMasters);
+  if (match?.kind === 'exact') return 0;
+  if (match?.kind === 'similar') return 1;
   return 2;
 }
 
-function filteredVendors() {
-  const base = vendorsByTab();
+function filteredVendors(matchedMasters = exactMatchedMasters()) {
+  const base = vendorsByTab(viewFilter, matchedMasters);
   const query = String(els.searchInput?.value ?? '').trim().toLowerCase();
   const list = query
-    ? base.filter((vendor) =>
-        [vendor.name, vendor.no, vendor.category, vendor.phone, vendor.email, vendor.match?.master]
-          .some((value) => String(value ?? '').toLowerCase().includes(query))
-      )
+    ? base.filter((vendor) => {
+        const match = effectiveMatch(vendor, matchedMasters);
+        return [vendor.name, vendor.no, vendor.category, vendor.phone, vendor.email, match?.master]
+          .some((value) => String(value ?? '').toLowerCase().includes(query));
+      })
     : [...base];
 
   return list.sort((a, b) => {
-    const rankDiff = matchRank(a) - matchRank(b);
+    const rankDiff = matchRank(a, matchedMasters) - matchRank(b, matchedMasters);
     if (rankDiff !== 0) return rankDiff;
     return a.name.localeCompare(b.name, 'id', { sensitivity: 'base' });
   });
 }
 
+function renderMissingSummary(matchedMasters = exactMatchedMasters()) {
+  if (!els.missingSummary) return;
+  const missing = MASTER_SUPPLIERS.filter((master) => !matchedMasters.has(master.name));
+
+  if (!missing.length) {
+    els.missingSummary.className = 'vn-missing vn-missing--done';
+    els.missingSummary.innerHTML = `<span>Semua <strong>${MASTER_SUPPLIERS.length}</strong> Master Supplier sudah sesuai.</span>`;
+    return;
+  }
+
+  els.missingSummary.className = 'vn-missing';
+  els.missingSummary.innerHTML = `
+    <span class="vn-missing__label">Belum sesuai (${missing.length}/${MASTER_SUPPLIERS.length}):</span>
+    <div class="vn-missing__pills">
+      ${missing
+        .map(
+          (master) => `<button
+            type="button"
+            class="vn-missing__pill"
+            data-missing-master="${escapeHtml(master.name)}"
+            title="Cari di Semua Aktif"
+          >${escapeHtml(master.name)}</button>`
+        )
+        .join('')}
+    </div>`;
+}
+
 function renderFilterTabs() {
   if (!els.filterTabs) return;
-  const matched = vendorsByTab('matched');
-  const active = vendorsByTab('active');
+  const matchedMasters = exactMatchedMasters();
+  const matched = vendorsByTab('matched', matchedMasters);
+  const active = vendorsByTab('active', matchedMasters);
 
   const tabs = [
     { id: 'matched', label: `Aktif · Cocok & Mirip (${matched.length})` },
@@ -316,10 +379,13 @@ function renderFilterTabs() {
 function renderTable() {
   if (!els.tableWrap) return;
 
-  const tabRows = vendorsByTab();
-  const rows = filteredVendors();
-  const exactCount = tabRows.filter((v) => v.match?.kind === 'exact').length;
-  const similarCount = tabRows.filter((v) => v.match?.kind === 'similar').length;
+  const matchedMasters = exactMatchedMasters();
+  renderMissingSummary(matchedMasters);
+
+  const tabRows = vendorsByTab(viewFilter, matchedMasters);
+  const rows = filteredVendors(matchedMasters);
+  const exactCount = tabRows.filter((v) => effectiveMatch(v, matchedMasters)?.kind === 'exact').length;
+  const similarCount = tabRows.filter((v) => effectiveMatch(v, matchedMasters)?.kind === 'similar').length;
 
   if (els.countInfo) {
     const summaryParts = [];
@@ -361,7 +427,7 @@ function renderTable() {
         </tr>
       </thead>
       <tbody>
-        ${rows.map((vendor, index) => rowMarkup(vendor, index)).join('')}
+        ${rows.map((vendor, index) => rowMarkup(vendor, index, matchedMasters)).join('')}
       </tbody>
     </table>`;
 
@@ -374,20 +440,21 @@ function renderTable() {
   }
 }
 
-function rowMarkup(vendor, index) {
+function rowMarkup(vendor, index, matchedMasters) {
   const isEditing = editingId === vendor.id;
   const isSaving = savingId === vendor.id;
   const contact = [vendor.phone, vendor.email].filter(Boolean).join(' · ') || '—';
   const suspendedBadge = vendor.suspended
     ? ' <span class="vn-badge">Nonaktif</span>'
     : '';
+  const match = effectiveMatch(vendor, matchedMasters);
 
   let matchHint = '';
-  if (!isEditing && vendor.match) {
+  if (!isEditing && match) {
     matchHint =
-      vendor.match.kind === 'exact'
+      match.kind === 'exact'
         ? '<div class="vn-match vn-match--exact">Sama persis dengan Master Supplier</div>'
-        : `<div class="vn-match vn-match--similar">Mirip: <strong>${escapeHtml(vendor.match.master)}</strong></div>`;
+        : `<div class="vn-match vn-match--similar">Mirip: <strong>${escapeHtml(match.master)}</strong></div>`;
   }
 
   const nameCell = isEditing
@@ -416,12 +483,12 @@ function rowMarkup(vendor, index) {
     </div>`;
   } else {
     const quickBtn =
-      vendor.match?.kind === 'similar'
-        ? `<button type="button" class="btn btn--primary btn--small" data-action="apply-master" data-id="${vendor.id}" title="Samakan nama ke ${escapeHtml(vendor.match.master)}" ${savingId !== null ? 'disabled' : ''}>
+      match?.kind === 'similar'
+        ? `<button type="button" class="btn btn--primary btn--small" data-action="apply-master" data-id="${vendor.id}" title="Samakan nama ke ${escapeHtml(match.master)}" ${savingId !== null ? 'disabled' : ''}>
              ${isSaving ? 'Menyimpan…' : 'Samakan'}
            </button>`
         : '';
-    const editBtnClass = vendor.match?.kind === 'exact' ? 'btn btn--quiet btn--small' : 'btn btn--small';
+    const editBtnClass = match?.kind === 'exact' ? 'btn btn--quiet btn--small' : 'btn btn--small';
     actionCell = `<div class="vn-actions">
       ${quickBtn}
       <button type="button" class="${editBtnClass}" data-action="edit-vendor" data-id="${vendor.id}" ${savingId !== null ? 'disabled' : ''}>
@@ -645,6 +712,7 @@ function pageMarkup() {
           <div id="filterTabs" class="vn-tabs" role="tablist" aria-label="Filter pemasok"></div>
           <span id="countInfo" class="vn-count"></span>
         </div>
+        <div id="missingSummary" class="vn-missing"></div>
         <div id="tableWrap" class="vn-table-wrap"></div>
       </section>
     </div>
