@@ -645,11 +645,14 @@ faktur, ekspor **XLSX + Rincian Barang** memakai `POST /api/invoices`:
    masih gagal diulang satu putaran di klien; kalau tetap gagal, barisnya tetap
    muncul dengan kolom item kosong.
 
-Ekspor XLSX **Faktur penjualan belum lunas** memakai rumus Excel untuk semua
-operasi hitung: `Pembayaran` per baris ditulis `=Total−Piutang`, ringkasan
-dashboard memakai `SUM`/`COUNTA`/`SUMIF` ke sheet cabang, dan baris **Total AR**
-serta **Total AR > 30 hari** di sheet cabang juga berupa rumus. Nilai cache
+Ekspor XLSX **Faktur penjualan belum lunas** dan **Faktur pembelian belum
+lunas** memakai rumus Excel untuk semua operasi hitung: `Pembayaran` per baris
+ditulis `=Total−Piutang` (AR) atau `=Total−Utang` (AP), ringkasan dashboard
+memakai `SUM`/`COUNTA`/`SUMIF` ke sheet cabang, dan baris **Total AR/AP** serta
+**Total AR/AP > 30 hari** di sheet cabang juga berupa rumus. Nilai cache
 disertakan supaya tetap terbaca di penampil yang tidak menghitung ulang.
+Untuk AP, ini berarti kolom Pembayaran di file mengikuti hasil hitungan, bukan
+nilai `totalPayment` apa adanya dari Accurate.
 
 **Faktur penjualan** membuka dengan `Nama barang (opsional)` terisi `jasa qc`
 (default bisa diubah; **Reset** mengembalikannya ke `jasa qc`). Pada kartu

@@ -1976,8 +1976,8 @@ function exportReportXlsx(report, data, buttonEl) {
       asOf,
       kind: isAp ? 'AP' : 'AR',
       owingLabel: isAp ? 'Utang' : 'Piutang',
-      // Hanya AR penjualan yang memakai rumus Excel untuk operasi hitungnya.
-      formulas: report.id === 'faktur-belum-lunas'
+      // AR penjualan dan AP pembelian memakai rumus Excel untuk operasi hitungnya.
+      formulas: report.id === 'faktur-belum-lunas' || report.id === 'faktur-pembelian-belum-lunas'
     });
     const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     const url = URL.createObjectURL(blob);
