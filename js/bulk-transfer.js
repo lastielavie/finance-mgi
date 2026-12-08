@@ -944,7 +944,9 @@ function buildResultLines() {
   const allRows = rows.map((r, idx) => {
     // Baris di tab lain tidak punya DOM, jadi nilainya diambil dari state rows.
     const dom = rowEl(r.id);
-    const value = (field) => dom?.querySelector(`[data-f="${field}"]`)?.value ?? r[field] ?? '';
+    // Baris di tab lain tidak punya DOM, jadi nilainya diambil dari state.
+    // Semua dikonversi ke string karena state bisa berisi angka dari prefill.
+    const value = (field) => String(dom?.querySelector(`[data-f="${field}"]`)?.value ?? r[field] ?? '');
     const srcAcct = value('srcAcct').split(' - ')[0].trim();
     const rawAmount = value('amount').replace(/\./g, '');
     if (!srcAcct && !rawAmount) return null;
