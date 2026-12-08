@@ -645,6 +645,12 @@ faktur, ekspor **XLSX + Rincian Barang** memakai `POST /api/invoices`:
    masih gagal diulang satu putaran di klien; kalau tetap gagal, barisnya tetap
    muncul dengan kolom item kosong.
 
+Ekspor XLSX **Faktur penjualan belum lunas** memakai rumus Excel untuk semua
+operasi hitung: `Pembayaran` per baris ditulis `=Total−Piutang`, ringkasan
+dashboard memakai `SUM`/`COUNTA`/`SUMIF` ke sheet cabang, dan baris **Total AR**
+serta **Total AR > 30 hari** di sheet cabang juga berupa rumus. Nilai cache
+disertakan supaya tetap terbaca di penampil yang tidak menghitung ulang.
+
 **Faktur penjualan** membuka dengan `Nama barang (opsional)` terisi `jasa qc`
 (default bisa diubah; **Reset** mengembalikannya ke `jasa qc`). Pada kartu
 per cabang yang punya barang cocok, tombol **Proses ke jurnal** membuka tab

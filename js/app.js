@@ -1975,7 +1975,9 @@ function exportReportXlsx(report, data, buttonEl) {
     const bytes = buildArWorkbook(report.columns, groups, {
       asOf,
       kind: isAp ? 'AP' : 'AR',
-      owingLabel: isAp ? 'Utang' : 'Piutang'
+      owingLabel: isAp ? 'Utang' : 'Piutang',
+      // Hanya AR penjualan yang memakai rumus Excel untuk operasi hitungnya.
+      formulas: report.id === 'faktur-belum-lunas'
     });
     const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     const url = URL.createObjectURL(blob);
