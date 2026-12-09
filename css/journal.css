@@ -457,6 +457,22 @@
   font-weight: 800;
 }
 
+/* Refresh hanya ikon supaya sebaris dengan chip saldo. */
+.journal .status-chip--action[data-refresh-accurate] {
+  gap: 0;
+  padding: 0 7px;
+  min-width: 25px;
+  justify-content: center;
+}
+
+@keyframes status-chip-spin {
+  to { transform: rotate(360deg); }
+}
+
+.journal .status-chip--loading .hi {
+  animation: status-chip-spin 1s linear infinite;
+}
+
 .journal .status-chip--action .hi {
   width: 13px;
   height: 13px;

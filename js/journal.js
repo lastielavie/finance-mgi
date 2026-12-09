@@ -1008,6 +1008,7 @@ function renderCekAccurate() {
   const canFetch = Boolean(documentState && state.branch && code && documentState.date);
   const loading = entry?.status === 'loading';
   refresh.disabled = !canFetch || loading;
+  refresh.classList.toggle('status-chip--loading', loading);
   refresh.title = canFetch ? 'Muat ulang saldo Accurate' : 'Pilih cabang dan konfirmasi peran BSI OPS dulu';
 
   if (entry?.status === 'ready') {
@@ -3608,7 +3609,7 @@ function pageMarkup() {
             <span id="saldoAkhirReview" class="status-chip status-chip--muted">SALDO AKHIR -</span>
             <span id="cekAccurateReview" class="status-chip status-chip--cek">Cek Accurate: -</span>
             <span id="selisihReview" class="status-chip status-chip--selisih" hidden></span>
-            <button id="refreshCekAccurate" class="status-chip status-chip--cek status-chip--action" type="button" data-refresh-accurate aria-label="Muat ulang saldo Accurate" title="Muat ulang saldo Accurate">${resetIcon()}<span>Refresh</span></button>
+            <button id="refreshCekAccurate" class="status-chip status-chip--cek status-chip--action" type="button" data-refresh-accurate aria-label="Muat ulang saldo Accurate" title="Muat ulang saldo Accurate">${resetIcon()}</button>
           </div>
           <div id="transactionPanel" class="transaction-panel" hidden>
             <div class="transaction-panel-head">
