@@ -639,10 +639,9 @@
 
 .journal .transaction-summary {
   display: grid;
-  align-content: center;
+  align-content: start;
   gap: 3px;
   min-width: 0;
-  height: 100%;
   overflow: visible;
 }
 
@@ -999,10 +998,6 @@
   background: var(--surface);
   box-shadow: 0 0 0 3px var(--accent-shadow);
   outline: none;
-}
-
-.journal .transaction-row--split>.transaction-summary {
-  grid-row: 1 / -1;
 }
 
 .journal .transaction-row--split>.transaction-memo-wrap {
