@@ -957,6 +957,44 @@ function renderSaldoAkhir() {
   els.saldoAkhirReview.textContent = last ? `SALDO AKHIR Rp ${formatStatementAmount(last.balanceText || last.balance)}` : 'SALDO AKHIR -';
 }
 
+function lastStatementRow() {
+  const documentState = currentDocument();
+  const sourceRows = documentState?.rawRows?.length ? documentState.rawRows : activeDocumentRows(documentState);
+  return (sourceRows ?? [])
+    .filter(row => row.balance !== null && row.balance !== undefined && row.dateTime)
+    .sort((a, b) => String(a.dateTime).localeCompare(String(b.dateTime)))
+    .at(-1) ?? null;
+}
+
+function renderSelisih() {
+  const chip = els.selisihReview;
+  if (!chip) return;
+
+  const last = lastStatementRow();
+  const actual = last ? parseStatementAmount(last.balanceText || last.balance) : null;
+  const entry = currentDocument()?.accurateBalance;
+  const canCompare =
+    last && Number.isFinite(actual) &&
+    entry?.status === 'ready' && entry.found && Number.isFinite(entry.amount);
+
+  if (!canCompare) {
+    chip.hidden = true;
+    return;
+  }
+
+  const diff = Math.round((actual - entry.amount) * 100) / 100;
+  chip.hidden = false;
+  if (diff === 0) {
+    chip.className = 'status-chip status-chip--selisih status-chip--selisih-ok';
+    chip.textContent = 'BALANCE';
+    chip.title = `Saldo mutasi ${formatStatementAmount(actual)} sama dengan Accurate`;
+  } else {
+    chip.className = 'status-chip status-chip--selisih status-chip--selisih-warn';
+    chip.textContent = `Selisih Rp ${formatStatementAmount(Math.abs(diff))}`;
+    chip.title = `Mutasi ${formatStatementAmount(actual)} vs Accurate ${formatStatementAmount(entry.amount)}`;
+  }
+}
+
 // Saldo akhir akun BSI Ops menurut Accurate, disimpan per tanggal supaya
 // berpindah tab tanggal tidak kehilangan angka yang sudah ditarik.
 function renderCekAccurate() {
@@ -983,7 +1021,7 @@ function renderCekAccurate() {
       const detail = entry.accountName
         ? `${entry.code} - ${entry.accountName} per ${documentState.date}`
         : `Akun ${entry.code} per ${documentState.date}`;
-      chip.title = `${detail} • Klik: muat ulang • Seret: salin angka`;
+      chip.title = `${detail} • Refresh: muat ulang • Seret: salin angka`;
     }
     return;
   }
@@ -1004,7 +1042,7 @@ function renderCekAccurate() {
 
   chip.className = 'status-chip status-chip--cek';
   chip.textContent = 'Cek Accurate: -';
-  chip.title = canFetch ? 'Klik untuk menarik saldo dari Accurate' : 'Pilih cabang dan konfirmasi peran BSI OPS dulu';
+  chip.title = canFetch ? 'Gunakan tombol Refresh untuk menarik saldo dari Accurate' : 'Pilih cabang dan konfirmasi peran BSI OPS dulu';
 }
 
 async function loadAccurateBalance() {
@@ -1021,6 +1059,7 @@ async function loadAccurateBalance() {
 
   documentState.accurateBalance = { status: 'loading' };
   renderCekAccurate();
+  renderSelisih();
 
   try {
     const result = await fetchAccountBalance(branchId, date, code);
@@ -1042,6 +1081,7 @@ async function loadAccurateBalance() {
   }
 
   renderCekAccurate();
+  renderSelisih();
 }
 
 function selectedAccountFromValue(value) {
@@ -1797,6 +1837,7 @@ function render() {
   renderReviewLine('biayaAdmin', 'BIAYA ADMIN', els.biayaAdminReview);
   renderSaldoAkhir();
   renderCekAccurate();
+  renderSelisih();
   renderTransactionList();
   renderManualJournals();
   renderRolePanel();
@@ -3110,17 +3151,8 @@ function bindEvents(signal) {
     closeManualDialog();
     render();
   });
-  let cekPointerStart = null;
-  els.reviewLine.addEventListener('pointerdown', event => {
-    const chip = event.target.closest('[data-cek-accurate]');
-    cekPointerStart = chip ? { x: event.clientX, y: event.clientY } : null;
-  });
   els.reviewLine.addEventListener('click', event => {
-    if (event.target.closest('[data-refresh-accurate], [data-cek-accurate]')) {
-      const start = cekPointerStart;
-      cekPointerStart = null;
-      // Seret untuk menyalin angka bukan klik untuk menarik saldo.
-      if (start && Math.abs(event.clientX - start.x) + Math.abs(event.clientY - start.y) > 4) return;
+    if (event.target.closest('[data-refresh-accurate]')) {
       loadAccurateBalance();
       return;
     }
@@ -3131,12 +3163,6 @@ function bindEvents(signal) {
     }
     const button = event.target.closest('[data-kind]');
     if (button) openManualDialog(button.dataset.kind);
-  });
-  els.reviewLine.addEventListener('keydown', event => {
-    if (event.key !== 'Enter' && event.key !== ' ') return;
-    if (!event.target.closest('[data-cek-accurate]')) return;
-    event.preventDefault();
-    loadAccurateBalance();
   });
   els.transactionList.addEventListener('click', event => {
     const clearInput = event.target.closest('[data-clear-input]');
@@ -3580,7 +3606,8 @@ function pageMarkup() {
             <span id="setoranTunaiReview" class="status-chip status-chip--muted">SETORAN TUNAI -</span>
             <span id="biayaAdminReview" class="status-chip status-chip--muted">BIAYA ADMIN -</span>
             <span id="saldoAkhirReview" class="status-chip status-chip--muted">SALDO AKHIR -</span>
-            <span id="cekAccurateReview" class="status-chip status-chip--cek" role="button" tabindex="0" data-cek-accurate>Cek Accurate: -</span>
+            <span id="cekAccurateReview" class="status-chip status-chip--cek">Cek Accurate: -</span>
+            <span id="selisihReview" class="status-chip status-chip--selisih" hidden></span>
             <button id="refreshCekAccurate" class="status-chip status-chip--cek status-chip--action" type="button" data-refresh-accurate aria-label="Muat ulang saldo Accurate" title="Muat ulang saldo Accurate">${resetIcon()}<span>Refresh</span></button>
           </div>
           <div id="transactionPanel" class="transaction-panel" hidden>

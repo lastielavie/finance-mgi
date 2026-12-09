@@ -404,19 +404,13 @@
   background: transparent;
   color: var(--accent);
   text-shadow: none;
-  cursor: pointer;
+  cursor: default;
   /* Angka saldo bisa diblok/diseret untuk disalin seperti teks biasa. */
   -webkit-user-select: text;
   user-select: text;
 }
 
-.journal .status-chip--cek:hover:not(:disabled) {
-  background: var(--green-wash);
-  border-color: var(--accent);
-}
-
 .journal .status-chip--cek:disabled {
-  cursor: default;
   opacity: .55;
 }
 
@@ -433,6 +427,28 @@
 .journal .status-chip--cek-error {
   color: var(--text-danger);
   border-color: color-mix(in srgb, var(--text-danger) 45%, transparent);
+}
+
+/* Hasil perbandingan SALDO AKHIR vs Cek Accurate. */
+.journal .status-chip--selisih {
+  border: 1px solid color-mix(in srgb, var(--text-muted) 34%, transparent);
+  background: transparent;
+  color: var(--text-muted);
+  text-shadow: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.journal .status-chip--selisih-ok {
+  border-color: var(--accent);
+  background: var(--green-wash);
+  color: var(--accent);
+}
+
+.journal .status-chip--selisih-warn {
+  border-color: color-mix(in srgb, var(--text-danger) 45%, transparent);
+  background: color-mix(in srgb, var(--text-danger) 10%, var(--surface));
+  color: var(--text-danger);
 }
 
 .journal .status-chip--action {
