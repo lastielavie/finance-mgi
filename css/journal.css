@@ -520,7 +520,7 @@
 .journal .transaction-table-head,
 .journal .transaction-row {
   display: grid;
-  grid-template-columns: 24px minmax(160px, 1.1fr) minmax(180px, 1.1fr) minmax(115px, .8fr) 160px 30px 44px;
+  grid-template-columns: 24px minmax(240px, 1.6fr) minmax(170px, 1.1fr) minmax(140px, 1fr) 160px 30px 44px;
   align-items: center;
   column-gap: 5px;
 }
@@ -639,8 +639,10 @@
 
 .journal .transaction-summary {
   display: grid;
+  align-content: start;
   gap: 3px;
   min-width: 0;
+  overflow: visible;
 }
 
 .journal .transaction-meta {
@@ -651,10 +653,13 @@
 }
 
 .journal .transaction-desc {
+  display: block;
   min-width: 0;
+  max-width: 100%;
   white-space: normal;
+  word-break: break-word;
   overflow-wrap: anywhere;
-  line-height: 1.18;
+  line-height: 1.25;
   color: var(--text-main);
   font-size: 11px;
   font-weight: 900;

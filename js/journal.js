@@ -1368,7 +1368,7 @@ const icons = {
   hide: '<span class="hi hi--x" style="width:14px;height:14px" aria-hidden="true"></span>',
   remove: '<span class="hi hi--x" style="width:14px;height:14px" aria-hidden="true"></span>',
   save: '<span class="hi hi--save" style="width:14px;height:14px" aria-hidden="true"></span>',
-  split: '<span class="hi hi--minus" style="width:14px;height:14px" aria-hidden="true"></span>',
+  split: '<span class="hi hi--plus" style="width:14px;height:14px" aria-hidden="true"></span>',
   unsplit: '<span class="hi hi--minus" style="width:14px;height:14px" aria-hidden="true"></span>'
 };
 
