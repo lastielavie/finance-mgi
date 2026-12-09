@@ -1465,7 +1465,7 @@ function renderTransactionList() {
     return `
       <div class="${rowClass} ${state.splitDrafts[rowKey] ? 'transaction-row--split' : ''}">
         <span class="transaction-no">${visibleIndex + 1}</span>
-        <div class="transaction-summary">
+        <div class="transaction-summary"${splitDraft ? ` style="--split-span:${splitDraft.length + 2};"` : ''}>
           <div class="transaction-desc-cell">
             <span class="transaction-desc" title="${escapeHtml(description)}">${escapeHtml(description)}</span>
             ${item.showStatus ? `<span class="transaction-status transaction-status--${escapeHtml(statusClass)}">${escapeHtml(ROW_STATUS_LABEL[item.status] ?? item.status ?? '')}</span>` : ''}

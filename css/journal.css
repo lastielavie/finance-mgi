@@ -1002,6 +1002,16 @@
   outline: none;
 }
 
+/* Di desktop, baris pecah akun punya beberapa grid row. Rentangkan sel
+   deskripsi supaya memakai tinggi baris penuh, tapi jangan di layar sempit
+   karena layout-nya berbeda. */
+@media (min-width: 721px) {
+  .journal .transaction-row--split>.transaction-summary {
+    grid-column: 2 / 3;
+    grid-row: 1 / span var(--split-span, 1);
+  }
+}
+
 .journal .transaction-row--split>.transaction-memo-wrap {
   height: 100%;
   min-height: 0;
