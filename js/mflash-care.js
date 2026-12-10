@@ -70,29 +70,27 @@ function toIso(value) {
   return new Date(key).toISOString().slice(0, 10);
 }
 
-function readStore() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? 'null');
-    if (!saved || typeof saved !== 'object') return;
-    state.from = String(saved.from ?? '');
-    state.to = String(saved.to ?? '');
-    state.branches = Array.isArray(saved.branches) ? saved.branches.map(String) : [];
-    state.keyword = String(saved.keyword ?? 'jasa qc');
-    state.groups = Array.isArray(saved.groups) ? saved.groups : [];
-    state.bulkRows = Array.isArray(saved.bulkRows) ? saved.bulkRows : [];
-    state.fileId = String(saved.fileId ?? '');
-    state.uploadDate = String(saved.uploadDate ?? '');
-  } catch { /* abaikan data lokal rusak */ }
+// Tool ini sengaja tidak menyimpan pekerjaan. Data hanya hidup selama halaman
+// dibuka; kalau keluar atau refresh, semua kembali kosong.
+function resetState() {
+  state.from = '';
+  state.to = '';
+  state.branches = [];
+  state.keyword = 'jasa qc';
+  state.groups = [];
+  state.bulkRows = [];
+  state.activeBulkTab = '';
+  state.fileId = '';
+  state.uploadDate = '';
+  state.status = 'idle';
+  state.message = 'Siap.';
+  state.busy = false;
 }
 
 function writeStore() {
-  try {
-    localStorage.setItem(STORE_KEY, JSON.stringify({
-      from: state.from, to: state.to, branches: state.branches,
-      keyword: state.keyword, groups: state.groups, bulkRows: state.bulkRows,
-      fileId: state.fileId, uploadDate: state.uploadDate
-    }));
-  } catch { /* localStorage diblokir: state tetap berlaku di halaman ini */ }
+  // Tidak ada penyimpanan. Fungsi ini dipertahankan supaya pemanggil lama
+  // tidak perlu diubah, tetapi hanya menghapus data lama bila masih ada.
+  try { localStorage.removeItem(STORE_KEY); } catch { /* abaikan */ }
 }
 
 function readStoredBranches() {
@@ -530,7 +528,7 @@ export function renderMflashCarePage(container) {
   disposeMflashCarePage();
   root = container;
   els = {};
-  readStore();
+  resetState();
   render();
 
   controller = new AbortController();
@@ -652,6 +650,8 @@ export function disposeMflashCarePage() {
   controller = null;
   for (const node of floatingEls) node.remove();
   floatingEls = [];
+  writeStore();
+  resetState();
   root = null;
   els = {};
 }

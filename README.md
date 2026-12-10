@@ -673,9 +673,11 @@ lagi tersebar di Faktur penjualan, Jurnal BSI, dan Bulk Transfer. Tool ini:
    langsung dari tool; nominal **Cadangan Garansi** diisi dari total jurnal
    cabang.
 
-State tool disimpan di `localStorage` `mgi.mflash-care.v1` supaya tetap ada
-saat halaman dimuat ulang. Pilihan cabang memakai kunci yang sama dengan tool
-lain (`finance-mgi.branches`) lewat tombol **Simpan** / **Muat tersimpan**.
+Pekerjaan di tool ini **tidak disimpan**: keluar halaman atau refresh akan
+mengembalikan semua kolom, rekap, jurnal, dan baris Bulk ke kondisi awal.
+Pilihan cabang yang kamu simpan lewat tombol **Simpan** tetap memakai kunci
+`finance-mgi.branches` seperti tool lain dan bisa dimuat dengan
+**Muat tersimpan**.
 Saat data ditarik muncul layar loading; tabel Bulk dibuat per tab cabang dan
 tiap baris bisa dihapus. Pengaturan akun dibuka lewat ikon roda gigi di
 sebelah kolom tanggal.
