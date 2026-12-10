@@ -28,7 +28,7 @@ let floatingEls = [];
 
 const state = {
   from: '', to: '', branches: [], keyword: 'jasa qc',
-  groups: [], bulkRows: [], activeBulkTab: '', fileId: 'carewis', uploadDate: '',
+  groups: [], bulkRows: [], activeBulkTab: '', fileId: '', uploadDate: '',
   status: 'idle', message: '', busy: false
 };
 
@@ -82,7 +82,7 @@ function readStore() {
     state.keyword = String(saved.keyword ?? 'jasa qc');
     state.groups = Array.isArray(saved.groups) ? saved.groups : [];
     state.bulkRows = Array.isArray(saved.bulkRows) ? saved.bulkRows : [];
-    state.fileId = String(saved.fileId ?? 'carewis');
+    state.fileId = String(saved.fileId ?? '');
     state.uploadDate = String(saved.uploadDate ?? '');
   } catch { /* abaikan data lokal rusak */ }
 }
@@ -117,16 +117,27 @@ function saveStoredBranches(ids) {
 function setStatus(message, busy = false) {
   state.message = message;
   state.busy = busy;
-  if (els.status) {
-    els.status.textContent = message;
-    els.status.dataset.tone = busy ? 'busy' : '';
+
+  // Selalu cari elemen di DOM saat dipanggil: Modal/loading dipindah ke body
+  // dan render() mengganti seluruh isi root, jadi referensi lama mudah basi.
+  const status = document.getElementById('mcStatus');
+  if (status) {
+    status.textContent = message;
+    status.dataset.tone = busy ? 'busy' : '';
   }
-  if (els.loading) els.loading.hidden = !busy;
-  if (els.loadingText) els.loadingText.textContent = message;
-  if (els.run) els.run.disabled = busy;
-  if (els.xlsx) els.xlsx.disabled = busy || !state.groups.some((group) => group.entries?.length);
-  if (els.makeBulk) els.makeBulk.disabled = busy || !state.groups.length;
-  if (els.txt) els.txt.disabled = busy || !state.bulkRows.length;
+  const loading = document.getElementById('mcLoading');
+  if (loading) loading.hidden = !busy;
+  const loadingText = document.getElementById('mcLoadingText');
+  if (loadingText) loadingText.textContent = message;
+
+  const run = document.getElementById('mcRun');
+  if (run) run.disabled = busy;
+  const xlsx = document.getElementById('mcXlsx');
+  if (xlsx) xlsx.disabled = busy || !state.groups.some((group) => group.entries?.length);
+  const makeBulk = document.getElementById('mcMakeBulk');
+  if (makeBulk) makeBulk.disabled = busy || !state.groups.length;
+  const txt = document.getElementById('mcTxt');
+  if (txt) txt.disabled = busy || !state.bulkRows.length;
 }
 
 function pageMarkup() {
@@ -516,7 +527,7 @@ export function renderMflashCarePage(container) {
     if (action === 'mc-reset') {
       state.from = ''; state.to = ''; state.branches = []; state.keyword = 'jasa qc';
       state.groups = []; state.bulkRows = []; state.activeBulkTab = '';
-      state.fileId = 'carewis'; state.uploadDate = '';
+      state.fileId = ''; state.uploadDate = '';
       saveStoredBranches([]);
       writeStore();
       setStatus('Reset. Pilihan cabang tersimpan juga dihapus.');
@@ -533,7 +544,6 @@ export function renderMflashCarePage(container) {
       }
       saveStoredBranches(ids);
       setStatus(`Pilihan ${ids.length} cabang tersimpan.`);
-      render();
     } else if (action === 'mc-load-branches') {
       const saved = readStoredBranches();
       if (!saved) {
@@ -546,7 +556,6 @@ export function renderMflashCarePage(container) {
       state.branches = [...wanted];
       writeStore();
       setStatus(`Pilihan ${saved.length} cabang dimuat.`);
-      render();
     } else if (action === 'mc-accounts') {
       const modal = document.getElementById('mcAccountsModal');
       if (modal) modal.hidden = false;
@@ -559,7 +568,8 @@ export function renderMflashCarePage(container) {
     } else if (action === 'mc-drop-bulk') {
       state.bulkRows.splice(Number(button.dataset.index), 1);
       writeStore();
-      if (els.mcBulkSummary) els.mcBulkSummary.innerHTML = bulkSummaryMarkup();
+      const summary = document.getElementById('mcBulkSummary');
+      if (summary) summary.innerHTML = bulkSummaryMarkup();
       render();
     } else if (action === 'mc-xlsx') downloadJournal();
     else if (action === 'mc-bulk') makeBulk();
@@ -582,13 +592,15 @@ export function renderMflashCarePage(container) {
     if (input.id === 'mcFileId') { state.fileId = input.value.trim(); writeStore(); }
     if (input.id === 'mcUploadDate') {
       state.uploadDate = input.value;
-      if (els.mcBulkSummary) els.mcBulkSummary.innerHTML = bulkSummaryMarkup();
+      const summary = document.getElementById('mcBulkSummary');
+      if (summary) summary.innerHTML = bulkSummaryMarkup();
       writeStore();
     }
     if (input.dataset.bulk !== undefined) {
       const row = state.bulkRows[Number(input.dataset.bulk)];
       if (row) row.amount = input.value;
-      if (els.mcBulkSummary) els.mcBulkSummary.innerHTML = bulkSummaryMarkup();
+      const summary = document.getElementById('mcBulkSummary');
+      if (summary) summary.innerHTML = bulkSummaryMarkup();
     }
     const branch = input.dataset.entry;
     if (branch) {
