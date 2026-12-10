@@ -111,13 +111,10 @@ body:not(.in-detail) .catalog-page > aside.app-sidebar {
 }
 
 .side-nav { display: grid; gap: 2px; }
-.side-title {
-  margin: 14px 8px 4px;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
+.side-divider {
+  height: 1px;
+  margin: 10px 8px;
+  background: var(--rule);
 }
 
 .side-item {
@@ -153,7 +150,7 @@ body:not(.in-detail) .catalog-page > aside.app-sidebar {
   color: var(--ink-soft);
 }
 
-.app-content { min-width: 0; padding: 28px 36px 80px; }
+.app-content { min-width: 0; padding: 28px 36px 32px; }
 .app-content__body { max-width: 1080px; margin: 0 auto; }
 
 .content-head {
@@ -358,7 +355,7 @@ body:not(.in-detail) .catalog-page > aside.app-sidebar {
 }
 
 .catalog-section {
-  margin-top: 28px;
+  margin-top: 20px;
 }
 
 .section-label {

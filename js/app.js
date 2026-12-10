@@ -499,7 +499,7 @@ function updateResults() {
   if (results) results.innerHTML = resultsMarkup(reports);
 
   const status = document.getElementById('results-status');
-  if (status) status.textContent = `${reports.length} laporan ditampilkan.`;
+  if (status) status.textContent = `${reports.length} menu ditampilkan.`;
 }
 
 function updateDate() {
@@ -554,26 +554,25 @@ function sidebarMarkup() {
     <span>${esc(title)}</span><small>${count}</small>
   </button>`;
 
-  const section = (title, groups) => {
-    const items = groups
-      .map((group) => (inGroup(group.id) ? item(group.id, group.title, inGroup(group.id)) : ''))
-      .join('');
-    return items ? `<p class="side-title">${esc(title)}</p>${items}` : '';
-  };
+  const section = (groups) => groups
+    .map((group) => (inGroup(group.id) ? item(group.id, group.title, inGroup(group.id)) : ''))
+    .join('');
 
   return `<aside class="app-sidebar" id="appSidebar">
     <div class="side-brand">Finance MGI</div>
     <label class="side-search">
       <span class="visually-hidden">Cari laporan</span>
       <span class="hi hi--search" aria-hidden="true" style="width:16px;height:16px"></span>
-      <input id="q" type="search" placeholder="Cari laporan…" aria-controls="results" autocomplete="off" spellcheck="false">
+      <input id="q" type="search" placeholder="Cari menu…" aria-controls="results" autocomplete="off" spellcheck="false">
       <kbd>/</kbd>
     </label>
-    <nav class="side-nav" aria-label="Navigasi laporan">
+    <nav class="side-nav" aria-label="Navigasi menu">
       ${isLimitedRole() ? '' : item('favorit', 'Favorit', favoriteReports().length)}
-      ${item('semua', 'Semua laporan', reports.length)}
-      ${section('Laporan', GROUPS.filter((group) => group.id !== 'tools'))}
-      ${section('Alat', GROUPS.filter((group) => group.id === 'tools'))}
+      ${item('semua', 'Semua menu', reports.length)}
+      <div class="side-divider" aria-hidden="true"></div>
+      ${section(GROUPS.filter((group) => group.id !== 'tools'))}
+      <div class="side-divider" aria-hidden="true"></div>
+      ${section(GROUPS.filter((group) => group.id === 'tools'))}
     </nav>
     <div class="side-foot">
       <span class="status"><span class="status__dot" aria-hidden="true"></span><span id="status-text">Belum tersambung ke Accurate.id</span></span>
@@ -593,17 +592,14 @@ function renderList() {
           <span class="hi hi--menu" style="width:18px;height:18px" aria-hidden="true"></span>
         </button>
         <div class="content-head__text">
-          <h1 class="view__title" id="view-title" tabindex="-1">Laporan<span class="type-count">${visibleReports().length}</span></h1>
-          <p class="type-lede">Pilih dari daftar, atau ketik saja nama laporannya.</p>
+          <h1 class="view__title" id="view-title" tabindex="-1">Ruang Kerja<span class="type-count">${visibleReports().length}</span></h1>
+          <p class="type-lede">Pilih menu di bawah atau cari langsung namanya.</p>
         </div>
         <button type="button" class="type-logout" data-action="logout"${state.sessionEnabled ? '' : ' hidden'}>Keluar</button>
       </header>
       <div class="app-content__body">
         <div id="results">${resultsMarkup(reports)}</div>
-        <p class="visually-hidden" id="results-status" aria-live="polite">${reports.length} laporan ditampilkan.</p>
-        <p class="type-hint">${isLimitedRole()
-          ? 'Tekan <kbd>/</kbd> untuk mencari laporan.'
-          : 'Tekan <kbd>/</kbd> untuk mencari laporan. Klik <span>&#9734;</span> untuk menyimpan laporan ke Favorit.'}</p>
+        <p class="visually-hidden" id="results-status" aria-live="polite">${reports.length} menu ditampilkan.</p>
       </div>
     </div>
     <div class="sidebar-backdrop" data-action="toggle-sidebar" hidden></div>
