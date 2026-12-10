@@ -50,6 +50,7 @@ body.has-topbar .detail__arrow { display: none; }
   display: grid;
   grid-template-columns: 248px minmax(0, 1fr);
   min-height: 100vh;
+  padding: 0;
 }
 
 .app-sidebar {
@@ -63,6 +64,13 @@ body.has-topbar .detail__arrow { display: none; }
   border-right: 1px solid var(--rule);
   background: var(--paper-2);
   overflow-y: auto;
+}
+
+/* menu-decor.css memaksa semua anak .catalog-page jadi position: relative.
+   Kita perlu sticky untuk sidebar, jadi menang dengan spesifisitas lebih tinggi. */
+body:not(.in-detail) .catalog-page > aside.app-sidebar {
+  position: sticky;
+  z-index: 2;
 }
 
 .side-brand {
