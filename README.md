@@ -62,7 +62,8 @@ npx vercel dev
 | `js/audit.js` | Halaman Audit Mutasi BSI: paste/unggah XLSX, CSV, DOCX, atau teks; tab periode, tanda QRIS/EDC/OPS/SETORAN, salin nilai, ekspor DOCX |
 | `js/refund.js`, `js/transaction-marker.js` | Refund Formatter dan Transaction Marker, dipindah dari Pandora tanpa helper `global/` |
 | `js/netzme.js`, `lib/xlsx-read.js` | Rekap Netzme dari XLSX dengan pembaca lokal (tanpa SheetJS/CDN) |
-| `js/bulk-transfer.js`, `js/bulk-data.js` | Bulk Transfer: grid transfer, template (termasuk **Mflash Care** dengan pilihan cabang + simpan/muat), autocomplete bank, ekspor TXT pipe-delimited 28 kolom |
+| `js/bulk-transfer.js`, `js/bulk-data.js`, `lib/bulk-care.js` | Bulk Transfer: grid transfer, template, autocomplete bank, ekspor TXT pipe-delimited 28 kolom; generator baris MFLASH CARE ada di `lib/bulk-care.js` |
+| `js/mflash-care.js`, `css/mflash-care.css` | Tool MFlash Care: rekap jasa qc → jurnal per tanggal → XLSX jurnal → baris & TXT Bulk Transfer dalam satu halaman |
 | `js/recurring-journal.js`, `lib/recurring-core.js` | Jurnal berulang per akhir bulan, ekspor memakai `lib/journal-export.js` |
 | `js/slip-gaji.js`, `js/slip-logos.js` | Generator slip bagi hasil teknisi: PDF via `vendor/jspdf.umd.min.js`, ZIP via `lib/xlsx.js` |
 | `js/tool-shared.js`, `css/tool-shared.css` | Helper bersama tool port: clipboard, download, dan editor layar penuh |
@@ -109,6 +110,7 @@ npx vercel dev
 | `scripts/test-audit.mjs` | Tes logika Audit Mutasi BSI, nominal salin, dan ekspor DOCX (`node --test scripts/test-audit.mjs`) |
 | `scripts/test-journal.mjs` | Tes logika jurnal, parser statement, dan export (`node --test scripts/test-journal.mjs`) |
 | `scripts/test-purchase.mjs` | Tes pemetaan kolom, serial tanggal, nama file, dan workbook Faktur Pembelian |
+| `scripts/test-mflash-care.mjs` | Tes pemetaan cabang ke rekening OPS, 3 baris MFLASH CARE, dan format TXT |
 | `scripts/test-gross-profit.mjs` | Tes penjumlahan akun anak, daftar tanggal, nama file, dan workbook per tanggal |
 | `scripts/test-sales-return.mjs` | Tes pembacaan `charField3`, filter kategori jasa, dan penyusunan hasil retur |
 | `scripts/check-sales-return.mjs` | Uji penarikan retur dari terminal untuk satu cabang dan satu nomor |
@@ -654,15 +656,23 @@ disertakan supaya tetap terbaca di penampil yang tidak menghitung ulang.
 Untuk AP, ini berarti kolom Pembayaran di file mengikuti hasil hitungan, bukan
 nilai `totalPayment` apa adanya dari Accurate.
 
-**Faktur penjualan** membuka dengan `Nama barang (opsional)` terisi `jasa qc`
-(default bisa diubah; **Reset** mengembalikannya ke `jasa qc`). Pada kartu
-per cabang yang punya barang cocok, tombol **Proses ke jurnal** membuka tab
-baru `#/jurnal-bsi?prefill=...`. Jurnal BSI membuat satu **jurnal manual per
-tanggal** dengan nominal sesuai rekap cabang itu dan keterangan `adj jasa qc`
-(bisa diubah). Akun debit/kredit diambil dari peran **`JASA_QC_DEBIT`** dan
-**`JASA_QC_KREDIT`** di panel **COA Pilihan**, yang disimpan per cabang lewat
-`/api/coa`; kolom akun pada jurnal hasil prefill dikunci, tanggal/keterangan/
-nominal tetap bisa diedit.
+Alur jasa qc sekarang ada di satu tool **MFlash Care** (grup **Tools**), bukan
+lagi tersebar di Faktur penjualan, Jurnal BSI, dan Bulk Transfer. Tool ini:
+
+1. menarik rekap `jasa qc` per cabang dan per tanggal dari
+   `/api/report?report=faktur-penjualan` + `/api/item-recap` (keyword default
+   `jasa qc`, tetap bisa diubah);
+2. menyusun satu jurnal per tanggal dengan keterangan `adj jasa qc` (bisa
+   diubah) dan akun debit/kredit dari peran **`JASA_QC_DEBIT`** /
+   **`JASA_QC_KREDIT`** yang disimpan per cabang lewat `/api/coa` — pengaturan
+   akun tersedia di dalam tool, kolom akun dikunci;
+3. mengunduh **XLSX jurnal** langsung dari tool;
+4. membuat baris **MFLASH CARE** (3 transaksi per cabang) dan mengunduh **TXT**
+   langsung dari tool; nominal **Cadangan Garansi** diisi dari total jurnal
+   cabang.
+
+State tool disimpan di `localStorage` `mgi.mflash-care.v1` supaya tetap ada
+saat halaman dimuat ulang.
 
 Laporan yang tidak membutuhkan rincian barang cukup diberi `itemDetail: false`
 di `js/data.js` (contoh: `faktur-belum-lunas`). Tombolnya menjadi **Unduh XLSX**
@@ -854,35 +864,19 @@ node --env-file=.env.local scripts/check-sales-return.mjs cimanggis MF-FP.0120
 node --env-file=.env.local scripts/check-sales-return.mjs cimanggis SRT.2026.11.00002 charField4
 ```
 
-## Bulk Transfer — template Mflash Care
+## Bulk Transfer — format TXT
 
-Template **Mflash Care** di menu Template tidak langsung menulis tabel. Saat
-dipilih, muncul dialog daftar cabang (`OPS_ACCOUNTS`) dengan checkbox, tombol
-**Pilih semua**, **Kosongkan**, **Simpan**, **Muat simpan**, dan **Jalankan**.
-Pilihan cabang disimpan di `localStorage` (`finance-mgi.bulk-care-branches`),
-jadi bisa dipakai ulang; hanya cabang yang dicentang yang diproses.
+Template **Mflash Care** sudah dipindah ke tool **MFlash Care**. Bulk Transfer
+tetap memakai generator yang sama dari `lib/bulk-care.js`, jadi format TXT-nya
+identik: `0|fileId|tanggal|numRecord|totalAmt|`, header 28 kolom, lalu satu
+baris per transaksi.
 
-Setiap cabang yang dipilih menghasilkan **3 baris** BSI (`Transfer Type: PB`,
-bank `BANK BSI` / `451`, `Subject: MFLASH CARE`, nominal dikosongkan untuk diisi
-kemudian):
+Setiap cabang menghasilkan **3 baris** BSI (`Transfer Type: PB`, bank
+`BANK BSI` / `451`, `Subject: MFLASH CARE`):
 
-1. `cabang` → `6000003725` — Cadangan Garansi
+1. `cabang` → `6000003725` — Cadangan Garansi (nominal dari total jurnal)
 2. `cabang` → `1210002223` — Madinah Multimedia Telekomunikasi
 3. `1210002223 - Madinah Multimedia Telekomunikasi` → rekening cabang
-
-Setelah dijalankan, tabel transaksi menampilkan **tab per cabang** (3 baris per
-tab). Tab hanya memfilter tampilan; `buildResultLines()` tetap membaca seluruh
-`rows` memakai nilai state sebagai fallback untuk baris di tab lain, jadi
-**hasil unduhan tetap satu file TXT** berisi semua cabang. Tombol **Jalankan**
-kini berada di dalam kartu dialog (daftar cabang saja yang digulir).
-
-Dari **Jurnal BSI**, setiap kali template jurnal berhasil diunduh, cabang
-bersangkutan masuk antrean (`localStorage` `mgi_journal_care_queue`) beserta
-total nominal debit jurnalnya. Tombol **Ke Bulk Care (N)** di toolbar membuka
-tab baru ke `#/bulk-transfer?care=...` dengan cabang-cabang itu sudah
-tercentang di dialog Mflash Care; tombol kecil `×` mengosongkan antrean. Saat
-**Jalankan**, nominal baris **Cadangan Garansi** diisi otomatis dari total
-jurnal cabang itu; dua baris lainnya tetap kosong untuk diisi manual.
 
 Rekening Cadangan Garansi dan MMT ada di `CARE_ACCOUNTS` (`js/bulk-data.js`).
 Template lain (`Top-up Sparepart`, `PB > MMT`, `Solution`, `Payroll`, supplier)

@@ -84,8 +84,6 @@ const ROW_STATUS_LABEL = {
 
 const JOURNAL_MODE_KEY = 'pandorastack_accurate_journal_mode';
 const JOURNAL_BRANCH_KEY = 'mgi_journal_branch';
-// Antrean cabang yang jurnalnya sudah diunduh, dikirim ke Bulk Care nanti.
-const JOURNAL_CARE_QUEUE_KEY = 'mgi_journal_care_queue';
 // COA disimpan di browser supaya pilih cabang terasa instan. Umurnya mengikuti
 // TTL server yang dikirim di respons (COA_TTL_MINUTES).
 const COA_STORE_KEY = 'mgi_journal_coa_v1';
@@ -1865,7 +1863,6 @@ function render() {
   }
   els.exportButton.disabled = !hasBranch || !canExport;
   if (els.importJournalButton) els.importJournalButton.disabled = !hasBranch || !canExport;
-  renderCareQueueButton();
 }
 
 function updateManualDialog() {
@@ -2714,72 +2711,6 @@ function singleJournalRows(documentState) {
   return prepareJournalRowsForExport(documentState, state.journalMode);
 }
 
-function readCareQueue() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(JOURNAL_CARE_QUEUE_KEY) ?? '[]');
-    if (!Array.isArray(parsed)) return [];
-    const unique = new Map();
-    for (const item of parsed) {
-      const id = String(item?.id ?? item ?? '').trim();
-      if (!id) continue;
-      const amount = Number(item?.amount ?? 0);
-      const prev = unique.get(id);
-      unique.set(id, {
-        id,
-        name: String(item?.name ?? prev?.name ?? ''),
-        amount: Number.isFinite(amount) && amount > 0 ? amount : Number(prev?.amount ?? 0)
-      });
-    }
-    return [...unique.values()];
-  } catch {
-    return [];
-  }
-}
-
-function writeCareQueue(items) {
-  try {
-    localStorage.setItem(JOURNAL_CARE_QUEUE_KEY, JSON.stringify(items));
-  } catch { /* localStorage diblokir: antrean hanya berlaku untuk halaman ini */ }
-  renderCareQueueButton();
-}
-
-// Nominal jurnal yang diekspor dipakai sebagai default Bulk Care.
-function journalExportTotal(rows) {
-  return rows.reduce((sum, row) => {
-    if (!Array.isArray(row) || row[0] !== 'ACCOUNT' || String(row[3]).toUpperCase() !== 'DEBIT') return sum;
-    const amount = Number(row[4]);
-    return Number.isFinite(amount) ? sum + amount : sum;
-  }, 0);
-}
-
-function markCurrentBranchDone(amount = 0) {
-  if (!state.branch) return;
-  const branch = state.branches.find((item) => item.id === state.branch);
-  const queue = readCareQueue().filter((item) => item.id !== state.branch);
-  queue.push({
-    id: state.branch,
-    name: branch?.name ?? branch?.label ?? state.branch,
-    amount: Number(amount) > 0 ? Number(amount) : 0
-  });
-  writeCareQueue(queue);
-}
-
-function renderCareQueueButton() {
-  if (!els.careQueueButton) return;
-  const count = readCareQueue().length;
-  els.careQueueButton.hidden = count === 0;
-  els.careQueueButton.textContent = `Ke Bulk Care (${count})`;
-  if (els.careQueueClear) els.careQueueClear.hidden = count === 0;
-}
-
-function sendCareQueueToBulk() {
-  const queue = readCareQueue();
-  if (!queue.length) return;
-  const branches = queue.map((item) => ({ id: item.id, name: item.name, amount: item.amount }));
-  const payload = encodeURIComponent(JSON.stringify({ v: 1, branches }));
-  window.open(`#/bulk-transfer?care=${payload}`, '_blank', 'noopener');
-}
-
 function downloadWorkbook(bytes, filename) {
   const blob = new Blob([bytes], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -2800,7 +2731,6 @@ async function exportDocumentByDate(documentState) {
     const rows = singleJournalRows(documentState);
     const filename = `journal-accurate-${state.branch}-${documentState.date}.xlsx`;
     downloadWorkbook(buildJournalWorkbook(rows), filename);
-    markCurrentBranchDone(journalExportTotal(rows));
   } catch (error) {
     setErrors([error.message || 'Ekspor gagal.']);
   }
@@ -2821,7 +2751,6 @@ async function exportAllDocuments() {
       ? `journal-accurate-${state.branch}-${firstDate}.xlsx`
       : `journal-accurate-${state.branch}-${firstDate}_${lastDate}.xlsx`;
     downloadWorkbook(buildJournalWorkbook(allRows), filename);
-    markCurrentBranchDone(journalExportTotal(allRows));
   } catch (error) {
     setErrors([error.message || 'Ekspor semua gagal.']);
   }
@@ -3479,8 +3408,6 @@ function bindEvents(signal) {
   els.importCancel.addEventListener('click', closeImportDialog);
   els.importSuccessClose.addEventListener('click', closeImportDialog);
   els.clearButton.addEventListener('click', clearMutasi);
-  els.careQueueButton.addEventListener('click', sendCareQueueToBulk);
-  els.careQueueClear.addEventListener('click', () => writeCareQueue([]));
   els.exportButton.addEventListener('pointerenter', prefetchExportLibrary);
   els.exportButton.addEventListener('focus', prefetchExportLibrary);
   document.addEventListener('click', event => {
@@ -3562,10 +3489,6 @@ function pageMarkup() {
               </a>
               <button id="manualJournalButton" class="btn-icon" type="button" title="Tambah jurnal manual" aria-label="Tambah jurnal manual" disabled>
                 <span class="hi hi--file" style="width:18px;height:18px" aria-hidden="true"></span>
-              </button>
-              <button id="careQueueButton" class="care-queue-button" type="button" title="Kirim daftar cabang yang sudah selesai ke Bulk Transfer Mflash Care" hidden>Ke Bulk Care (0)</button>
-              <button id="careQueueClear" class="btn-icon" type="button" title="Kosongkan antrean Bulk Care" aria-label="Kosongkan antrean Bulk Care" hidden>
-                <span class="hi hi--x" style="width:14px;height:14px" aria-hidden="true"></span>
               </button>
               <span class="toolbar-separator" aria-hidden="true"></span>
               <button id="clearButton" class="btn-icon btn-delete" type="button" title="Bersihkan mutasi dan jurnal manual" aria-label="Bersihkan mutasi dan jurnal manual" disabled>
@@ -3731,75 +3654,6 @@ function pageMarkup() {
   </div>`;
 }
 
-// Payload dari tombol "Proses ke jurnal" di Faktur penjualan. Dibaca dari
-// hash karena app.js sengaja membuang query saat menentukan rute.
-function readJournalPrefill() {
-  const query = String(location.hash ?? '').split('?')[1];
-  if (!query) return null;
-  const encoded = new URLSearchParams(query).get('prefill');
-  if (!encoded) return null;
-  try {
-    const payload = JSON.parse(encoded);
-    return payload && payload.v === 1 && Array.isArray(payload.entries) ? payload : null;
-  } catch {
-    return null;
-  }
-}
-
-async function applyJournalPrefill() {
-  const payload = readJournalPrefill();
-  if (!payload) return;
-
-  const branch = state.branches.find((item) => item.id === payload.branch);
-  if (!branch) {
-    setErrors([`Cabang "${payload.branch ?? '-'}" tidak ditemukan di daftar Jurnal BSI.`]);
-    render();
-    return;
-  }
-
-  await selectBranchChoice(branch);
-  if (!state.accounts) return;
-
-  const debit = state.accounts.JASA_QC_DEBIT?.code ?? '';
-  const credit = state.accounts.JASA_QC_KREDIT?.code ?? '';
-  if (!debit || !credit) {
-    setErrors([
-      'Akun JASA_QC_DEBIT dan JASA_QC_KREDIT belum diisi di panel COA Pilihan untuk cabang ini.'
-    ]);
-    render();
-    return;
-  }
-
-  const memo = String(payload.memo || 'adj jasa qc').slice(0, 120);
-  for (const entry of payload.entries) {
-    const date = String(entry.date ?? '').trim();
-    const amount = Number(entry.amount ?? 0);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !(amount > 0)) continue;
-
-    state.manualJournals.push({
-      id: `jm-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      date,
-      memo,
-      lockedAccounts: true,
-      lines: [
-        { accountCode: debit, side: 'DB', amount },
-        { accountCode: credit, side: 'CR', amount }
-      ]
-    });
-    ensureDocumentForDate(date);
-  }
-
-  if (!state.manualJournals.length) {
-    setErrors(['Tidak ada tanggal dan nominal yang bisa dibuatkan jurnal.']);
-    render();
-    return;
-  }
-
-  const last = state.manualJournals.at(-1);
-  state.activeDocumentIndex = state.documents.findIndex((doc) => doc.date === last.date);
-  recompute();
-}
-
 export async function renderJournalPage(container) {
   disposeJournalPage();
   container.innerHTML = pageMarkup();
@@ -3827,7 +3681,6 @@ export async function renderJournalPage(container) {
     render();
     return;
   }
-  await applyJournalPrefill();
   // Segarkan COA semua cabang di latar belakang, selagi user membaca
   // halaman/menempel mutasi.
   warmCoaCache();

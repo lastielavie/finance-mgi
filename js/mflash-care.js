@@ -1,0 +1,526 @@
+// Tool MFlash Care: satu halaman untuk rekap jasa qc, jurnal per tanggal,
+// XLSX jurnal, dan TXT Bulk Transfer. Tidak bergantung pada halaman lain.
+
+import {
+  fetchBranches, fetchReport, fetchItemRecap, fetchCoa, saveCoaRoles
+} from './api.js';
+import { dateFieldMarkup, initDatePickers, syncDatePickers } from './date-picker.js';
+import { downloadBlob } from './tool-shared.js';
+import { manualJournalToRows } from '../lib/journal-core.js';
+import { buildJournalWorkbook } from '../lib/journal-export.js';
+import { buildCareRows, buildBulkTxt, findOpsAccount } from '../lib/bulk-care.js';
+
+const STORE_KEY = 'mgi.mflash-care.v1';
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+const MONTH_KEY = {
+  jan: 0, feb: 1, mar: 2, apr: 3,
+  mei: 4, may: 4, jun: 5, jul: 6,
+  agu: 7, aug: 7, sep: 8, okt: 9, oct: 9,
+  nov: 10, des: 11, dec: 11
+};
+
+let root = null;
+let els = {};
+let controller = null;
+
+const state = {
+  from: '', to: '', branches: [], keyword: 'jasa qc',
+  groups: [], bulkRows: [], fileId: 'carewis', uploadDate: '',
+  status: 'idle', message: '', busy: false
+};
+
+const esc = (value) => String(value ?? '')
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+// Sama dengan lib/recap.js, tapi lokal supaya tidak mengimpor modul server.
+function parseKeywords(raw) {
+  const seen = new Set();
+  const words = [];
+  for (const part of String(raw ?? '').split(/[;\n]+/)) {
+    const word = part.trim().slice(0, 40);
+    if (!word) continue;
+    const key = word.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    words.push(word);
+    if (words.length >= 5) break;
+  }
+  return words;
+}
+
+function dateKey(value) {
+  const text = String(value ?? '').trim();
+  let match = /^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/.exec(text);
+  if (match) {
+    const month = MONTH_KEY[match[2].toLowerCase().slice(0, 3)] ?? 0;
+    return Date.UTC(Number(match[3]), month, Number(match[1]));
+  }
+  match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (match) return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
+  if (match) return Date.UTC(Number(match[3]), Number(match[2]) - 1, Number(match[1]));
+  return Number.MAX_SAFE_INTEGER;
+}
+
+function toIso(value) {
+  const key = dateKey(value);
+  if (!Number.isFinite(key) || key === Number.MAX_SAFE_INTEGER) return '';
+  return new Date(key).toISOString().slice(0, 10);
+}
+
+function readStore() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? 'null');
+    if (!saved || typeof saved !== 'object') return;
+    state.from = String(saved.from ?? '');
+    state.to = String(saved.to ?? '');
+    state.branches = Array.isArray(saved.branches) ? saved.branches.map(String) : [];
+    state.keyword = String(saved.keyword ?? 'jasa qc');
+    state.groups = Array.isArray(saved.groups) ? saved.groups : [];
+    state.bulkRows = Array.isArray(saved.bulkRows) ? saved.bulkRows : [];
+    state.fileId = String(saved.fileId ?? 'carewis');
+    state.uploadDate = String(saved.uploadDate ?? '');
+  } catch { /* abaikan data lokal rusak */ }
+}
+
+function writeStore() {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify({
+      from: state.from, to: state.to, branches: state.branches,
+      keyword: state.keyword, groups: state.groups, bulkRows: state.bulkRows,
+      fileId: state.fileId, uploadDate: state.uploadDate
+    }));
+  } catch { /* localStorage diblokir: state tetap berlaku di halaman ini */ }
+}
+
+function setStatus(message, busy = false) {
+  state.message = message;
+  state.busy = busy;
+  if (els.status) {
+    els.status.textContent = message;
+    els.status.dataset.tone = busy ? 'busy' : '';
+  }
+  if (els.run) els.run.disabled = busy;
+  if (els.xlsx) els.xlsx.disabled = busy || !state.groups.some((group) => group.entries?.length);
+  if (els.makeBulk) els.makeBulk.disabled = busy || !state.groups.length;
+  if (els.txt) els.txt.disabled = busy || !state.bulkRows.length;
+}
+
+function pageMarkup() {
+  const branches = state.branches.length
+    ? state.branches
+    : [];
+  const branchOptions = (els.allBranches ?? []).map((branch) => `
+    <label><input type="checkbox" name="mc-branch" value="${esc(branch.id)}"${branches.includes(branch.id) ? ' checked' : ''}> ${esc(branch.name || branch.id)}</label>
+  `).join('') || '<span class="mc-muted">Daftar cabang belum dimuat.</span>';
+
+  return `<div class="mflash-care detail">
+    <div class="detail__head">
+      <div class="detail__topline">
+        <a class="detail__arrow" href="#/" aria-label="Kembali ke daftar laporan">&larr;</a>
+        <h1 class="detail__title" tabindex="-1">MFlash Care</h1>
+      </div>
+    </div>
+    <div class="detail__body">
+      <section class="panel mc-panel">
+        <form class="filters mc-filters" id="mcForm" novalidate>
+          ${dateFieldMarkup('from', 'Dari tanggal', state.from)}
+          ${dateFieldMarkup('to', 'Sampai tanggal', state.to)}
+          <div class="field field--wide">
+            <label class="field__label" for="mcKeyword">Nama barang</label>
+            <input class="field__input" id="mcKeyword" name="mcKeyword" type="search" value="${esc(state.keyword)}" placeholder="mis. jasa qc" autocomplete="off" spellcheck="false">
+            <p class="field__hint">Default <strong>jasa qc</strong>, tetap bisa diubah.</p>
+          </div>
+          <div class="field field--wide">
+            <span class="field__label">Cabang</span>
+            <div class="branch-picker" id="mcBranches">${branchOptions}</div>
+            <div class="branch-picker__actions">
+              <button type="button" class="btn btn--quiet btn--small" data-action="mc-all">Pilih semua</button>
+              <button type="button" class="btn btn--quiet btn--small" data-action="mc-none">Kosongkan</button>
+            </div>
+          </div>
+          <div class="filters__actions">
+            <button type="submit" class="btn" id="mcRun">Tarik data</button>
+            <button type="button" class="btn btn--quiet" id="mcReset">Reset</button>
+          </div>
+        </form>
+        <p class="mc-status" id="mcStatus" role="status" aria-live="polite">Siap.</p>
+      </section>
+
+      <section class="panel mc-panel">
+        <div class="mc-panel__head">
+          <h2>1. Rekap &amp; Jurnal</h2>
+          <div class="mc-actions">
+            <button type="button" class="btn" id="mcXlsx" data-action="mc-xlsx">Unduh XLSX Jurnal</button>
+            <button type="button" class="btn btn--quiet" id="mcMakeBulk" data-action="mc-bulk">Buat Bulk Transfer</button>
+          </div>
+        </div>
+        <div id="mcJournal">${journalMarkup()}</div>
+      </section>
+
+      <section class="panel mc-panel">
+        <div class="mc-panel__head"><h2>2. Bulk Transfer — MFLASH CARE</h2></div>
+        <div class="mc-params">
+          <label>Upload File ID <input class="field__input" id="mcFileId" value="${esc(state.fileId)}"></label>
+          <label>Upload Date ${dateFieldMarkup('mcUploadDate', 'Upload Date', state.uploadDate, { id: 'mcUploadDate' })}</label>
+          <span class="mc-summary" id="mcBulkSummary">${bulkSummaryMarkup()}</span>
+          <button type="button" class="btn" id="mcTxt" data-action="mc-txt">Unduh TXT</button>
+        </div>
+        <div id="mcBulkTable">${bulkTableMarkup()}</div>
+      </section>
+
+      <details class="panel mc-panel mc-accounts">
+        <summary>Pengaturan akun per cabang</summary>
+        <p class="field__hint">Diisi sekali per cabang. Akun dipakai sebagai Debit/Kredit jurnal otomatis.</p>
+        <div id="mcAccounts">${accountsMarkup()}</div>
+        <button type="button" class="btn" data-action="mc-save-roles">Simpan akun</button>
+      </details>
+    </div>
+  </div>`;
+}
+
+function journalMarkup() {
+  if (!state.groups.length) return '<p class="mc-muted">Belum ada rekap. Isi tanggal/cabang lalu klik <strong>Tarik data</strong>.</p>';
+  return state.groups.map((group) => {
+    const entries = group.entries ?? [];
+    const total = entries.reduce((sum, entry) => sum + Number(entry.amount || 0), 0);
+    const rows = entries.map((entry, index) => `
+      <tr>
+        <td>${esc(entry.date || '-')}</td>
+        <td><input class="mc-input" data-entry="${esc(group.id)}" data-index="${index}" data-field="memo" value="${esc(entry.memo)}"></td>
+        <td><input class="mc-input" data-entry="${esc(group.id)}" data-index="${index}" data-field="amount" inputmode="decimal" value="${esc(entry.amount)}"></td>
+        <td class="mc-locked" title="${esc(group.debit || '')}">${esc(group.debit || '-')}</td>
+        <td class="mc-locked" title="${esc(group.credit || '')}">${esc(group.credit || '-')}</td>
+        <td><button type="button" class="btn btn--quiet btn--small" data-action="mc-drop-entry" data-branch="${esc(group.id)}" data-index="${index}">Hapus</button></td>
+      </tr>`).join('');
+
+    return `<div class="mc-branch">
+      <div class="mc-branch__head"><strong>${esc(group.name)}</strong><span>Rp ${formatNumber(total)}</span></div>
+      ${rows
+        ? `<div class="table-wrap"><table class="data-table"><thead><tr>
+            <th>Tanggal</th><th>Keterangan</th><th>Nominal</th><th>Debit</th><th>Kredit</th><th></th>
+          </tr></thead><tbody>${rows}</tbody></table></div>`
+        : '<p class="mc-muted">Tidak ada barang yang cocok untuk cabang ini.</p>'}
+      ${!group.debit || !group.credit
+        ? '<p class="mc-warn">Akun JASA_QC_DEBIT / JASA_QC_KREDIT belum diisi untuk cabang ini.</p>'
+        : ''}
+    </div>`;
+  }).join('');
+}
+
+function bulkSummaryMarkup() {
+  const result = buildBulkTxt({ fileId: state.fileId, date: state.uploadDate, rows: state.bulkRows });
+  return `Num of Record <strong>${result.numRecord}</strong> · Total Amount <strong>Rp ${formatNumber(result.totalAmt)}</strong>`;
+}
+
+function bulkTableMarkup() {
+  if (!state.bulkRows.length) return '<p class="mc-muted">Belum ada baris Bulk. Klik <strong>Buat Bulk Transfer</strong>.</p>';
+  return `<div class="table-wrap"><table class="data-table"><thead><tr>
+    <th>Cabang</th><th>Subject</th><th>Source</th><th>Destination</th><th>Beneficiary</th><th>Amount</th>
+  </tr></thead><tbody>${state.bulkRows.map((row, index) => `
+    <tr>
+      <td>${esc(row.group || '')}</td>
+      <td>${esc(row.subject)}</td>
+      <td>${esc(row.srcAcct)}</td>
+      <td>${esc(row.dest)}</td>
+      <td>${esc(row.benefName)}</td>
+      <td><input class="mc-input" data-bulk="${index}" inputmode="decimal" value="${esc(row.amount ?? '')}"></td>
+    </tr>`).join('')}</tbody></table></div>`;
+}
+
+function accountsMarkup() {
+  if (!state.groups.length) return '<p class="mc-muted">Tarik data dulu untuk melihat cabang.</p>';
+  return state.groups.map((group) => `
+    <div class="mc-account-row">
+      <strong>${esc(group.name)}</strong>
+      <label>Debit <input class="mc-input" data-role-branch="${esc(group.id)}" data-role="JASA_QC_DEBIT" value="${esc(group.debit || '')}" placeholder="Kode akun"></label>
+      <label>Kredit <input class="mc-input" data-role-branch="${esc(group.id)}" data-role="JASA_QC_KREDIT" value="${esc(group.credit || '')}" placeholder="Kode akun"></label>
+    </div>`).join('');
+}
+
+const formatNumber = (value) => {
+  const number = Number(value);
+  return Number.isFinite(number) ? new Intl.NumberFormat('id-ID').format(number) : '';
+};
+
+function render() {
+  if (!root) return;
+  root.innerHTML = pageMarkup();
+  els = {};
+  for (const node of root.querySelectorAll('[id]')) els[node.id] = node;
+  initDatePickers(root);
+  syncDatePickers(root);
+  setStatus(state.message, state.busy);
+}
+
+function groupByDate(rows, matches) {
+  const dateIndex = 1;
+  const numberIndex = 0;
+  const groups = new Map();
+  for (const row of rows ?? []) {
+    if (!Array.isArray(row)) continue;
+    const date = String(row[dateIndex] ?? '').trim();
+    if (!groups.has(date)) groups.set(date, { date, amount: 0 });
+    const match = matches.get(String(row[numberIndex] ?? ''));
+    if (match) groups.get(date).amount += Number(match.total) || 0;
+  }
+  return [...groups.values()].sort((left, right) => dateKey(left.date) - dateKey(right.date));
+}
+
+async function loadData() {
+  if (state.busy) return;
+  if (!state.from || !state.to) {
+    setStatus('Pilih tanggal dulu.', true);
+    return;
+  }
+  if (!state.branches.length) {
+    setStatus('Pilih minimal satu cabang.', true);
+    return;
+  }
+  const keywords = parseKeywords(state.keyword);
+  if (!keywords.length) {
+    setStatus('Isi nama barang, misalnya jasa qc.', true);
+    return;
+  }
+
+  setStatus('Menarik rekap dan COA…', true);
+  render();
+  try {
+    const [report, recap] = await Promise.all([
+      fetchReport('faktur-penjualan', '*', { from: state.from, to: state.to }, state.branches),
+      fetchItemRecap({ branches: state.branches, from: state.from, to: state.to, q: state.keyword })
+    ]);
+
+    const groups = [];
+    for (const group of report.groups ?? []) {
+      if (group.error) continue;
+      const matches = new Map(Object.entries(recap.matches?.[group.id] ?? {}));
+      let coa = null;
+      try { coa = await fetchCoa(group.id); } catch { /* dipakai pengaturan manual nanti */ }
+      const roles = coa?.roles ?? {};
+      const debit = String(roles.JASA_QC_DEBIT?.code ?? '');
+      const credit = String(roles.JASA_QC_KREDIT?.code ?? '');
+      const entries = groupByDate(group.rows, matches)
+        .map((day) => ({
+          date: toIso(day.date),
+          memo: 'adj jasa qc',
+          amount: Math.round(Number(day.amount) || 0)
+        }))
+        .filter((entry) => entry.date && entry.amount > 0)
+        .map((entry) => ({
+          ...entry,
+          lines: debit && credit
+            ? [
+              { accountCode: debit, side: 'DB', amount: entry.amount },
+              { accountCode: credit, side: 'CR', amount: entry.amount }
+            ]
+            : []
+        }));
+
+      groups.push({
+        id: group.id, name: group.name, entries,
+        debit, credit, accounts: coa?.accounts ?? []
+      });
+    }
+
+    state.groups = groups;
+    state.bulkRows = [];
+    writeStore();
+    setStatus(`Selesai: ${groups.length} cabang, ${groups.reduce((sum, item) => sum + item.entries.length, 0)} tanggal.`);
+    render();
+  } catch (error) {
+    setStatus(error?.detail || error?.message || 'Gagal menarik data.');
+    render();
+  }
+}
+
+function syncForm() {
+  if (!els.mcForm) return;
+  const data = new FormData(els.mcForm);
+  state.from = String(data.get('from') ?? '');
+  state.to = String(data.get('to') ?? '');
+  state.keyword = String(data.get('mcKeyword') ?? '').trim();
+  state.branches = data.getAll('mc-branch').map(String);
+  if (!state.keyword) state.keyword = 'jasa qc';
+}
+
+function downloadJournal() {
+  const rows = [];
+  for (const group of state.groups) {
+    for (const entry of group.entries ?? []) {
+      if (!entry.lines?.length) continue;
+      rows.push(...manualJournalToRows(
+        { date: entry.date, memo: entry.memo, lines: entry.lines },
+        { accounts: group.accounts ?? [] }
+      ));
+    }
+  }
+  if (!rows.length) {
+    setStatus('Belum ada jurnal yang siap diunduh.');
+    render();
+    return;
+  }
+  downloadBlob(new Blob([buildJournalWorkbook(rows)], { type: XLSX_TYPE }), `mflash-care-jurnal_${state.from}_${state.to}.xlsx`);
+  setStatus(`XLSX jurnal diunduh (${rows.length} baris).`);
+  render();
+}
+
+function makeBulk() {
+  const amounts = new Map();
+  for (const group of state.groups) {
+    const ops = findOpsAccount(group.name || group.id);
+    const total = (group.entries ?? []).reduce((sum, entry) => sum + Number(entry.amount || 0), 0);
+    if (ops && total > 0) amounts.set(ops.code, total);
+  }
+  state.bulkRows = buildCareRows(state.groups.map((group) => ({ id: group.id, name: group.name })), amounts);
+  writeStore();
+  setStatus(`Bulk dibuat: ${state.bulkRows.length} baris dari ${state.groups.length} cabang.`);
+  render();
+}
+
+function downloadBulk() {
+  if (!state.fileId) {
+    setStatus('Isi Upload File ID dulu.');
+    render();
+    return;
+  }
+  const result = buildBulkTxt({ fileId: state.fileId, date: state.uploadDate, rows: state.bulkRows });
+  if (!result.numRecord) {
+    setStatus('Belum ada baris Bulk.');
+    render();
+    return;
+  }
+  const name = `bulk_${state.fileId}_${state.uploadDate.replace(/-/g, '') || 'nodate'}.txt`;
+  downloadBlob(new Blob([result.text], { type: 'text/plain;charset=utf-8' }), name);
+  setStatus(`TXT diunduh: ${result.numRecord} transaksi, total Rp ${formatNumber(result.totalAmt)}.`);
+  render();
+}
+
+async function saveRoles() {
+  if (state.busy) return;
+  setStatus('Menyimpan akun per cabang…', true);
+  render();
+  try {
+    for (const group of state.groups) {
+      const debit = root.querySelector(`[data-role-branch="${CSS.escape(group.id)}"][data-role="JASA_QC_DEBIT"]`)?.value.trim() ?? '';
+      const credit = root.querySelector(`[data-role-branch="${CSS.escape(group.id)}"][data-role="JASA_QC_KREDIT"]`)?.value.trim() ?? '';
+      if (!debit && !credit) continue;
+      await saveCoaRoles(group.id, { JASA_QC_DEBIT: debit, JASA_QC_KREDIT: credit });
+      group.debit = debit;
+      group.credit = credit;
+      for (const entry of group.entries ?? []) {
+        entry.lines = debit && credit
+          ? [
+            { accountCode: debit, side: 'DB', amount: entry.amount },
+            { accountCode: credit, side: 'CR', amount: entry.amount }
+          ]
+          : [];
+      }
+    }
+    writeStore();
+    setStatus('Akun per cabang tersimpan.');
+    render();
+  } catch (error) {
+    setStatus(error?.detail || error?.message || 'Gagal menyimpan akun.');
+    render();
+  }
+}
+
+export function renderMflashCarePage(container) {
+  disposeMflashCarePage();
+  root = container;
+  els = {};
+  readStore();
+  root.innerHTML = pageMarkup();
+  for (const node of root.querySelectorAll('[id]')) els[node.id] = node;
+  initDatePickers(root);
+  syncDatePickers(root);
+
+  controller = new AbortController();
+  const on = (node, type, handler) => node?.addEventListener(type, handler, { signal: controller.signal });
+
+  on(els.mcForm, 'submit', (event) => {
+    event.preventDefault();
+    syncForm();
+    void loadData();
+  });
+  on(els.mcReset, 'click', () => {
+    state.from = ''; state.to = ''; state.branches = []; state.keyword = 'jasa qc';
+    state.groups = []; state.bulkRows = []; state.fileId = 'carewis'; state.uploadDate = '';
+    writeStore();
+    setStatus('Reset.');
+    render();
+  });
+  on(root, 'click', (event) => {
+    const button = event.target.closest('[data-action]');
+    if (!button) return;
+    const action = button.dataset.action;
+    if (action === 'mc-all' || action === 'mc-none') {
+      const checked = action === 'mc-all';
+      for (const input of root.querySelectorAll('input[name="mc-branch"]')) input.checked = checked;
+    } else if (action === 'mc-xlsx') downloadJournal();
+    else if (action === 'mc-bulk') makeBulk();
+    else if (action === 'mc-txt') downloadBulk();
+    else if (action === 'mc-save-roles') void saveRoles();
+    else if (action === 'mc-drop-entry') {
+      const group = state.groups.find((item) => item.id === button.dataset.branch);
+      if (group) {
+        group.entries.splice(Number(button.dataset.index), 1);
+        writeStore();
+        render();
+      }
+    }
+  });
+  on(root, 'input', (event) => {
+    const input = event.target;
+    if (input.id === 'mcFileId') { state.fileId = input.value.trim(); writeStore(); }
+    if (input.dataset.bulk !== undefined) {
+      const row = state.bulkRows[Number(input.dataset.bulk)];
+      if (row) row.amount = input.value;
+      if (els.mcBulkSummary) els.mcBulkSummary.innerHTML = bulkSummaryMarkup();
+    }
+    const branch = input.dataset.entry;
+    if (branch) {
+      const group = state.groups.find((item) => item.id === branch);
+      const entry = group?.entries?.[Number(input.dataset.index)];
+      if (!entry) return;
+      const field = input.dataset.field;
+      if (field === 'memo') entry.memo = input.value;
+      if (field === 'amount') {
+        entry.amount = Number(input.value.replace(/\./g, '')) || 0;
+        entry.lines = entry.lines.map((line) => ({ ...line, amount: entry.amount }));
+      }
+      writeStore();
+    }
+  });
+  on(els.mcUploadDate, 'input', () => {
+    state.uploadDate = els.mcUploadDate.value;
+    if (els.mcBulkSummary) els.mcBulkSummary.innerHTML = bulkSummaryMarkup();
+    writeStore();
+  });
+
+  setStatus(state.message);
+  void loadBranches();
+}
+
+async function loadBranches() {
+  try {
+    els.allBranches = await fetchBranches();
+    const picker = els.mcBranches;
+    if (!picker) return;
+    picker.innerHTML = els.allBranches.map((branch) => `
+      <label><input type="checkbox" name="mc-branch" value="${esc(branch.id)}"${state.branches.includes(branch.id) ? ' checked' : ''}> ${esc(branch.name || branch.id)}</label>
+    `).join('');
+  } catch (error) {
+    setStatus(error?.message || 'Gagal memuat daftar cabang.');
+  }
+}
+
+export function disposeMflashCarePage() {
+  controller?.abort();
+  controller = null;
+  root = null;
+  els = {};
+}

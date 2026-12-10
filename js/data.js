@@ -172,6 +172,17 @@ export const REPORTS = [
     custom: 'bulk-transfer'
   },
   {
+    id: 'mflash-care',
+    title: 'MFlash Care',
+    group: 'tools',
+    module: 'Tools',
+    summary: 'Satu alur untuk jasa qc: rekap per cabang, jurnal per tanggal, XLSX jurnal, dan TXT Bulk Transfer MFLASH CARE.',
+    columns: ['Cabang', 'Tanggal', 'Keterangan', 'Nominal'],
+    cadence: 'Harian',
+    dateType: 'range',
+    custom: 'mflash-care'
+  },
+  {
     id: 'transaction-marker',
     title: 'Transaction Marker',
     group: 'tools',
