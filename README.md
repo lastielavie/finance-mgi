@@ -668,7 +668,9 @@ lagi tersebar di Faktur penjualan, Jurnal BSI, dan Bulk Transfer. Tool ini:
    akun tersedia di dalam tool, kolom akun dikunci;
 3. mengimpor jurnal langsung ke Accurate per cabang lewat ikon database di
    baris cabang (memakai `/api/invoices` `journal-confirm`, sama seperti tombol
-   **Impor jurnal ke Accurate** di Jurnal BSI); tidak ada unduhan XLSX;
+   **Impor jurnal ke Accurate** di Jurnal BSI); tidak ada unduhan XLSX.
+   Setelah berhasil muncul popup konfirmasi dan ikon impor diberi centang hijau
+   serta dinonaktifkan supaya tidak terjadi double posting;
 4. membuat baris **MFLASH CARE** (3 transaksi per cabang) dan mengunduh **TXT**
    langsung dari tool; nominal **Cadangan Garansi** diisi dari total jurnal
    cabang.

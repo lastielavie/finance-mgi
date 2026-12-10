@@ -27,6 +27,7 @@ let floatingEls = [];
 const state = {
   from: '', to: '', branches: [], keyword: 'jasa qc',
   groups: [], bulkRows: [], activeBulkTab: '', fileId: '', uploadDate: '',
+  imported: new Set(),
   status: 'idle', message: '', busy: false
 };
 
@@ -82,6 +83,7 @@ function resetState() {
   state.activeBulkTab = '';
   state.fileId = '';
   state.uploadDate = '';
+  state.imported = new Set();
   state.status = 'idle';
   state.message = 'Siap.';
   state.busy = false;
@@ -213,6 +215,17 @@ function pageMarkup() {
       </div>
     </div>
 
+    <div id="mcImportModal" class="mc-modal" hidden>
+      <div class="mc-modal__card mc-modal__card--success">
+        <div class="mc-modal__head">
+          <strong id="mcImportTitle">Impor jurnal berhasil</strong>
+          <button type="button" class="btn-icon" data-action="mc-import-close" aria-label="Tutup">&times;</button>
+        </div>
+        <p class="field__hint" id="mcImportDetail"></p>
+        <button type="button" class="btn" data-action="mc-import-close">Tutup</button>
+      </div>
+    </div>
+
     <div id="mcLoading" class="mc-loading" hidden>
       <div class="mc-loading__box"><span class="mc-spinner"></span><span id="mcLoadingText">Menarik data…</span></div>
     </div>
@@ -231,7 +244,10 @@ function journalMarkup() {
         <td><input class="mc-input" data-entry="${esc(group.id)}" data-index="${index}" data-field="amount" inputmode="decimal" value="${esc(entry.amount)}"></td>
         <td class="mc-locked" title="${esc(group.debit || '')}">${esc(group.debit || '-')}</td>
         <td class="mc-locked" title="${esc(group.credit || '')}">${esc(group.credit || '-')}</td>
-        <td><button type="button" class="btn-icon mc-import" data-action="mc-import" data-branch="${esc(group.id)}" title="Impor jurnal ke Accurate" aria-label="Impor jurnal ke Accurate untuk ${esc(group.name)}"><span class="hi hi--database" style="width:16px;height:16px" aria-hidden="true"></span></button></td>
+        <td class="mc-import-cell">
+          <button type="button" class="btn-icon mc-import" data-action="mc-import" data-branch="${esc(group.id)}" title="Impor jurnal ke Accurate" aria-label="Impor jurnal ke Accurate untuk ${esc(group.name)}"${state.imported.has(group.id) ? ' disabled' : ''}><span class="hi hi--database" style="width:16px;height:16px" aria-hidden="true"></span></button>
+          ${state.imported.has(group.id) ? '<span class="mc-import-ok" title="Sudah diimpor ke Accurate" aria-label="Sudah diimpor">&check;</span>' : ''}
+        </td>
       </tr>`).join('');
 
     return `<div class="mc-branch">
@@ -310,7 +326,7 @@ function render() {
   for (const node of root.querySelectorAll('[id]')) els[node.id] = node;
 
   // Modal dan loading dipindah ke body supaya tidak tertimpa picker cabang.
-  for (const node of [els.accountsModal, els.loading]) {
+  for (const node of [els.accountsModal, els.importModal, els.loading]) {
     if (node) floatingEls.push(document.body.appendChild(node));
   }
 
@@ -440,15 +456,19 @@ async function importBranch(branchId) {
   }
 
   setStatus(`Mengimpor ${documents.length} jurnal ${group.name} ke Accurate…`, true);
+  let summary = {};
+  let success = false;
   try {
     const data = await importJournal(
       { branch: group.id, documents, confirm: true },
       'journal-confirm'
     );
-    const summary = data.summary ?? {};
+    summary = data.summary ?? {};
     const failures = [...(data.postErrors ?? []), ...(data.skipped ?? [])]
       .map((item) => `${(item.dates ?? [item.date]).join(', ')} — ${item.reason}`);
     if (summary.created === summary.requested && !failures.length) {
+      success = true;
+      state.imported.add(group.id);
       setStatus(`${group.name}: ${summary.created} transaksi berhasil diimpor ke Accurate.`);
     } else {
       setStatus(
@@ -459,6 +479,14 @@ async function importBranch(branchId) {
     setStatus(error?.detail || error?.message || 'Gagal mengimpor jurnal ke Accurate.');
   }
   render();
+  if (success) {
+    const modal = document.getElementById('mcImportModal');
+    const title = document.getElementById('mcImportTitle');
+    const detail = document.getElementById('mcImportDetail');
+    if (title) title.textContent = 'Impor jurnal berhasil';
+    if (detail) detail.textContent = `${group.name}: ${summary.created} dari ${summary.requested} transaksi berhasil ditulis ke Accurate.`;
+    if (modal) modal.hidden = false;
+  }
 }
 
 function makeBulk() {
@@ -582,6 +610,9 @@ export function renderMflashCarePage(container) {
     } else if (action === 'mc-accounts-close') {
       const modal = document.getElementById('mcAccountsModal');
       if (modal) modal.hidden = true;
+    } else if (action === 'mc-import-close') {
+      const modal = document.getElementById('mcImportModal');
+      if (modal) modal.hidden = true;
     } else if (action === 'mc-bulk-tab') {
       state.activeBulkTab = button.dataset.code ?? '';
       render();
@@ -597,7 +628,9 @@ export function renderMflashCarePage(container) {
     else if (action === 'mc-save-roles') void saveRoles();
   });
   on(document, 'click', (event) => {
-    if (event.target.id === 'mcAccountsModal') event.target.hidden = true;
+    if (event.target.id === 'mcAccountsModal' || event.target.id === 'mcImportModal') {
+      event.target.hidden = true;
+    }
   });
   on(root, 'input', (event) => {
     const input = event.target;

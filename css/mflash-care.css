@@ -43,9 +43,34 @@
   cursor: pointer;
 }
 
-.mflash-care .mc-import:hover {
+.mflash-care .mc-import:hover:not(:disabled) {
   border-color: var(--green);
   background: var(--green-wash);
+}
+
+.mflash-care .mc-import:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.mflash-care .mc-import-cell {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.mflash-care .mc-import-ok {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--green-wash);
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 900;
 }
 
 .mflash-care .mc-status {
