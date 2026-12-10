@@ -2,17 +2,15 @@
 // XLSX jurnal, dan TXT Bulk Transfer. Tidak bergantung pada halaman lain.
 
 import {
-  fetchBranches, fetchReport, fetchItemRecap, fetchCoa, saveCoaRoles
+  fetchBranches, fetchReport, fetchItemRecap, fetchCoa, saveCoaRoles, importJournal
 } from './api.js';
 import { dateFieldMarkup, initDatePickers, syncDatePickers } from './date-picker.js';
 import { downloadBlob } from './tool-shared.js';
 import { manualJournalToRows } from '../lib/journal-core.js';
-import { buildJournalWorkbook } from '../lib/journal-export.js';
 import { buildCareRows, buildBulkTxt, findOpsAccount } from '../lib/bulk-care.js';
 
 const STORE_KEY = 'mgi.mflash-care.v1';
 const BRANCH_PREF_KEY = 'finance-mgi.branches';
-const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 const MONTH_KEY = {
   jan: 0, feb: 1, mar: 2, apr: 3,
@@ -132,8 +130,6 @@ function setStatus(message, busy = false) {
 
   const run = document.getElementById('mcRun');
   if (run) run.disabled = busy;
-  const xlsx = document.getElementById('mcXlsx');
-  if (xlsx) xlsx.disabled = busy || !state.groups.some((group) => group.entries?.length);
   const makeBulk = document.getElementById('mcMakeBulk');
   if (makeBulk) makeBulk.disabled = busy || !state.groups.length;
   const txt = document.getElementById('mcTxt');
@@ -188,7 +184,6 @@ function pageMarkup() {
         <div class="mc-panel__head">
           <h2>1. Rekap &amp; Jurnal</h2>
           <div class="mc-actions">
-            <button type="button" class="btn" id="mcXlsx" data-action="mc-xlsx">Unduh XLSX Jurnal</button>
             <button type="button" class="btn btn--quiet" id="mcMakeBulk" data-action="mc-bulk">Buat Bulk Transfer</button>
           </div>
         </div>
@@ -238,7 +233,7 @@ function journalMarkup() {
         <td><input class="mc-input" data-entry="${esc(group.id)}" data-index="${index}" data-field="amount" inputmode="decimal" value="${esc(entry.amount)}"></td>
         <td class="mc-locked" title="${esc(group.debit || '')}">${esc(group.debit || '-')}</td>
         <td class="mc-locked" title="${esc(group.credit || '')}">${esc(group.credit || '-')}</td>
-        <td><button type="button" class="btn btn--quiet btn--small" data-action="mc-drop-entry" data-branch="${esc(group.id)}" data-index="${index}">Hapus</button></td>
+        <td><button type="button" class="btn-icon mc-import" data-action="mc-import" data-branch="${esc(group.id)}" title="Impor jurnal ke Accurate" aria-label="Impor jurnal ke Accurate untuk ${esc(group.name)}"><span class="hi hi--database" style="width:16px;height:16px" aria-hidden="true"></span></button></td>
       </tr>`).join('');
 
     return `<div class="mc-branch">
@@ -420,24 +415,51 @@ function syncForm() {
   if (!state.keyword) state.keyword = 'jasa qc';
 }
 
-function downloadJournal() {
-  const rows = [];
-  for (const group of state.groups) {
-    for (const entry of group.entries ?? []) {
-      if (!entry.lines?.length) continue;
-      rows.push(...manualJournalToRows(
+async function importBranch(branchId) {
+  if (state.busy) return;
+  const group = state.groups.find((item) => item.id === branchId);
+  if (!group) return;
+
+  const documents = [];
+  for (const entry of group.entries ?? []) {
+    if (!entry.lines?.length) continue;
+    try {
+      const rows = manualJournalToRows(
         { date: entry.date, memo: entry.memo, lines: entry.lines },
         { accounts: group.accounts ?? [] }
-      ));
+      );
+      documents.push({ date: entry.date, rows });
+    } catch (error) {
+      setStatus(`Jurnal ${entry.date} belum siap diimpor: ${error.message}`);
+      render();
+      return;
     }
   }
-  if (!rows.length) {
-    setStatus('Belum ada jurnal yang siap diunduh.');
+  if (!documents.length) {
+    setStatus(`Tidak ada jurnal yang siap diimpor untuk ${group.name}.`);
     render();
     return;
   }
-  downloadBlob(new Blob([buildJournalWorkbook(rows)], { type: XLSX_TYPE }), `mflash-care-jurnal_${state.from}_${state.to}.xlsx`);
-  setStatus(`XLSX jurnal diunduh (${rows.length} baris).`);
+
+  setStatus(`Mengimpor ${documents.length} jurnal ${group.name} ke Accurate…`, true);
+  try {
+    const data = await importJournal(
+      { branch: group.id, documents, confirm: true },
+      'journal-confirm'
+    );
+    const summary = data.summary ?? {};
+    const failures = [...(data.postErrors ?? []), ...(data.skipped ?? [])]
+      .map((item) => `${(item.dates ?? [item.date]).join(', ')} — ${item.reason}`);
+    if (summary.created === summary.requested && !failures.length) {
+      setStatus(`${group.name}: ${summary.created} transaksi berhasil diimpor ke Accurate.`);
+    } else {
+      setStatus(
+        `${group.name}: berhasil ${summary.created ?? 0} dari ${summary.requested ?? 0} transaksi.${failures.length ? ` ${failures.join('; ')}` : ''}`
+      );
+    }
+  } catch (error) {
+    setStatus(error?.detail || error?.message || 'Gagal mengimpor jurnal ke Accurate.');
+  }
   render();
 }
 
@@ -571,18 +593,10 @@ export function renderMflashCarePage(container) {
       const summary = document.getElementById('mcBulkSummary');
       if (summary) summary.innerHTML = bulkSummaryMarkup();
       render();
-    } else if (action === 'mc-xlsx') downloadJournal();
+    } else if (action === 'mc-import') void importBranch(button.dataset.branch);
     else if (action === 'mc-bulk') makeBulk();
     else if (action === 'mc-txt') downloadBulk();
     else if (action === 'mc-save-roles') void saveRoles();
-    else if (action === 'mc-drop-entry') {
-      const group = state.groups.find((item) => item.id === button.dataset.branch);
-      if (group) {
-        group.entries.splice(Number(button.dataset.index), 1);
-        writeStore();
-        render();
-      }
-    }
   });
   on(document, 'click', (event) => {
     if (event.target.id === 'mcAccountsModal') event.target.hidden = true;

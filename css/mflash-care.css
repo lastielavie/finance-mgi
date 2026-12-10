@@ -29,6 +29,25 @@
   color: var(--green);
 }
 
+.mflash-care .mc-import {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--paper-2);
+  color: var(--green);
+  cursor: pointer;
+}
+
+.mflash-care .mc-import:hover {
+  border-color: var(--green);
+  background: var(--green-wash);
+}
+
 .mflash-care .mc-status {
   margin: 10px 0 0;
   color: var(--ink-soft);

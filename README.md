@@ -63,7 +63,7 @@ npx vercel dev
 | `js/refund.js`, `js/transaction-marker.js` | Refund Formatter dan Transaction Marker, dipindah dari Pandora tanpa helper `global/` |
 | `js/netzme.js`, `lib/xlsx-read.js` | Rekap Netzme dari XLSX dengan pembaca lokal (tanpa SheetJS/CDN) |
 | `js/bulk-transfer.js`, `js/bulk-data.js`, `lib/bulk-care.js` | Bulk Transfer: grid transfer, template, autocomplete bank, ekspor TXT pipe-delimited 28 kolom; generator baris MFLASH CARE ada di `lib/bulk-care.js` |
-| `js/mflash-care.js`, `css/mflash-care.css` | Tool MFlash Care: rekap jasa qc → jurnal per tanggal → XLSX jurnal → baris & TXT Bulk Transfer dalam satu halaman |
+| `js/mflash-care.js`, `css/mflash-care.css` | Tool MFlash Care: rekap jasa qc → jurnal per tanggal → impor langsung ke Accurate per cabang → baris & TXT Bulk Transfer dalam satu halaman |
 | `js/recurring-journal.js`, `lib/recurring-core.js` | Jurnal berulang per akhir bulan, ekspor memakai `lib/journal-export.js` |
 | `js/slip-gaji.js`, `js/slip-logos.js` | Generator slip bagi hasil teknisi: PDF via `vendor/jspdf.umd.min.js`, ZIP via `lib/xlsx.js` |
 | `js/tool-shared.js`, `css/tool-shared.css` | Helper bersama tool port: clipboard, download, dan editor layar penuh |
@@ -666,7 +666,9 @@ lagi tersebar di Faktur penjualan, Jurnal BSI, dan Bulk Transfer. Tool ini:
    diubah) dan akun debit/kredit dari peran **`JASA_QC_DEBIT`** /
    **`JASA_QC_KREDIT`** yang disimpan per cabang lewat `/api/coa` — pengaturan
    akun tersedia di dalam tool, kolom akun dikunci;
-3. mengunduh **XLSX jurnal** langsung dari tool;
+3. mengimpor jurnal langsung ke Accurate per cabang lewat ikon database di
+   baris cabang (memakai `/api/invoices` `journal-confirm`, sama seperti tombol
+   **Impor jurnal ke Accurate** di Jurnal BSI); tidak ada unduhan XLSX;
 4. membuat baris **MFLASH CARE** (3 transaksi per cabang) dan mengunduh **TXT**
    langsung dari tool; nominal **Cadangan Garansi** diisi dari total jurnal
    cabang.
