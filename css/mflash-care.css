@@ -187,6 +187,55 @@
   color: inherit;
 }
 
+.mflash-care .mc-bulk-table {
+  overflow-x: hidden;
+}
+
+.mflash-care .mc-bulk-table table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.mflash-care .mc-bulk-table th,
+.mflash-care .mc-bulk-table td {
+  padding: 7px 8px;
+  box-sizing: border-box;
+}
+
+.mflash-care .mc-bulk-table th:nth-child(1),
+.mflash-care .mc-bulk-table td:nth-child(1) { width: 100px; }
+.mflash-care .mc-bulk-table th:nth-child(3),
+.mflash-care .mc-bulk-table td:nth-child(3) { width: 130px; }
+.mflash-care .mc-bulk-table th:nth-child(4),
+.mflash-care .mc-bulk-table td:nth-child(4) { width: 100px; }
+.mflash-care .mc-bulk-table th:nth-child(5),
+.mflash-care .mc-bulk-table td:nth-child(5) { width: 46px; }
+
+.mflash-care .mc-bulk-kind {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.mflash-care .mc-bulk-kind + small {
+  color: var(--ink-soft);
+  font-size: 10px;
+}
+
+.mflash-care .mc-bulk-route,
+.mflash-care .mc-bulk-benef {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+}
+
+.mflash-care .mc-bulk-route span {
+  color: var(--green);
+  font-weight: 900;
+}
+
 .mflash-care .mc-params {
   display: flex;
   align-items: end;

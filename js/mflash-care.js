@@ -71,6 +71,19 @@ function toIso(value) {
   return new Date(key).toISOString().slice(0, 10);
 }
 
+function todayIso() {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function fileDateLabel(iso) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(String(iso)) ? iso.slice(8, 10) + '-' + iso.slice(5, 7) + '-' + iso.slice(0, 4) : 'nodate';
+}
+
 // Tool ini sengaja tidak menyimpan pekerjaan. Data hanya hidup selama halaman
 // dibuka; kalau keluar atau refresh, semua kembali kosong.
 function resetState() {
@@ -82,7 +95,7 @@ function resetState() {
   state.bulkRows = [];
   state.activeBulkTab = '';
   state.fileId = '';
-  state.uploadDate = '';
+  state.uploadDate = todayIso();
   state.imported = new Set();
   state.status = 'idle';
   state.message = 'Siap.';
@@ -287,15 +300,13 @@ function bulkTableMarkup() {
   `).join('');
 
   return `<div class="mc-tabs" role="tablist">${tabMarkup}</div>
-    <div class="table-wrap"><table class="data-table"><thead><tr>
-      <th>Cabang</th><th>Subject</th><th>Source</th><th>Destination</th><th>Beneficiary</th><th>Amount</th><th></th>
+    <div class="table-wrap mc-bulk-table"><table class="data-table"><thead><tr>
+      <th>Transaksi</th><th>Sumber &rarr; Tujuan</th><th>Penerima</th><th>Nominal</th><th></th>
     </tr></thead><tbody>${rows.map(({ row, index }) => `
       <tr>
-        <td>${esc(row.group || '')}</td>
-        <td>${esc(row.subject)}</td>
-        <td>${esc(row.srcAcct)}</td>
-        <td>${esc(row.dest)}</td>
-        <td>${esc(row.benefName)}</td>
+        <td><span class="mc-bulk-kind">${esc(row.subject)}</span><small>${esc(row.type)}</small></td>
+        <td class="mc-bulk-route" title="${esc(row.srcAcct)} → ${esc(row.dest)}">${esc(row.srcAcct)} <span>&rarr;</span> ${esc(row.dest)}</td>
+        <td class="mc-bulk-benef" title="${esc(row.benefName)}">${esc(row.benefName)}</td>
         <td><input class="mc-input" data-bulk="${index}" inputmode="decimal" value="${esc(row.amount ?? '')}"></td>
         <td><button type="button" class="btn btn--quiet btn--small" data-action="mc-drop-bulk" data-index="${index}" title="Hapus baris" aria-label="Hapus baris">&times;</button></td>
       </tr>`).join('')}</tbody></table></div>`;
@@ -515,7 +526,7 @@ function downloadBulk() {
     render();
     return;
   }
-  const name = `bulk_${state.fileId}_${state.uploadDate.replace(/-/g, '') || 'nodate'}.txt`;
+  const name = `bulk_${state.fileId || 'care'}_${fileDateLabel(state.uploadDate)}.txt`;
   downloadBlob(new Blob([result.text], { type: 'text/plain;charset=utf-8' }), name);
   setStatus(`TXT diunduh: ${result.numRecord} transaksi, total Rp ${formatNumber(result.totalAmt)}.`);
   render();
