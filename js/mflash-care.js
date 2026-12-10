@@ -24,6 +24,7 @@ const MONTH_KEY = {
 let root = null;
 let els = {};
 let controller = null;
+let floatingEls = [];
 
 const state = {
   from: '', to: '', branches: [], keyword: 'jasa qc',
@@ -166,7 +167,7 @@ function pageMarkup() {
           </div>
           <div class="filters__actions">
             <button type="submit" class="btn" id="mcRun">Tarik data</button>
-            <button type="button" class="btn btn--quiet" id="mcReset">Reset</button>
+            <button type="button" class="btn btn--quiet" id="mcReset" data-action="mc-reset">Reset</button>
           </div>
         </form>
         <p class="mc-status" id="mcStatus" role="status" aria-live="polite">Siap.</p>
@@ -297,9 +298,18 @@ const formatNumber = (value) => {
 
 function render() {
   if (!root) return;
+  for (const node of floatingEls) node.remove();
+  floatingEls = [];
+
   root.innerHTML = pageMarkup();
   els = {};
   for (const node of root.querySelectorAll('[id]')) els[node.id] = node;
+
+  // Modal dan loading dipindah ke body supaya tidak tertimpa picker cabang.
+  for (const node of [els.accountsModal, els.loading]) {
+    if (node) floatingEls.push(document.body.appendChild(node));
+  }
+
   initDatePickers(root);
   syncDatePickers(root);
   setStatus(state.message, state.busy);
@@ -335,7 +345,7 @@ async function loadData() {
     return;
   }
 
-  setStatus('Menarik rekap dan COA…', true);
+  setStatus('Menarik daftar faktur dan rekap barang…', true);
   render();
   try {
     const [report, recap] = await Promise.all([
@@ -343,9 +353,10 @@ async function loadData() {
       fetchItemRecap({ branches: state.branches, from: state.from, to: state.to, q: state.keyword })
     ]);
 
+    const sourceGroups = (report.groups ?? []).filter((group) => !group.error);
     const groups = [];
-    for (const group of report.groups ?? []) {
-      if (group.error) continue;
+    for (const [index, group] of sourceGroups.entries()) {
+      setStatus(`Menarik COA ${index + 1}/${sourceGroups.length}: ${group.name}`, true);
       const matches = new Map(Object.entries(recap.matches?.[group.id] ?? {}));
       let coa = null;
       try { coa = await fetchCoa(group.id); } catch { /* dipakai pengaturan manual nanti */ }
@@ -375,8 +386,10 @@ async function loadData() {
       });
     }
 
+    setStatus('Menyusun jurnal per tanggal…', true);
     state.groups = groups;
     state.bulkRows = [];
+    state.activeBulkTab = '';
     writeStore();
     setStatus(`Selesai: ${groups.length} cabang, ${groups.reduce((sum, item) => sum + item.entries.length, 0)} tanggal.`);
     render();
@@ -485,32 +498,30 @@ export function renderMflashCarePage(container) {
   root = container;
   els = {};
   readStore();
-  root.innerHTML = pageMarkup();
-  for (const node of root.querySelectorAll('[id]')) els[node.id] = node;
-  initDatePickers(root);
-  syncDatePickers(root);
+  render();
 
   controller = new AbortController();
   const on = (node, type, handler) => node?.addEventListener(type, handler, { signal: controller.signal });
 
-  on(els.mcForm, 'submit', (event) => {
+  on(root, 'submit', (event) => {
+    if (event.target.id !== 'mcForm') return;
     event.preventDefault();
     syncForm();
     void loadData();
-  });
-  on(els.mcReset, 'click', () => {
-    state.from = ''; state.to = ''; state.branches = []; state.keyword = 'jasa qc';
-    state.groups = []; state.bulkRows = []; state.activeBulkTab = '';
-    state.fileId = 'carewis'; state.uploadDate = '';
-    writeStore();
-    setStatus('Reset.');
-    render();
   });
   on(root, 'click', (event) => {
     const button = event.target.closest('[data-action]');
     if (!button) return;
     const action = button.dataset.action;
-    if (action === 'mc-all' || action === 'mc-none') {
+    if (action === 'mc-reset') {
+      state.from = ''; state.to = ''; state.branches = []; state.keyword = 'jasa qc';
+      state.groups = []; state.bulkRows = []; state.activeBulkTab = '';
+      state.fileId = 'carewis'; state.uploadDate = '';
+      saveStoredBranches([]);
+      writeStore();
+      setStatus('Reset. Pilihan cabang tersimpan juga dihapus.');
+      render();
+    } else if (action === 'mc-all' || action === 'mc-none') {
       const checked = action === 'mc-all';
       for (const input of root.querySelectorAll('input[name="mc-branch"]')) input.checked = checked;
     } else if (action === 'mc-save-branches') {
@@ -537,10 +548,10 @@ export function renderMflashCarePage(container) {
       setStatus(`Pilihan ${saved.length} cabang dimuat.`);
       render();
     } else if (action === 'mc-accounts') {
-      const modal = root.querySelector('#mcAccountsModal');
+      const modal = document.getElementById('mcAccountsModal');
       if (modal) modal.hidden = false;
     } else if (action === 'mc-accounts-close') {
-      const modal = root.querySelector('#mcAccountsModal');
+      const modal = document.getElementById('mcAccountsModal');
       if (modal) modal.hidden = true;
     } else if (action === 'mc-bulk-tab') {
       state.activeBulkTab = button.dataset.code ?? '';
@@ -563,12 +574,17 @@ export function renderMflashCarePage(container) {
       }
     }
   });
-  on(els.accountsModal, 'click', (event) => {
-    if (event.target === els.accountsModal) els.accountsModal.hidden = true;
+  on(document, 'click', (event) => {
+    if (event.target.id === 'mcAccountsModal') event.target.hidden = true;
   });
   on(root, 'input', (event) => {
     const input = event.target;
     if (input.id === 'mcFileId') { state.fileId = input.value.trim(); writeStore(); }
+    if (input.id === 'mcUploadDate') {
+      state.uploadDate = input.value;
+      if (els.mcBulkSummary) els.mcBulkSummary.innerHTML = bulkSummaryMarkup();
+      writeStore();
+    }
     if (input.dataset.bulk !== undefined) {
       const row = state.bulkRows[Number(input.dataset.bulk)];
       if (row) row.amount = input.value;
@@ -588,12 +604,6 @@ export function renderMflashCarePage(container) {
       writeStore();
     }
   });
-  on(els.mcUploadDate, 'input', () => {
-    state.uploadDate = els.mcUploadDate.value;
-    if (els.mcBulkSummary) els.mcBulkSummary.innerHTML = bulkSummaryMarkup();
-    writeStore();
-  });
-
   setStatus(state.message);
   void loadBranches();
 }
@@ -614,6 +624,8 @@ async function loadBranches() {
 export function disposeMflashCarePage() {
   controller?.abort();
   controller = null;
+  for (const node of floatingEls) node.remove();
+  floatingEls = [];
   root = null;
   els = {};
 }
