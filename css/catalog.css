@@ -1,5 +1,201 @@
-/* Katalog laporan — typography-first: tanpa sidebar, logo, kartu, atau ikon.
-   Hierarki dibangun dari ukuran teks, weight, jarak, dan garis tipis. */
+/* Katalog laporan — app shell: sidebar kiri + konten, topbar breadcrumb. */
+
+body:has(.catalog-page) #main.wrap {
+  max-width: none;
+  padding: 0;
+}
+
+.app-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  padding: 0 28px;
+  border-bottom: 1px solid var(--rule);
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.app-topbar[hidden] { display: none; }
+
+.topbar-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.topbar-crumbs a { color: var(--ink-soft); text-decoration: none; }
+.topbar-crumbs a:hover { color: var(--green); }
+.topbar-crumbs strong { color: var(--ink); font-weight: 700; }
+.topbar-sep { color: var(--rule-strong); }
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 11.5px;
+  color: var(--ink-soft);
+}
+
+body.has-topbar .detail__arrow { display: none; }
+
+.catalog-page {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.app-sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px 16px;
+  border-right: 1px solid var(--rule);
+  background: var(--paper-2);
+  overflow-y: auto;
+}
+
+.side-brand {
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.side-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink-soft);
+}
+
+.side-search:focus-within { border-color: var(--green); }
+.side-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 12px var(--sans);
+}
+.side-search kbd {
+  font: 10px var(--mono);
+  color: var(--ink-soft);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+
+.side-nav { display: grid; gap: 2px; }
+.side-title {
+  margin: 14px 8px 4px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.side-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-soft);
+  font: 12.5px var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+.side-item:hover { background: var(--surface-soft); color: var(--ink); }
+.side-item.active {
+  background: var(--green-wash);
+  color: var(--green);
+  font-weight: 700;
+}
+.side-item small { font: 10px var(--mono); opacity: .75; }
+
+.side-foot {
+  margin-top: auto;
+  display: grid;
+  gap: 6px;
+  padding: 12px 8px 0;
+  border-top: 1px solid var(--rule);
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.app-content { min-width: 0; padding: 28px 36px 80px; }
+.app-content__body { max-width: 1080px; margin: 0 auto; }
+
+.content-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 1080px;
+  margin: 0 auto 8px;
+}
+.content-head__text { flex: 1; min-width: 0; }
+.content-head .type-logout { margin-left: auto; }
+
+.side-toggle { display: none; }
+.sidebar-backdrop[hidden] { display: none; }
+
+@media (max-width: 900px) {
+  .catalog-page { grid-template-columns: 1fr; }
+  .app-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: 260px;
+    z-index: 70;
+    transform: translateX(-100%);
+    transition: transform .2s ease;
+    box-shadow: var(--shadow-lg);
+  }
+  .app-sidebar.open { transform: none; }
+  .sidebar-backdrop:not([hidden]) {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: color-mix(in srgb, var(--ink) 40%, transparent);
+  }
+  .side-toggle {
+    display: inline-flex;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-sm);
+    background: var(--paper-2);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .app-content { padding: 20px 18px 60px; }
+  .app-topbar { padding: 0 18px; }
+}
 
 .catalog-typography {
   background: var(--paper);
@@ -99,7 +295,7 @@
 }
 
 .catalog-typography .view__title {
-  font-size: 42px;
+  font-size: 34px;
   font-weight: 700;
   line-height: 1.05;
   letter-spacing: -0.04em;
@@ -154,7 +350,7 @@
 }
 
 .catalog-section {
-  margin-top: 36px;
+  margin-top: 28px;
 }
 
 .section-label {

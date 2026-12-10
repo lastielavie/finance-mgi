@@ -125,15 +125,19 @@ Judul "Laporan" diikuti tab teks: **Favorit · Semua · Penjualan · Pembelian �
 Kas & Bank · Jurnal · Laba Rugi · Tools**. Grup berasal dari `GROUPS` di
 `js/data.js`; tiap tab menampilkan daftar baris `nama laporan · frekuensi · ☆`,
 
-Tab **Favorit** adalah **tampilan default** saat web dibuka. Favorit dipilih
-manual: klik `☆` pada baris laporan, berubah jadi `★` dan langsung masuk tab
-Favorit. Klik `★` lagi untuk menghapus. Pilihan disimpan di `localStorage`
-(`finance-mgi.favorites`) per browser. Saat Favorit kosong, tampil pesan singkat
-"Klik ☆ pada laporan untuk menyimpan di sini" plus tombol ke Semua.
+Halaman daftar memakai **sidebar kiri + area konten**: sidebar berisi
+pencarian, **Favorit**, **Semua laporan**, grup **Laporan**, dan grup **Alat**.
+Tampilan default saat web dibuka adalah **Semua laporan**, jadi daftar langsung
+terisi. Favorit dipilih manual: klik `☆` pada baris laporan, berubah jadi `★`
+dan masuk ke Favorit. Klik `★` lagi untuk menghapus. Pilihan disimpan di
+`localStorage` (`finance-mgi.favorites`) per browser. Di layar sempit sidebar
+jadi drawer yang dibuka tombol menu.
 
-Kolom cari di header menyaring daftar laporan. Tekan `/` dari luar kolom
-input untuk langsung memfokuskannya. Hash URL (`#/<id>`) tidak berubah
-supaya bookmark tetap valid. Link lama `#/laporan/<id>` tetap diterima.
+Kolom cari di sidebar menyaring daftar laporan. Tekan `/` dari luar kolom
+input untuk langsung memfokuskannya. Saat membuka detail, muncul topbar
+breadcrumb `Beranda / Grup / Judul` dan panah kembali lama disembunyikan.
+Hash URL (`#/<id>`) tidak berubah supaya bookmark tetap valid. Link lama
+`#/laporan/<id>` tetap diterima.
 
 ## Model cabang
 
