@@ -9,6 +9,26 @@
   align-items: end;
 }
 
+.mflash-care .mc-settings {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  margin-bottom: 1px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.mflash-care .mc-settings:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .mflash-care .mc-status {
   margin: 10px 0 0;
   color: var(--text-muted);
@@ -91,6 +111,38 @@
   user-select: text;
 }
 
+.mflash-care .mc-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.mflash-care .mc-tab {
+  border: 1px solid var(--rule);
+  border-radius: var(--r-sm);
+  padding: 5px 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.mflash-care .mc-tab small {
+  color: var(--text-muted);
+}
+
+.mflash-care .mc-tab.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.mflash-care .mc-tab.active small {
+  color: inherit;
+}
+
 .mflash-care .mc-params {
   display: flex;
   align-items: end;
@@ -129,6 +181,98 @@
   display: grid;
   gap: 3px;
   font-size: 11px;
+}
+
+.mflash-care .mc-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: color-mix(in srgb, var(--ink) 42%, transparent);
+}
+
+.mflash-care .mc-modal[hidden] {
+  display: none;
+}
+
+.mflash-care .mc-modal__card {
+  width: min(760px, 100%);
+  max-height: 85vh;
+  overflow: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-md);
+  padding: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.mflash-care .mc-modal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.mflash-care .mc-modal__head .btn-icon {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.mflash-care .mc-modal__card .btn {
+  margin-top: 10px;
+}
+
+.mflash-care .mc-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  backdrop-filter: blur(2px);
+}
+
+.mflash-care .mc-loading[hidden] {
+  display: none;
+}
+
+.mflash-care .mc-loading__box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 22px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.mflash-care .mc-spinner {
+  width: 22px;
+  height: 22px;
+  border: 2px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: mc-spin 0.8s linear infinite;
+}
+
+@keyframes mc-spin {
+  to { transform: rotate(360deg); }
 }
 
 @media (max-width: 720px) {

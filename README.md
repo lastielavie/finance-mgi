@@ -672,7 +672,11 @@ lagi tersebar di Faktur penjualan, Jurnal BSI, dan Bulk Transfer. Tool ini:
    cabang.
 
 State tool disimpan di `localStorage` `mgi.mflash-care.v1` supaya tetap ada
-saat halaman dimuat ulang.
+saat halaman dimuat ulang. Pilihan cabang memakai kunci yang sama dengan tool
+lain (`finance-mgi.branches`) lewat tombol **Simpan** / **Muat tersimpan**.
+Saat data ditarik muncul layar loading; tabel Bulk dibuat per tab cabang dan
+tiap baris bisa dihapus. Pengaturan akun dibuka lewat ikon roda gigi di
+sebelah kolom tanggal.
 
 Laporan yang tidak membutuhkan rincian barang cukup diberi `itemDetail: false`
 di `js/data.js` (contoh: `faktur-belum-lunas`). Tombolnya menjadi **Unduh XLSX**

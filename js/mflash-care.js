@@ -11,6 +11,7 @@ import { buildJournalWorkbook } from '../lib/journal-export.js';
 import { buildCareRows, buildBulkTxt, findOpsAccount } from '../lib/bulk-care.js';
 
 const STORE_KEY = 'mgi.mflash-care.v1';
+const BRANCH_PREF_KEY = 'finance-mgi.branches';
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 const MONTH_KEY = {
@@ -26,7 +27,7 @@ let controller = null;
 
 const state = {
   from: '', to: '', branches: [], keyword: 'jasa qc',
-  groups: [], bulkRows: [], fileId: 'carewis', uploadDate: '',
+  groups: [], bulkRows: [], activeBulkTab: '', fileId: 'carewis', uploadDate: '',
   status: 'idle', message: '', busy: false
 };
 
@@ -95,6 +96,23 @@ function writeStore() {
   } catch { /* localStorage diblokir: state tetap berlaku di halaman ini */ }
 }
 
+function readStoredBranches() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(BRANCH_PREF_KEY) ?? 'null');
+    return Array.isArray(parsed) ? parsed.map(String) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveStoredBranches(ids) {
+  const unique = [...new Set((ids ?? []).map(String))];
+  try {
+    if (unique.length) localStorage.setItem(BRANCH_PREF_KEY, JSON.stringify(unique));
+    else localStorage.removeItem(BRANCH_PREF_KEY);
+  } catch { /* localStorage diblokir: abaikan */ }
+}
+
 function setStatus(message, busy = false) {
   state.message = message;
   state.busy = busy;
@@ -102,6 +120,8 @@ function setStatus(message, busy = false) {
     els.status.textContent = message;
     els.status.dataset.tone = busy ? 'busy' : '';
   }
+  if (els.loading) els.loading.hidden = !busy;
+  if (els.loadingText) els.loadingText.textContent = message;
   if (els.run) els.run.disabled = busy;
   if (els.xlsx) els.xlsx.disabled = busy || !state.groups.some((group) => group.entries?.length);
   if (els.makeBulk) els.makeBulk.disabled = busy || !state.groups.length;
@@ -128,6 +148,7 @@ function pageMarkup() {
         <form class="filters mc-filters" id="mcForm" novalidate>
           ${dateFieldMarkup('from', 'Dari tanggal', state.from)}
           ${dateFieldMarkup('to', 'Sampai tanggal', state.to)}
+          <button type="button" class="btn-icon mc-settings" data-action="mc-accounts" title="Pengaturan akun per cabang" aria-label="Pengaturan akun per cabang"><span class="hi hi--settings" style="width:18px;height:18px" aria-hidden="true"></span></button>
           <div class="field field--wide">
             <label class="field__label" for="mcKeyword">Nama barang</label>
             <input class="field__input" id="mcKeyword" name="mcKeyword" type="search" value="${esc(state.keyword)}" placeholder="mis. jasa qc" autocomplete="off" spellcheck="false">
@@ -139,6 +160,8 @@ function pageMarkup() {
             <div class="branch-picker__actions">
               <button type="button" class="btn btn--quiet btn--small" data-action="mc-all">Pilih semua</button>
               <button type="button" class="btn btn--quiet btn--small" data-action="mc-none">Kosongkan</button>
+              <button type="button" class="btn btn--quiet btn--small" data-action="mc-save-branches">Simpan</button>
+              <button type="button" class="btn btn--quiet btn--small" data-action="mc-load-branches">Muat tersimpan</button>
             </div>
           </div>
           <div class="filters__actions">
@@ -171,12 +194,22 @@ function pageMarkup() {
         <div id="mcBulkTable">${bulkTableMarkup()}</div>
       </section>
 
-      <details class="panel mc-panel mc-accounts">
-        <summary>Pengaturan akun per cabang</summary>
+    </div>
+
+    <div id="mcAccountsModal" class="mc-modal" hidden>
+      <div class="mc-modal__card">
+        <div class="mc-modal__head">
+          <strong>Pengaturan akun per cabang</strong>
+          <button type="button" class="btn-icon" data-action="mc-accounts-close" aria-label="Tutup">&times;</button>
+        </div>
         <p class="field__hint">Diisi sekali per cabang. Akun dipakai sebagai Debit/Kredit jurnal otomatis.</p>
         <div id="mcAccounts">${accountsMarkup()}</div>
         <button type="button" class="btn" data-action="mc-save-roles">Simpan akun</button>
-      </details>
+      </div>
+    </div>
+
+    <div id="mcLoading" class="mc-loading" hidden>
+      <div class="mc-loading__box"><span class="mc-spinner"></span><span id="mcLoadingText">Menarik data…</span></div>
     </div>
   </div>`;
 }
@@ -217,17 +250,34 @@ function bulkSummaryMarkup() {
 
 function bulkTableMarkup() {
   if (!state.bulkRows.length) return '<p class="mc-muted">Belum ada baris Bulk. Klik <strong>Buat Bulk Transfer</strong>.</p>';
-  return `<div class="table-wrap"><table class="data-table"><thead><tr>
-    <th>Cabang</th><th>Subject</th><th>Source</th><th>Destination</th><th>Beneficiary</th><th>Amount</th>
-  </tr></thead><tbody>${state.bulkRows.map((row, index) => `
-    <tr>
-      <td>${esc(row.group || '')}</td>
-      <td>${esc(row.subject)}</td>
-      <td>${esc(row.srcAcct)}</td>
-      <td>${esc(row.dest)}</td>
-      <td>${esc(row.benefName)}</td>
-      <td><input class="mc-input" data-bulk="${index}" inputmode="decimal" value="${esc(row.amount ?? '')}"></td>
-    </tr>`).join('')}</tbody></table></div>`;
+
+  const codes = [...new Set(state.bulkRows.map((row) => row.group).filter(Boolean))];
+  const tabs = codes.map((code) => {
+    const group = state.groups.find((item) => findOpsAccount(item.name || item.id)?.code === code);
+    return { code, name: group?.name ?? code };
+  });
+  if (!tabs.some((tab) => tab.code === state.activeBulkTab)) state.activeBulkTab = tabs[0]?.code ?? '';
+
+  const rows = state.bulkRows
+    .map((row, index) => ({ row, index }))
+    .filter(({ row }) => row.group === state.activeBulkTab);
+  const tabMarkup = tabs.map((tab) => `
+    <button type="button" class="mc-tab${tab.code === state.activeBulkTab ? ' active' : ''}" data-action="mc-bulk-tab" data-code="${esc(tab.code)}">${esc(tab.name)} <small>${state.bulkRows.filter((row) => row.group === tab.code).length}</small></button>
+  `).join('');
+
+  return `<div class="mc-tabs" role="tablist">${tabMarkup}</div>
+    <div class="table-wrap"><table class="data-table"><thead><tr>
+      <th>Cabang</th><th>Subject</th><th>Source</th><th>Destination</th><th>Beneficiary</th><th>Amount</th><th></th>
+    </tr></thead><tbody>${rows.map(({ row, index }) => `
+      <tr>
+        <td>${esc(row.group || '')}</td>
+        <td>${esc(row.subject)}</td>
+        <td>${esc(row.srcAcct)}</td>
+        <td>${esc(row.dest)}</td>
+        <td>${esc(row.benefName)}</td>
+        <td><input class="mc-input" data-bulk="${index}" inputmode="decimal" value="${esc(row.amount ?? '')}"></td>
+        <td><button type="button" class="btn btn--quiet btn--small" data-action="mc-drop-bulk" data-index="${index}" title="Hapus baris" aria-label="Hapus baris">&times;</button></td>
+      </tr>`).join('')}</tbody></table></div>`;
 }
 
 function accountsMarkup() {
@@ -272,16 +322,16 @@ function groupByDate(rows, matches) {
 async function loadData() {
   if (state.busy) return;
   if (!state.from || !state.to) {
-    setStatus('Pilih tanggal dulu.', true);
+    setStatus('Pilih tanggal dulu.');
     return;
   }
   if (!state.branches.length) {
-    setStatus('Pilih minimal satu cabang.', true);
+    setStatus('Pilih minimal satu cabang.');
     return;
   }
   const keywords = parseKeywords(state.keyword);
   if (!keywords.length) {
-    setStatus('Isi nama barang, misalnya jasa qc.', true);
+    setStatus('Isi nama barang, misalnya jasa qc.');
     return;
   }
 
@@ -375,6 +425,7 @@ function makeBulk() {
     if (ops && total > 0) amounts.set(ops.code, total);
   }
   state.bulkRows = buildCareRows(state.groups.map((group) => ({ id: group.id, name: group.name })), amounts);
+  state.activeBulkTab = '';
   writeStore();
   setStatus(`Bulk dibuat: ${state.bulkRows.length} baris dari ${state.groups.length} cabang.`);
   render();
@@ -420,6 +471,7 @@ async function saveRoles() {
       }
     }
     writeStore();
+    if (els.accountsModal) els.accountsModal.hidden = true;
     setStatus('Akun per cabang tersimpan.');
     render();
   } catch (error) {
@@ -448,7 +500,8 @@ export function renderMflashCarePage(container) {
   });
   on(els.mcReset, 'click', () => {
     state.from = ''; state.to = ''; state.branches = []; state.keyword = 'jasa qc';
-    state.groups = []; state.bulkRows = []; state.fileId = 'carewis'; state.uploadDate = '';
+    state.groups = []; state.bulkRows = []; state.activeBulkTab = '';
+    state.fileId = 'carewis'; state.uploadDate = '';
     writeStore();
     setStatus('Reset.');
     render();
@@ -460,6 +513,43 @@ export function renderMflashCarePage(container) {
     if (action === 'mc-all' || action === 'mc-none') {
       const checked = action === 'mc-all';
       for (const input of root.querySelectorAll('input[name="mc-branch"]')) input.checked = checked;
+    } else if (action === 'mc-save-branches') {
+      const ids = [...root.querySelectorAll('input[name="mc-branch"]:checked')].map((input) => input.value);
+      if (!ids.length) {
+        setStatus('Pilih minimal satu cabang sebelum disimpan.');
+        render();
+        return;
+      }
+      saveStoredBranches(ids);
+      setStatus(`Pilihan ${ids.length} cabang tersimpan.`);
+      render();
+    } else if (action === 'mc-load-branches') {
+      const saved = readStoredBranches();
+      if (!saved) {
+        setStatus('Belum ada pilihan cabang yang tersimpan.');
+        render();
+        return;
+      }
+      const wanted = new Set(saved);
+      for (const input of root.querySelectorAll('input[name="mc-branch"]')) input.checked = wanted.has(input.value);
+      state.branches = [...wanted];
+      writeStore();
+      setStatus(`Pilihan ${saved.length} cabang dimuat.`);
+      render();
+    } else if (action === 'mc-accounts') {
+      const modal = root.querySelector('#mcAccountsModal');
+      if (modal) modal.hidden = false;
+    } else if (action === 'mc-accounts-close') {
+      const modal = root.querySelector('#mcAccountsModal');
+      if (modal) modal.hidden = true;
+    } else if (action === 'mc-bulk-tab') {
+      state.activeBulkTab = button.dataset.code ?? '';
+      render();
+    } else if (action === 'mc-drop-bulk') {
+      state.bulkRows.splice(Number(button.dataset.index), 1);
+      writeStore();
+      if (els.mcBulkSummary) els.mcBulkSummary.innerHTML = bulkSummaryMarkup();
+      render();
     } else if (action === 'mc-xlsx') downloadJournal();
     else if (action === 'mc-bulk') makeBulk();
     else if (action === 'mc-txt') downloadBulk();
@@ -472,6 +562,9 @@ export function renderMflashCarePage(container) {
         render();
       }
     }
+  });
+  on(els.accountsModal, 'click', (event) => {
+    if (event.target === els.accountsModal) els.accountsModal.hidden = true;
   });
   on(root, 'input', (event) => {
     const input = event.target;
