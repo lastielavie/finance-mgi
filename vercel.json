@@ -23,6 +23,10 @@
     {
       "source": "/api/logout",
       "destination": "/api/session"
+    },
+    {
+      "source": "/api/bagi-hasil-tarif",
+      "destination": "/api/session"
     }
   ],
   "crons": [
