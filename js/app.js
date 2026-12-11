@@ -559,7 +559,10 @@ function sidebarMarkup() {
     .join('');
 
   return `<aside class="app-sidebar" id="appSidebar">
-    <div class="side-brand">Finance MGI</div>
+    <div class="side-brand">
+      <span>Finance MGI</span>
+      <button type="button" class="side-close" data-action="toggle-sidebar" aria-label="Tutup menu">&times;</button>
+    </div>
     <label class="side-search">
       <span class="visually-hidden">Cari laporan</span>
       <span class="hi hi--search" aria-hidden="true" style="width:16px;height:16px"></span>
