@@ -104,6 +104,12 @@
   flex-wrap: wrap;
 }
 
+.mflash-care .mc-section-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
 .mflash-care .mc-muted {
   color: var(--ink-soft);
   font-size: 12px;

@@ -196,11 +196,11 @@ function pageMarkup() {
       <section class="panel mc-panel">
         <div class="mc-panel__head">
           <h2>1. Rekap &amp; Jurnal</h2>
-          <div class="mc-actions">
-            <button type="button" class="btn btn--quiet" id="mcMakeBulk" data-action="mc-bulk">Buat Bulk Transfer</button>
-          </div>
         </div>
         <div id="mcJournal">${journalMarkup()}</div>
+        <div class="mc-section-foot">
+          <button type="button" class="btn btn--quiet" id="mcMakeBulk" data-action="mc-bulk">Buat Bulk Transfer</button>
+        </div>
       </section>
 
       <section class="panel mc-panel">
