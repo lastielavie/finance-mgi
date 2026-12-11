@@ -248,5 +248,16 @@ export const REPORTS = [
     dateType: 'range',
     custom: 'gross-profit',
     branchPicker: true
+  },
+  {
+    id: 'bagi-hasil',
+    title: 'Bagi Hasil Teknisi',
+    group: 'tools',
+    module: 'Tools',
+    summary: 'Hitung omzet jasa dan bagi hasil per teknisi dari berkas penjualan: tarif kata kunci, tarif khusus, periode gaji 24→23, unduh CSV.',
+    columns: ['Teknisi', 'Cabang', 'Omzet Jasa', 'Bagi Hasil'],
+    cadence: 'Bulanan',
+    dateType: 'none',
+    custom: 'bagi-hasil'
   }
 ];

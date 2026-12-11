@@ -1,0 +1,707 @@
+// Bagi Hasil Teknisi: upload berkas penjualan -> hitung omzet jasa & bagi
+// hasil per teknisi (logika di lib/bagi-hasil-core.js, parser di
+// lib/bagi-hasil-parse.js). Port dari dashboard Streamlit bagi-hasil.
+
+import {
+  BULAN_NAMES,
+  KATEGORI_ORDER,
+  LABEL_TANPA_CABANG,
+  LABEL_TANPA_TEKNISI,
+  KOLOM_TARIF_KHUSUS,
+  bersihkanBaris,
+  daftarPeriodeGaji,
+  dedupMentah,
+  filterJasa,
+  formatRp,
+  hitungTarif,
+  labelPeriode,
+  namaBerkasUnduhan,
+  pengaturanBawaan,
+  rekapCabang,
+  rekapTeknisiCabang,
+  ringkasanKpi,
+} from '../lib/bagi-hasil-core.js';
+import { bacaBerkasPenjualan, parseCsvText } from '../lib/bagi-hasil-parse.js';
+import { escapeHtml } from './tool-shared.js';
+
+const SETTINGS_KEY = 'finance-mgi.bagi-hasil-settings.v1';
+
+let root = null;
+let els = {};
+let controller = null;
+let mentah = [];
+let catatanBerkas = [];
+let gagalBerkas = [];
+let manualCabang = new Map();
+let cleanedRows = [];
+let hitung = null;
+let lastFilter = null;
+let nDedupDibuang = 0;
+let settings = loadSettings();
+
+function loadSettings() {
+  const bawaan = pengaturanBawaan();
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return bawaan;
+    const p = JSON.parse(raw);
+    return {
+      ...bawaan, ...p,
+      tarif: { ...bawaan.tarif, ...(p.tarif ?? {}) },
+      polaKecuali: Array.isArray(p.polaKecuali) ? p.polaKecuali : bawaan.polaKecuali,
+      cabangAcuanKerusakan: Array.isArray(p.cabangAcuanKerusakan) ? p.cabangAcuanKerusakan : bawaan.cabangAcuanKerusakan,
+      tabelKhusus: Array.isArray(p.tabelKhusus) ? p.tabelKhusus : bawaan.tabelKhusus,
+    };
+  } catch {
+    return bawaan;
+  }
+}
+
+function saveSettings() {
+  try {
+    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // localStorage diblokir: abaikan.
+  }
+}
+
+const rupiah = (v) => formatRp(v, false);
+const persen = (v) => `${(Math.round(Number(v) * 10) / 10).toLocaleString('id-ID')}%`;
+const $ = (id) => els[id];
+
+function unduhCsv(namaBerkas, rows) {
+  const sel = (v) => {
+    const s = String(v ?? '');
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const csv = '﻿' + rows.map((r) => r.map(sel).join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = namaBerkas;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function pageMarkup() {
+  const tarifInput = (label, kategori) => `
+    <label class="bh-field"><span>${label} (%)</span>
+      <input type="number" class="field__input bh-tarif-input" data-kategori="${kategori}" min="0" max="100" step="0.5">
+    </label>`;
+  return `
+  <div class="bh-page detail">
+    <div class="detail__head">
+      <div class="detail__topline">
+        <a class="detail__arrow" href="#/" aria-label="Kembali ke daftar laporan">&larr;</a>
+        <h1 class="detail__title" tabindex="-1">Bagi Hasil Teknisi</h1>
+      </div>
+    </div>
+    <div class="detail__body bh-body">
+
+      <section class="bh-panel">
+        <h2>Sumber Data Penjualan</h2>
+        <p class="bh-desc">Unggah berkas penjualan XLSX (satu sheet per cabang), CSV, atau CSV.GZ. Hanya baris berkategori <strong>JASA</strong> yang dihitung.</p>
+        <div class="bh-grid">
+          <label class="bh-field"><span>Berkas penjualan</span>
+            <input type="file" id="bhFile" class="field__input" accept=".xlsx,.xlsm,.csv,.gz,.txt">
+          </label>
+          <label class="bh-check" style="align-self:end; padding-bottom:10px;">
+            <input type="checkbox" id="bhDedup" checked> Buang kiriman ulang (duplikat)
+          </label>
+        </div>
+        <p class="bh-hint" id="bhFileStatus">Belum ada berkas.</p>
+        <div class="bh-message bh-message--error" id="bhGagal" hidden></div>
+        <div id="bhCatatan" style="margin-top:12px;" hidden>
+          <div class="bh-table-wrap"><table class="bh-table">
+            <thead><tr><th>Berkas</th><th>Bagian</th><th>Cabang</th><th>Dari</th><th>Catatan</th><th class="bh-num">Baris</th></tr></thead>
+            <tbody id="bhCatatanBody"></tbody>
+          </table></div>
+        </div>
+        <div id="bhManual" hidden>
+          <p class="bh-desc" style="margin-top:12px;">Bagian berikut belum ketahuan cabangnya — isi manual:</p>
+          <div class="bh-grid" id="bhManualForm"></div>
+          <div class="bh-actions"><button type="button" class="btn" id="bhManualApply">Terapkan Nama Cabang</button></div>
+        </div>
+      </section>
+
+      <details class="bh-panel" id="bhPanelTarif">
+        <summary>Pengaturan Tarif Bagi Hasil</summary>
+        <p class="bh-desc" style="margin-top:8px;">Ubah angka sesuai kebijakan; seluruh perhitungan langsung menyesuaikan. Pengaturan tersimpan di browser ini.</p>
+        <div class="bh-grid">
+          ${tarifInput('Interface', 'Interface')}
+          ${tarifInput('Normal', 'Normal')}
+          ${tarifInput('Mati Total', 'Mati Total')}
+          ${tarifInput('Promo', 'Promo')}
+          <label class="bh-field"><span>Tanpa kata kunci (%)</span>
+            <input type="number" id="bhTarifLainnya" class="field__input" min="0" max="100" step="0.5">
+          </label>
+          <label class="bh-field"><span>Tarif pembanding (%)</span>
+            <input type="number" id="bhTarifPembanding" class="field__input" min="0" max="100" step="0.5">
+          </label>
+        </div>
+        <div class="bh-grid">
+          <label class="bh-field"><span>Kalau satu nama mengandung 2 kata kunci, yang menang</span>
+            <select id="bhPrioritas" class="field__input">
+              <option>Normal</option><option>Promo</option><option>Mati Total</option><option>Interface</option>
+            </select>
+          </label>
+          <label class="bh-field"><span>Jasa yang tidak dihitung (satu pola per baris)</span>
+            <textarea id="bhPola" class="field__input" spellcheck="false"></textarea>
+          </label>
+        </div>
+        <p class="bh-desc">Cabang yang kualifikasinya dibaca dari KERUSAKAN UTAMA:</p>
+        <div id="bhAcuan" style="display:flex; flex-wrap:wrap; gap:8px 16px;"></div>
+        <div class="bh-actions"><button type="button" class="btn btn--quiet" id="bhResetTarif">Kembalikan ke tarif awal</button></div>
+      </details>
+
+      <details class="bh-panel" id="bhPanelKhusus">
+        <summary>Tarif Khusus per Teknisi</summary>
+        <p class="bh-desc" style="margin-top:8px;">Teknisi di tabel ini memakai persentase sendiri per kategori; kolom yang dikosongkan ikut tarif umum. Nama dicocokkan sama persis atau lewat awalan.</p>
+        <div class="bh-table-wrap" style="margin-top:10px;">
+          <table class="bh-table">
+            <thead><tr><th>Nama Teknisi</th><th class="bh-num">Interface (%)</th><th class="bh-num">Normal (%)</th><th class="bh-num">Mati Total (%)</th><th class="bh-num">Promo (%)</th><th class="bh-num">Lainnya (%)</th><th></th></tr></thead>
+            <tbody id="bhKhususBody"></tbody>
+          </table>
+        </div>
+        <p class="bh-hint" id="bhKhususCount" style="margin-top:8px;"></p>
+        <div class="bh-actions">
+          <button type="button" class="btn btn--quiet" id="bhAddKhusus">Tambah Teknisi</button>
+          <button type="button" class="btn btn--quiet" id="bhDownloadKhusus">Unduh Daftar (CSV)</button>
+          <label class="bh-check">Ganti dari CSV
+            <input type="file" id="bhUploadKhusus" accept=".csv,text/csv">
+          </label>
+          <button type="button" class="btn btn--quiet" id="bhResetKhusus">Daftar awal</button>
+        </div>
+        <div class="bh-message" id="bhKhususMsg" hidden></div>
+      </details>
+
+      <section class="bh-panel" id="bhFilters" hidden>
+        <h2>Periode &amp; Cabang</h2>
+        <div class="bh-grid">
+          <label class="bh-field"><span>Periode penggajian (cutoff 24 s/d 23)</span>
+            <select id="bhPeriode" class="field__input"></select>
+          </label>
+          <label class="bh-field"><span>Cabang</span>
+            <select id="bhCabangFilter" class="field__input"></select>
+          </label>
+          <label class="bh-check" style="align-self:end; padding-bottom:10px;">
+            <input type="checkbox" id="bhHideNoName"> Sembunyikan baris tanpa nama teknisi
+          </label>
+        </div>
+        <p class="bh-hint" id="bhFilterNote"></p>
+      </section>
+
+      <div id="bhResults" hidden>
+        <div class="bh-kpis" id="bhKpis"></div>
+
+        <section class="bh-panel" style="margin-top:12px;">
+          <h2>Rekap Bagi Hasil per Teknisi &amp; Cabang</h2>
+          <div class="bh-grid" style="margin-top:10px;">
+            <label class="bh-field"><span>Cari nama teknisi / cabang</span>
+              <input type="text" id="bhRekSearch" class="field__input" placeholder="Ketik nama…">
+            </label>
+          </div>
+          <div class="bh-table-wrap"><table class="bh-table">
+            <thead><tr><th>Nama Teknisi</th><th>Cabang</th><th class="bh-num">Baris</th><th class="bh-num">Omzet Jasa</th><th class="bh-num">Bagi Hasil (Aturan)</th><th class="bh-num" id="bhFlatLabel">Pembanding</th><th class="bh-num">Selisih</th><th class="bh-num">Efektif %</th></tr></thead>
+            <tbody id="bhRekBody"></tbody>
+          </table></div>
+          <div class="bh-actions">
+            <button type="button" class="btn btn--quiet" id="bhDl1">Unduh Rekap Teknisi per Cabang (CSV)</button>
+            <button type="button" class="btn btn--quiet" id="bhDl2">Unduh Rekap per Teknisi (CSV)</button>
+          </div>
+        </section>
+
+        <section class="bh-panel" style="margin-top:12px;">
+          <h2>Rekap per Cabang</h2>
+          <div class="bh-table-wrap" style="margin-top:10px;"><table class="bh-table">
+            <thead><tr><th>Cabang</th><th class="bh-num">Baris</th><th class="bh-num">Omzet Jasa</th><th class="bh-num">Bagi Hasil (Aturan)</th><th class="bh-num">Pembanding</th><th class="bh-num">Selisih</th><th class="bh-num">Efektif %</th></tr></thead>
+            <tbody id="bhRekCabBody"></tbody>
+          </table></div>
+          <div class="bh-actions"><button type="button" class="btn btn--quiet" id="bhDl3">Unduh Rekap Cabang (CSV)</button></div>
+        </section>
+
+        <section class="bh-panel" style="margin-top:12px;">
+          <h2>15 Teknisi Teratas</h2>
+          <p class="bh-desc">(hitam = aturan, abu = pembanding)</p>
+          <div class="bh-bars" id="bhTopBars"></div>
+        </section>
+
+        <section class="bh-panel" style="margin-top:12px;">
+          <h2>Komposisi Omzet per Tarif</h2>
+          <div class="bh-stack" id="bhStack"></div>
+          <div class="bh-table-wrap"><table class="bh-table">
+            <thead><tr><th>Kategori Tarif</th><th class="bh-num">Omzet</th><th class="bh-num">Bagi Hasil</th><th class="bh-num">Efektif %</th></tr></thead>
+            <tbody id="bhKomposisiBody"></tbody>
+          </table></div>
+        </section>
+
+        <section class="bh-panel" style="margin-top:12px;">
+          <h2>Detail Transaksi Jasa</h2>
+          <p class="bh-hint" id="bhDetailNote"></p>
+          <div class="bh-table-wrap" style="margin-top:10px;"><table class="bh-table">
+            <thead><tr><th>Tanggal</th><th>No Faktur</th><th>Cabang</th><th>Teknisi</th><th>Barang</th><th>Tarif</th><th class="bh-num">Total</th><th class="bh-num">Bagi Hasil</th></tr></thead>
+            <tbody id="bhDetailBody"></tbody>
+          </table></div>
+        </section>
+      </div>
+
+      <p class="bh-hint" id="bhEmpty">Unggah berkas penjualan untuk mulai menghitung. Ekspor Excel gaya template menyusul pada tahap berikutnya.</p>
+    </div>
+  </div>`;
+}
+
+function manualKey(r) {
+  return `${r.__BERKAS__}|${r.__BAGIAN__ ?? ''}`;
+}
+
+function mentahSiap() {
+  return mentah.map((r) => {
+    const cab = manualCabang.get(manualKey(r));
+    return cab ? { ...r, CABANG: cab } : r;
+  });
+}
+
+function recompute() {
+  const siap = mentahSiap();
+  const deduped = $('bhDedup').checked ? dedupMentah(siap) : { rows: siap, nDibuang: 0 };
+  nDedupDibuang = deduped.nDibuang;
+  cleanedRows = bersihkanBaris(deduped.rows);
+  hitung = hitungTarif(cleanedRows, settings);
+  buildFilterOptions();
+  applyFilters();
+  renderFileStatus();
+}
+
+function recomputeHits() {
+  hitung = hitungTarif(cleanedRows, settings);
+  buildFilterOptions();
+  applyFilters();
+}
+
+function renderFileStatus() {
+  const el = $('bhFileStatus');
+  if (!hitung) { el.textContent = 'Belum ada berkas.'; return; }
+  const cab = new Set(cleanedRows.map((r) => r.CABANG)).size;
+  el.textContent = `${1} berkas · ${cab} cabang · ${hitung.rows.length.toLocaleString('id-ID')} baris jasa`
+    + (nDedupDibuang ? ` · ${nDedupDibuang.toLocaleString('id-ID')} baris duplikat dibuang` : '');
+}
+
+function renderCatatan() {
+  const wrap = $('bhCatatan');
+  wrap.hidden = !catatanBerkas.length;
+  $('bhCatatanBody').innerHTML = catatanBerkas.map((c) => {
+    const key = `${c.Berkas}|${c.Bagian === '—' ? '' : c.Bagian}`;
+    const manual = manualCabang.get(key);
+    return `<tr><td>${escapeHtml(c.Berkas)}</td><td>${escapeHtml(c.Bagian)}</td><td>${escapeHtml(manual ?? c.Cabang)}</td><td>${escapeHtml(manual ? 'isian manual' : c.Dari)}</td><td>${escapeHtml(manual ? '' : c.Catatan)}</td><td class="bh-num">${c.Baris.toLocaleString('id-ID')}</td></tr>`;
+  }).join('');
+
+  const perlu = catatanBerkas.filter((c) => {
+    const key = `${c.Berkas}|${c.Bagian === '—' ? '' : c.Bagian}`;
+    return !manualCabang.has(key) && c.Cabang === LABEL_TANPA_CABANG;
+  });
+  $('bhManual').hidden = !perlu.length;
+  $('bhManualForm').innerHTML = perlu.map((c) => {
+    const label = c.Berkas + (c.Bagian !== '—' ? ` [${c.Bagian}]` : '');
+    const key = `${c.Berkas}|${c.Bagian === '—' ? '' : c.Bagian}`;
+    return `<label class="bh-field"><span>${escapeHtml(label)}</span>
+      <input type="text" class="field__input bh-manual-input" data-manual-key="${escapeHtml(key)}" placeholder="Nama cabang"></label>`;
+  }).join('');
+}
+
+function buildFilterOptions() {
+  const rows = hitung?.rows ?? [];
+  const dates = rows.map((r) => r.TGL).filter(Boolean);
+  let periodeList = [];
+  if (dates.length) {
+    const tMin = dates.reduce((a, b) => (b < a ? b : a));
+    const tMax = dates.reduce((a, b) => (b > a ? b : a));
+    periodeList = daftarPeriodeGaji(tMin, tMax);
+  }
+  const prevPeriode = $('bhPeriode').value;
+  const opts = ['<option value="all">Semua Periode (tanpa cutoff)</option>']
+    .concat(periodeList.map((p) => {
+      const v = `${p.tahun}-${String(p.bulan).padStart(2, '0')}`;
+      return `<option value="${v}">${escapeHtml(labelPeriode(p.bulan, p.tahun))}</option>`;
+    }));
+  $('bhPeriode').innerHTML = opts.join('');
+  const lastVal = periodeList.length
+    ? `${periodeList[periodeList.length - 1].tahun}-${String(periodeList[periodeList.length - 1].bulan).padStart(2, '0')}`
+    : 'all';
+  $('bhPeriode').value = [...$('bhPeriode').options].some((o) => o.value === prevPeriode) ? prevPeriode : lastVal;
+
+  const prevCab = $('bhCabangFilter').value;
+  const cabList = [...new Set(rows.map((r) => r.CABANG))].sort();
+  $('bhCabangFilter').innerHTML = ['Semua Cabang', ...cabList]
+    .map((c) => `<option>${escapeHtml(c)}</option>`).join('');
+  $('bhCabangFilter').value = cabList.includes(prevCab) || prevCab === 'Semua Cabang' ? prevCab : 'Semua Cabang';
+
+  const acuanSet = new Set(['CONDET', ...cabList, ...(settings.cabangAcuanKerusakan ?? [])]);
+  $('bhAcuan').innerHTML = [...acuanSet].sort().map((c) => `
+    <label class="bh-check"><input type="checkbox" class="bh-acuan-input" value="${escapeHtml(c)}"
+      ${(settings.cabangAcuanKerusakan ?? []).includes(c) ? 'checked' : ''}> ${escapeHtml(c)}</label>`).join('');
+}
+
+function applyFilters() {
+  if (!hitung) return;
+  const perVal = $('bhPeriode').value;
+  const periode = perVal && perVal !== 'all'
+    ? { bulan: Number(perVal.slice(5, 7)), tahun: Number(perVal.slice(0, 4)) }
+    : null;
+  const cabang = $('bhCabangFilter').value || 'Semua Cabang';
+  const { jasa, jasaTampil, periodeTxt, tagFile } = filterJasa(hitung.rows, {
+    periode, cabang, sembunyikanTanpaTeknisi: $('bhHideNoName').checked,
+  });
+  lastFilter = { jasa, jasaTampil, periodeTxt, tagFile, periode, cabang };
+  $('bhFilters').hidden = !hitung.rows.length;
+  $('bhResults').hidden = !jasa.length;
+  $('bhEmpty').hidden = jasa.length > 0;
+  $('bhEmpty').textContent = hitung.rows.length
+    ? 'Tidak ada transaksi jasa pada periode/cabang tersebut.'
+    : 'Unggah berkas penjualan untuk mulai menghitung. Ekspor Excel gaya template menyusul pada tahap berikutnya.';
+
+  const notes = [];
+  notes.push(`Tarif aktif: ${KATEGORI_ORDER.slice(0, 4).map((k) => `${k} ${settings.tarif[k]}%`).join(' · ')} · Lainnya ${settings.tarifLainnya}% · pembanding flat ${settings.tarifPembanding}% · prioritas bentrok: ${settings.prioritas}`);
+  if (hitung.nKecuali) notes.push(`Dikecualikan: ${hitung.nKecuali.toLocaleString('id-ID')} baris jasa senilai ${rupiah(hitung.omzetKecuali)} tidak ikut dihitung.`);
+  if ((settings.cabangAcuanKerusakan ?? []).length) notes.push(`Acuan KERUSAKAN UTAMA dipakai untuk cabang: ${settings.cabangAcuanKerusakan.join(', ')}.`);
+  if (settings.tabelKhusus?.length) {
+    const tanpa = hitung.namaKhususTanpaPadanan;
+    notes.push(`Tarif khusus: ${settings.tabelKhusus.filter((r) => String(r['Nama Teknisi'] ?? '').trim()).length} teknisi terdaftar, mempengaruhi ${hitung.nKhususTerpengaruh.toLocaleString('id-ID')} baris jasa.`
+      + (tanpa.length ? ` Belum ada padanannya di data: ${tanpa.slice(0, 5).join(', ')}${tanpa.length > 5 ? `, dan ${tanpa.length - 5} lainnya` : ''}.` : ''));
+  }
+  notes.push(`Periode: ${periodeTxt}`);
+  $('bhFilterNote').textContent = notes.join(' ');
+  $('bhFlatLabel').textContent = `Pembanding ${settings.tarifPembanding}%`;
+  renderResults();
+}
+
+function renderResults() {
+  if (!lastFilter) return;
+  const { jasa, jasaTampil } = lastFilter;
+  const kpi = ringkasanKpi(jasa);
+  const kartu = [
+    ['Omzet Jasa', formatRp(kpi.omzet), `${kpi.baris.toLocaleString('id-ID')} baris`, false],
+    ['Bagi Hasil (Aturan)', formatRp(kpi.bagiHasil), `${kpi.omzet ? (kpi.bagiHasil / kpi.omzet * 100).toFixed(1).replace('.', ',') : '0'}% dari omzet jasa`, true],
+    [`Pembanding Flat ${settings.tarifPembanding}%`, formatRp(kpi.flat), `omzet jasa × ${settings.tarifPembanding}%`, false],
+    ['Selisih', formatRp(kpi.selisih), kpi.selisih > 0 ? 'aturan lebih besar' : kpi.selisih < 0 ? 'flat lebih besar' : 'sama', false],
+    ['Jumlah Teknisi', kpi.jumlahTeknisi.toLocaleString('id-ID'), `rata-rata ${formatRp(kpi.jumlahTeknisi ? kpi.bagiHasil / kpi.jumlahTeknisi : 0)}/teknisi`, false],
+    ['Omzet Tanpa Nama Teknisi', formatRp(kpi.omzetTanpaNama), `${kpi.barisTanpaNama.toLocaleString('id-ID')} baris`, false],
+  ];
+  $('bhKpis').innerHTML = kartu.map(([label, value, sub, utama]) => `
+    <div class="bh-kpi${utama ? ' bh-kpi--utama' : ''}">
+      <div class="bh-kpi__label">${escapeHtml(label)}</div>
+      <div class="bh-kpi__value">${escapeHtml(value)}</div>
+      <div class="bh-kpi__sub">${escapeHtml(sub)}</div>
+    </div>`).join('');
+
+  const cari = ($('bhRekSearch').value ?? '').trim().toUpperCase();
+  const rek = rekapTeknisiCabang(jasaTampil);
+  const rekView = cari
+    ? rek.filter((r) => `${r['Nama Teknisi']} ${r.Cabang}`.toUpperCase().includes(cari))
+    : rek;
+  $('bhRekBody').innerHTML = rekView.length ? rekView.map((r) => `
+    <tr><td>${escapeHtml(r['Nama Teknisi'])}</td><td>${escapeHtml(r.Cabang)}</td>
+    <td class="bh-num">${r.Baris.toLocaleString('id-ID')}</td><td class="bh-num">${rupiah(r['Omzet Jasa'])}</td>
+    <td class="bh-num">${rupiah(r['Bagi Hasil (Aturan)'])}</td><td class="bh-num">${rupiah(r.Pembanding)}</td>
+    <td class="bh-num">${rupiah(r.Selisih)}</td><td class="bh-num">${persen(r['Efektif %'])}</td></tr>`).join('')
+    : '<tr><td colspan="8">Tidak ada data.</td></tr>';
+
+  $('bhRekCabBody').innerHTML = rekapCabang(jasaTampil).map((r) => `
+    <tr><td>${escapeHtml(r.Cabang)}</td><td class="bh-num">${r.Baris.toLocaleString('id-ID')}</td>
+    <td class="bh-num">${rupiah(r['Omzet Jasa'])}</td><td class="bh-num">${rupiah(r['Bagi Hasil (Aturan)'])}</td>
+    <td class="bh-num">${rupiah(r.Pembanding)}</td><td class="bh-num">${rupiah(r.Selisih)}</td><td class="bh-num">${persen(r['Efektif %'])}</td></tr>`).join('')
+    || '<tr><td colspan="7">Tidak ada data.</td></tr>';
+
+  const gabungan = new Map();
+  for (const r of jasaTampil) {
+    if (!gabungan.has(r.TEKNISI)) gabungan.set(r.TEKNISI, { bh: 0, flat: 0 });
+    const g = gabungan.get(r.TEKNISI);
+    g.bh += r.BAGI_HASIL; g.flat += r.FLAT;
+  }
+  const top = [...gabungan.entries()].map(([nama, g]) => ({ nama, ...g }))
+    .sort((a, b) => b.bh - a.bh).slice(0, 15);
+  const maxBh = Math.max(1, ...top.map((t) => t.bh));
+  $('bhTopBars').innerHTML = top.length ? top.map((t) => `
+    <div class="bh-bar-row">
+      <div class="bh-bar-row__name" title="${escapeHtml(t.nama)}">${escapeHtml(t.nama)}</div>
+      <div class="bh-bar-track">
+        <div class="bh-bar" style="width:${Math.max(1, (t.bh / maxBh) * 100)}%"></div>
+        <div class="bh-bar bh-bar--flat" style="width:${Math.max(1, (t.flat / maxBh) * 100)}%"></div>
+      </div>
+      <div class="bh-bar-row__vals">${formatRp(t.bh)}<br>${formatRp(t.flat)}</div>
+    </div>`).join('') : '<p class="bh-hint">Tidak ada data.</p>';
+
+  const warnaStack = ['#171717', '#525252', '#8a8a8a', '#b5b5b5', '#d4d4d4'];
+  const perKat = KATEGORI_ORDER.map((kat, i) => {
+    const items = jasa.filter((r) => r.TARIF_LABEL === kat);
+    return {
+      kat, warna: warnaStack[i],
+      omzet: items.reduce((a, r) => a + r['TOTAL HARGA'], 0),
+      bh: items.reduce((a, r) => a + r.BAGI_HASIL, 0),
+    };
+  });
+  const totalKat = perKat.reduce((a, k) => a + k.omzet, 0) || 1;
+  $('bhStack').innerHTML = perKat.map((k) => `<div style="width:${(k.omzet / totalKat) * 100}%; background:${k.warna}" title="${escapeHtml(k.kat)}"></div>`).join('');
+  $('bhKomposisiBody').innerHTML = perKat.map((k) => `
+    <tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${k.warna};margin-right:6px;"></span>${escapeHtml(k.kat)}</td>
+    <td class="bh-num">${rupiah(k.omzet)}</td><td class="bh-num">${rupiah(k.bh)}</td>
+    <td class="bh-num">${k.omzet ? persen((k.bh / k.omzet) * 100) : '0%'}</td></tr>`).join('');
+
+  const detail = [...jasaTampil].sort((a, b) => (a.TGL ?? 0) - (b.TGL ?? 0));
+  $('bhDetailNote').textContent = detail.length > 200
+    ? `Menampilkan 200 pertama dari ${detail.length.toLocaleString('id-ID')} transaksi.`
+    : `${detail.length.toLocaleString('id-ID')} transaksi.`;
+  $('bhDetailBody').innerHTML = detail.slice(0, 200).map((r) => `
+    <tr><td>${r.TGL ? `${r.TGL.getFullYear()}-${String(r.TGL.getMonth() + 1).padStart(2, '0')}-${String(r.TGL.getDate()).padStart(2, '0')}` : '-'}</td>
+    <td>${escapeHtml(r['NO FAKTUR'])}</td><td>${escapeHtml(r.CABANG)}</td><td>${escapeHtml(r.TEKNISI)}</td>
+    <td>${escapeHtml(r.BARANG)}</td><td>${escapeHtml(r.TARIF_LABEL)} (${persen(r.TARIF * 100)})</td>
+    <td class="bh-num">${rupiah(r['TOTAL HARGA'])}</td><td class="bh-num">${rupiah(r.BAGI_HASIL)}</td></tr>`).join('')
+    || '<tr><td colspan="8">Tidak ada data.</td></tr>';
+}
+
+function syncSettingsInputs() {
+  root.querySelectorAll('.bh-tarif-input').forEach((el) => {
+    el.value = settings.tarif[el.dataset.kategori] ?? '';
+  });
+  $('bhTarifLainnya').value = settings.tarifLainnya;
+  $('bhTarifPembanding').value = settings.tarifPembanding;
+  $('bhPrioritas').value = settings.prioritas;
+  $('bhPola').value = (settings.polaKecuali ?? []).join('\n');
+  $('bhDedup').checked = true;
+}
+
+function renderKhusus() {
+  const body = $('bhKhususBody');
+  body.innerHTML = (settings.tabelKhusus ?? []).map((r, i) => `
+    <tr>
+      <td><input type="text" class="field__input bh-khusus-input--nama" data-khusus="${i}" data-field="Nama Teknisi" value="${escapeHtml(r['Nama Teknisi'] ?? '')}"></td>
+      ${KATEGORI_ORDER.map((k) => `<td class="bh-num"><input type="number" class="field__input bh-khusus-input" data-khusus="${i}" data-field="${k}" min="0" max="100" step="0.5" value="${r[k] ?? ''}" placeholder="—"></td>`).join('')}
+      <td><button type="button" class="bh-del" data-del-khusus="${i}" aria-label="Hapus baris">×</button></td>
+    </tr>`).join('');
+  const n = (settings.tabelKhusus ?? []).filter((r) => String(r['Nama Teknisi'] ?? '').trim()).length;
+  $('bhKhususCount').textContent = `${n} teknisi terdaftar di daftar tarif khusus.`;
+}
+
+function khususMsg(teks, isError = false) {
+  const el = $('bhKhususMsg');
+  el.textContent = teks;
+  el.classList.toggle('bh-message--error', isError);
+  el.hidden = !teks;
+}
+
+function unduhRekap(kind) {
+  if (!lastFilter) return;
+  const { jasaTampil, tagFile } = lastFilter;
+  if (kind === 1) {
+    const rows = [['Nama Teknisi', 'Cabang', 'Bagi Hasil (Aturan)', 'Omzet Jasa', 'Pembanding', 'Selisih', 'Baris', 'Efektif %']];
+    for (const r of rekapTeknisiCabang(jasaTampil)) {
+      rows.push([r['Nama Teknisi'], r.Cabang, Math.round(r['Bagi Hasil (Aturan)']), Math.round(r['Omzet Jasa']), Math.round(r.Pembanding), Math.round(r.Selisih), r.Baris, r['Efektif %']]);
+    }
+    unduhCsv(`bagi_hasil_teknisi_cabang_${tagFile}.csv`, rows);
+  } else if (kind === 2) {
+    const gab = new Map();
+    for (const r of jasaTampil) {
+      if (!gab.has(r.TEKNISI)) gab.set(r.TEKNISI, { cabang: new Set(), omzet: 0, bh: 0, flat: 0 });
+      const g = gab.get(r.TEKNISI);
+      g.cabang.add(r.CABANG); g.omzet += r['TOTAL HARGA']; g.bh += r.BAGI_HASIL; g.flat += r.FLAT;
+    }
+    const rows = [['Nama Teknisi', 'Cabang', 'Bagi Hasil (Aturan)', 'Omzet Jasa', 'Pembanding', 'Selisih']];
+    for (const [nama, g] of [...gab.entries()].sort((a, b) => b[1].bh - a[1].bh)) {
+      rows.push([nama, [...g.cabang].sort().join(', '), Math.round(g.bh), Math.round(g.omzet), Math.round(g.flat), Math.round(g.bh - g.flat)]);
+    }
+    unduhCsv(`bagi_hasil_teknisi_${tagFile}.csv`, rows);
+  } else {
+    const rows = [['Cabang', 'Bagi Hasil (Aturan)', 'Omzet Jasa', 'Pembanding', 'Selisih', 'Baris', 'Efektif %']];
+    for (const r of rekapCabang(jasaTampil)) {
+      rows.push([r.Cabang, Math.round(r['Bagi Hasil (Aturan)']), Math.round(r['Omzet Jasa']), Math.round(r.Pembanding), Math.round(r.Selisih), r.Baris, r['Efektif %']]);
+    }
+    unduhCsv(`bagi_hasil_cabang_${tagFile}.csv`, rows);
+  }
+}
+
+export function renderBagiHasilPage(container) {
+  disposeBagiHasilPage();
+  root = container;
+  root.innerHTML = pageMarkup();
+  els = {};
+  for (const node of root.querySelectorAll('[id]')) els[node.id] = node;
+  controller = new AbortController();
+  const on = (node, type, handler) => node?.addEventListener(type, handler, { signal: controller.signal });
+
+  syncSettingsInputs();
+  renderKhusus();
+  renderCatatan();
+
+  on($('bhFile'), 'change', async () => {
+    const file = $('bhFile').files?.[0];
+    if (!file) return;
+    $('bhFileStatus').textContent = `Membaca ${file.name}…`;
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const hasil = await bacaBerkasPenjualan(file.name, bytes);
+      mentah = hasil.mentah;
+      catatanBerkas = hasil.catatan;
+      gagalBerkas = hasil.gagal;
+      manualCabang = new Map();
+      const gagalEl = $('bhGagal');
+      if (gagalBerkas.length) {
+        gagalEl.textContent = gagalBerkas.map((g) => g.pesan).join('\n');
+        gagalEl.hidden = false;
+      } else {
+        gagalEl.hidden = true;
+      }
+      renderCatatan();
+      if (mentah.length) recompute();
+      else { hitung = null; $('bhFileStatus').textContent = 'Tidak ada baris yang terbaca.'; }
+    } catch (err) {
+      $('bhFileStatus').textContent = `Gagal membaca berkas: ${err?.message ?? err}`;
+    }
+  });
+
+  on($('bhDedup'), 'change', () => { if (mentah.length) recompute(); });
+
+  on($('bhManualApply'), 'click', () => {
+    let berubah = false;
+    root.querySelectorAll('.bh-manual-input').forEach((el) => {
+      const v = el.value.trim().toUpperCase();
+      if (v) { manualCabang.set(el.dataset.manualKey, v); berubah = true; }
+    });
+    if (berubah) {
+      renderCatatan();
+      recompute();
+    }
+  });
+
+  on(root, 'change', (event) => {
+    const t = event.target;
+    if (t.classList?.contains('bh-tarif-input')) {
+      settings.tarif[t.dataset.kategori] = Number(t.value) || 0;
+    } else if (t.id === 'bhTarifLainnya') {
+      settings.tarifLainnya = Number(t.value) || 0;
+    } else if (t.id === 'bhTarifPembanding') {
+      settings.tarifPembanding = Number(t.value) || 0;
+    } else if (t.id === 'bhPrioritas') {
+      settings.prioritas = t.value;
+    } else if (t.id === 'bhPola') {
+      settings.polaKecuali = t.value.split('\n').map((s) => s.trim()).filter(Boolean);
+    } else if (t.classList?.contains('bh-acuan-input')) {
+      const set = new Set(settings.cabangAcuanKerusakan ?? []);
+      if (t.checked) set.add(t.value); else set.delete(t.value);
+      settings.cabangAcuanKerusakan = [...set];
+    } else if (t.id === 'bhPeriode' || t.id === 'bhCabangFilter' || t.id === 'bhHideNoName') {
+      applyFilters();
+      return;
+    } else if (t.dataset?.khusus !== undefined && t.dataset?.field) {
+      const idx = Number(t.dataset.khusus);
+      const field = t.dataset.field;
+      if (field === 'Nama Teknisi') settings.tabelKhusus[idx]['Nama Teknisi'] = t.value;
+      else settings.tabelKhusus[idx][field] = t.value === '' ? null : Number(t.value);
+      saveSettings();
+      khususMsg('');
+      if (hitung) recomputeHits();
+      return;
+    } else {
+      return;
+    }
+    saveSettings();
+    if (hitung) recomputeHits();
+  });
+
+  on(root, 'input', (event) => {
+    if (event.target.id === 'bhRekSearch') renderResults();
+  });
+
+  on(root, 'click', (event) => {
+    const del = event.target.closest?.('[data-del-khusus]');
+    if (del) {
+      settings.tabelKhusus.splice(Number(del.dataset.delKhusus), 1);
+      saveSettings();
+      renderKhusus();
+      if (hitung) recomputeHits();
+    }
+  });
+
+  on($('bhAddKhusus'), 'click', () => {
+    settings.tabelKhusus.push({ 'Nama Teknisi': '', Interface: null, Normal: null, 'Mati Total': null, Promo: null, Lainnya: null });
+    saveSettings();
+    renderKhusus();
+    const namaInputs = root.querySelectorAll('.bh-khusus-input--nama');
+    namaInputs[namaInputs.length - 1]?.focus();
+  });
+
+  on($('bhResetTarif'), 'click', () => {
+    const bawaan = pengaturanBawaan();
+    settings.tarif = bawaan.tarif;
+    settings.tarifLainnya = bawaan.tarifLainnya;
+    settings.tarifPembanding = bawaan.tarifPembanding;
+    settings.prioritas = bawaan.prioritas;
+    settings.polaKecuali = bawaan.polaKecuali;
+    settings.cabangAcuanKerusakan = bawaan.cabangAcuanKerusakan;
+    saveSettings();
+    syncSettingsInputs();
+    buildFilterOptions();
+    if (hitung) recomputeHits();
+  });
+
+  on($('bhResetKhusus'), 'click', () => {
+    settings.tabelKhusus = pengaturanBawaan().tabelKhusus;
+    saveSettings();
+    renderKhusus();
+    khususMsg('Daftar tarif khusus kembali ke daftar awal.');
+    if (hitung) recomputeHits();
+  });
+
+  on($('bhDownloadKhusus'), 'click', () => {
+    const rows = [KOLOM_TARIF_KHUSUS.slice()];
+    for (const r of settings.tabelKhusus ?? []) rows.push(KOLOM_TARIF_KHUSUS.map((k) => r[k] ?? ''));
+    unduhCsv('tarif_khusus_teknisi.csv', rows);
+  });
+
+  on($('bhUploadKhusus'), 'change', async () => {
+    const file = $('bhUploadKhusus').files?.[0];
+    if (!file) return;
+    try {
+      const text = new TextDecoder('utf-8').decode(await file.arrayBuffer());
+      const matrix = parseCsvText(text);
+      const headers = (matrix[0] ?? []).map((h) => String(h).replace(/^\uFEFF/, '').trim());
+      const kurang = KOLOM_TARIF_KHUSUS.filter((k) => !headers.includes(k));
+      if (kurang.length) {
+        khususMsg(`CSV tidak terbaca: kolom tidak ditemukan — ${kurang.join(', ')}`, true);
+        return;
+      }
+      const idx = Object.fromEntries(headers.map((h, i) => [h, i]));
+      settings.tabelKhusus = matrix.slice(1).map((row) => {
+        const out = { 'Nama Teknisi': String(row[idx['Nama Teknisi']] ?? '').trim() };
+        for (const k of KATEGORI_ORDER) {
+          const v = String(row[idx[k]] ?? '').trim();
+          out[k] = v === '' ? null : Number(v);
+        }
+        return out;
+      }).filter((r) => r['Nama Teknisi']);
+      saveSettings();
+      renderKhusus();
+      khususMsg(`Daftar tarif khusus diganti dari ${file.name} (${settings.tabelKhusus.length} teknisi).`);
+      if (hitung) recomputeHits();
+    } catch (err) {
+      khususMsg(`CSV tidak terbaca: ${err?.message ?? err}`, true);
+    }
+  });
+
+  on($('bhDl1'), 'click', () => unduhRekap(1));
+  on($('bhDl2'), 'click', () => unduhRekap(2));
+  on($('bhDl3'), 'click', () => unduhRekap(3));
+}
+
+export function disposeBagiHasilPage() {
+  controller?.abort();
+  controller = null;
+  root = null;
+  els = {};
+  mentah = [];
+  catatanBerkas = [];
+  gagalBerkas = [];
+  manualCabang = new Map();
+  cleanedRows = [];
+  hitung = null;
+  lastFilter = null;
+  nDedupDibuang = 0;
+}
