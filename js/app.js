@@ -577,6 +577,7 @@ function sidebarMarkup() {
     <div class="side-foot">
       <span class="status"><span class="status__dot" aria-hidden="true"></span><span id="status-text">Belum tersambung ke Accurate.id</span></span>
       <span class="catalog__date" id="today"></span>
+      <button type="button" class="type-logout side-logout" data-action="logout"${state.sessionEnabled ? '' : ' hidden'}>Keluar</button>
     </div>
   </aside>`;
 }
