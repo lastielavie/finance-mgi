@@ -392,8 +392,9 @@ html[data-theme='dark'] .group-tab[aria-current="page"] .group-tab__n {
 
 /* Tombol/chip tool di atas aksen: di dark mode aksennya terang, teksnya gelap.
    Chip danger ditangani terpisah di bawah: gradient danger-nya juga terang
-   di dark mode, jadi teksnya ikut digelapkan. */
-html[data-theme='dark'] .audit .eye-catching-card,
+   di dark mode, jadi teksnya ikut digelapkan. Kartu eye-catching Audit
+   tidak termasuk: latarnya digelapkan khusus di bawah supaya tetap seperti
+   di light mode (kartu hitam, teks putih). */
 html[data-theme='dark'] .journal .status-chip--ready,
 html[data-theme='dark'] .journal .status-chip--balance,
 html[data-theme='dark'] .journal .btn-primary,
@@ -411,28 +412,13 @@ html[data-theme='dark'] .slipgaji .btn-primary {
   color: var(--accent-contrast);
 }
 
-html[data-theme='dark'] .audit .eye-catching-card svg {
-  stroke: var(--accent-contrast) !important;
-}
-
-html[data-theme='dark'] .audit .eye-catching-card .btn-copy:hover {
-  color: var(--accent-contrast);
-}
-
-/* Kartu eye-catching Audit memakai #fff !important di file asalnya; di dark
-   mode gradient aksennya terang, jadi teks dan anak-anaknya harus gelap. */
-html[data-theme='dark'] .audit .eye-catching-card,
-html[data-theme='dark'] .audit .eye-catching-card * {
-  color: var(--accent-contrast) !important;
-}
-
-html[data-theme='dark'] .audit .eye-catching-card .btn-copy {
-  border-color: rgba(10, 10, 10, 0.35);
-  background: rgba(10, 10, 10, 0.08);
-}
-
-html[data-theme='dark'] .audit .eye-catching-card .btn-copy:hover {
-  background: rgba(10, 10, 10, 0.16);
+/* Kartu eye-catching Audit: di light mode kartunya hitam dengan teks putih
+   (termasuk input manual dan placeholder putih di dalamnya). Di dark mode
+   gradient aksennya terang, jadi kartu putih dengan teks gelap menyilaukan
+   dan placeholder input tetap putih. Latarnya digelapkan di sini supaya
+   penampilan dan semua aturan putih bawaan aslinya tetap benar. */
+html[data-theme='dark'] .audit .eye-catching-card {
+  background: linear-gradient(135deg, #383838, #1f1f1f) !important;
 }
 
 /* Chip danger: gradient coral-nya terang di dark mode, teks putih hanya
