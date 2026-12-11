@@ -127,8 +127,8 @@ Kas & Bank · Jurnal · Laba Rugi · Tools**. Grup berasal dari `GROUPS` di
 
 Halaman daftar memakai **sidebar kiri + area konten**: sidebar berisi
 pencarian, **Favorit**, **Semua laporan**, grup **Laporan**, dan grup **Alat**.
-Tampilan default saat web dibuka adalah **Semua laporan**, jadi daftar langsung
-terisi. Favorit dipilih manual: klik `☆` pada baris laporan, berubah jadi `★`
+Tampilan default setelah login adalah **Favorit**. Favorit dipilih manual:
+klik `☆` pada baris laporan, berubah jadi `★`
 dan masuk ke Favorit. Klik `★` lagi untuk menghapus. Pilihan disimpan di
 `localStorage` (`finance-mgi.favorites`) per browser. Di layar sempit sidebar
 jadi drawer yang dibuka tombol menu.

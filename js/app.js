@@ -38,7 +38,7 @@ const invoiceBody = document.getElementById('invoice-body');
 let invoiceRequestId = 0;
 
 const state = {
-  group: 'semua',
+  group: 'favorit',
   query: '',
   branches: [],
   branch: '',
@@ -1506,7 +1506,7 @@ function render() {
   renderTopbar(route);
   state.group =
     route.view === 'list'
-      ? route.group ?? 'semua'
+      ? route.group ?? 'favorit'
       : state.group;
 
   if (!(route.view === 'detail' && reportById(route.id)?.custom === 'audit')) {
