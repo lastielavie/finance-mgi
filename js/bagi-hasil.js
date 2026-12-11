@@ -24,6 +24,7 @@ import {
 import { bacaBerkasPenjualan, parseCsvText } from '../lib/bagi-hasil-parse.js';
 import { buildBagiHasilWorkbook } from '../lib/bagi-hasil-export.js';
 import { readXlsxWorkbook } from '../lib/xlsx-read.js';
+import { readZipText } from '../lib/docx.js';
 import { escapeHtml } from './tool-shared.js';
 
 const SETTINGS_KEY = 'finance-mgi.bagi-hasil-settings.v1';
@@ -704,15 +705,21 @@ export function renderBagiHasilPage(container) {
     const status = $('bhXlsxStatus');
     status.textContent = 'Menyiapkan Excel…';
     try {
-      let pivotMatrix = null;
+      let templateLayout = null;
       try {
         const res = await fetch('assets/bagi-hasil-template.xlsx');
         if (res.ok) {
-          const wb = await readXlsxWorkbook(await res.arrayBuffer());
-          pivotMatrix = (wb.sheets.Pivot ?? []).map((r) => r.map((c) => c?.v ?? null));
+          const buf = await res.arrayBuffer();
+          const wb = await readXlsxWorkbook(buf);
+          const headers = (wb.sheets['Rincian Faktur Penjualan']?.[0] ?? []).map((c) => c?.v ?? null);
+          const cacheDefinitionXml = await readZipText(buf, 'xl/pivotCache/pivotCacheDefinition1.xml');
+          const tableXml = await readZipText(buf, 'xl/pivotTables/pivotTable1.xml');
+          if (headers.length && cacheDefinitionXml && tableXml) {
+            templateLayout = { headers, cacheDefinitionXml, tableXml };
+          }
         }
       } catch {
-        pivotMatrix = null;
+        templateLayout = null;
       }
       const berkas = namaBerkasUnduhan({
         jasaTampil: lastFilter.jasaTampil,
@@ -725,7 +732,7 @@ export function renderBagiHasilPage(container) {
         periodeTxt: lastFilter.periodeTxt,
         namaCabangFile: berkas.namaCabangFile,
         rincian: firstBagian ? { headers: firstBagian.headers, rows: firstBagian.rows } : null,
-        pivotMatrix,
+        templateLayout,
       });
       const url = URL.createObjectURL(new Blob([bytes], {
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

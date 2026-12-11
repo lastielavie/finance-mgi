@@ -6,6 +6,7 @@ import { bersihkanBaris, dedupMentah, filterJasa, hitungTarif, pengaturanBawaan 
 import { bacaBerkasPenjualan } from '../lib/bagi-hasil-parse.js';
 import { buildBagiHasilWorkbook } from '../lib/bagi-hasil-export.js';
 import { readXlsxWorkbook } from '../lib/xlsx-read.js';
+import { readZipText } from '../lib/docx.js';
 
 async function bangunWorkbook() {
   const bytes = readFileSync(new URL('./fixtures/bagi-hasil-contoh.xlsx', import.meta.url));
@@ -17,8 +18,13 @@ async function bangunWorkbook() {
   const { jasaTampil, periodeTxt } = filterJasa(rows, { periode: { bulan: 4, tahun: 2026 } });
 
   const pivotBytes = readFileSync(new URL('../assets/bagi-hasil-template.xlsx', import.meta.url));
-  const pivotWb = await readXlsxWorkbook(pivotBytes.buffer.slice(pivotBytes.byteOffset, pivotBytes.byteOffset + pivotBytes.byteLength));
-  const pivotMatrix = (pivotWb.sheets.Pivot ?? []).map((r) => r.map((c) => c?.v ?? null));
+  const pivotBuf = pivotBytes.buffer.slice(pivotBytes.byteOffset, pivotBytes.byteOffset + pivotBytes.byteLength);
+  const pivotWb = await readXlsxWorkbook(pivotBuf);
+  const templateLayout = {
+    headers: (pivotWb.sheets['Rincian Faktur Penjualan']?.[0] ?? []).map((c) => c?.v ?? null),
+    cacheDefinitionXml: await readZipText(pivotBuf, 'xl/pivotCache/pivotCacheDefinition1.xml'),
+    tableXml: await readZipText(pivotBuf, 'xl/pivotTables/pivotTable1.xml'),
+  };
 
   const out = await buildBagiHasilWorkbook({
     jasaTampil,
@@ -26,7 +32,7 @@ async function bangunWorkbook() {
     periodeTxt,
     namaCabangFile: 'Semua Cabang',
     rincian: { headers: hasil.bagian[0].headers, rows: hasil.bagian[0].rows },
-    pivotMatrix,
+    templateLayout,
   });
   const back = await readXlsxWorkbook(out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength));
   return { back, sheetNames: back.sheetNames };
@@ -83,9 +89,49 @@ test('sheet Rincian membawa rumus Kata Kunci di kolom terakhir', async () => {
   assert.equal(val(rin, 1, header.length - 1), 'Omset Normal');
 });
 
-test('sheet Pivot adalah salinan nilai template', async () => {
+test('sheet Pivot terhitung dari rincian berjalan dan punya definisi native', async () => {
   const { back } = await bangunWorkbook();
   const pv = back.sheets.Pivot;
   assert.equal(val(pv, 0, 0), 'KATEGORI BARANG');
-  assert.equal(val(pv, 9, 5), 147018500);
+  assert.equal(val(pv, 0, 1), 'JASA');
+  assert.equal(val(pv, 3, 0), 'Row Labels');
+  assert.equal(val(pv, 3, 1), 'Omset lainnya');
+  assert.equal(val(pv, 3, 2), 'Omset Normal');
+  assert.equal(val(pv, 6, 0), 'M IBNU SIDIK');
+  assert.equal(val(pv, 6, 1), 200000);
+  assert.equal(val(pv, 7, 0), 'Grand Total');
+  assert.equal(val(pv, 7, 3), 350000);
+});
+
+test('part pivot native terbawa: definisi, cache refreshOnLoad, relasi sheet', async () => {
+  const bytes = readFileSync(new URL('./fixtures/bagi-hasil-contoh.xlsx', import.meta.url));
+  const { mentah, bagian } = await (await import('../lib/bagi-hasil-parse.js')).bacaBerkasPenjualan('penjualan-contoh.xlsx', bytes);
+  const { rows: deduped } = dedupMentah(mentah);
+  const cleaned = bersihkanBaris(deduped);
+  const settings = pengaturanBawaan();
+  const { rows } = hitungTarif(cleaned, settings);
+  const { jasaTampil, periodeTxt } = filterJasa(rows, { periode: { bulan: 4, tahun: 2026 } });
+  const pivotBytes = readFileSync(new URL('../assets/bagi-hasil-template.xlsx', import.meta.url));
+  const pivotBuf = pivotBytes.buffer.slice(pivotBytes.byteOffset, pivotBytes.byteOffset + pivotBytes.byteLength);
+  const pivotWb = await readXlsxWorkbook(pivotBuf);
+  const out = await buildBagiHasilWorkbook({
+    jasaTampil, settings, periodeTxt, namaCabangFile: 'Semua Cabang',
+    rincian: { headers: bagian[0].headers, rows: bagian[0].rows },
+    templateLayout: {
+      headers: (pivotWb.sheets['Rincian Faktur Penjualan']?.[0] ?? []).map((c) => c?.v ?? null),
+      cacheDefinitionXml: await readZipText(pivotBuf, 'xl/pivotCache/pivotCacheDefinition1.xml'),
+      tableXml: await readZipText(pivotBuf, 'xl/pivotTables/pivotTable1.xml'),
+    },
+  });
+  const buf = out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength);
+  const tableXml = await readZipText(buf, 'xl/pivotTables/pivotTable1.xml');
+  assert.match(tableXml, /<pivotTableDefinition/);
+  assert.match(tableXml, /cacheId="5"/);
+  const cacheXml = await readZipText(buf, 'xl/pivotCache/pivotCacheDefinition1.xml');
+  assert.match(cacheXml, /refreshOnLoad="1"/);
+  assert.match(cacheXml, /saveData="0"/);
+  const wbXml = await readZipText(buf, 'xl/workbook.xml');
+  assert.match(wbXml, /<pivotCaches><pivotCache cacheId="5"/);
+  const sheetRels = await readZipText(buf, 'xl/worksheets/_rels/sheet2.xml.rels');
+  assert.match(sheetRels, /pivotTable/);
 });
