@@ -587,9 +587,8 @@ export function renderMflashCarePage(container) {
       state.from = ''; state.to = ''; state.branches = []; state.keyword = 'jasa qc';
       state.groups = []; state.bulkRows = []; state.activeBulkTab = '';
       state.fileId = ''; state.uploadDate = '';
-      saveStoredBranches([]);
       writeStore();
-      setStatus('Reset. Pilihan cabang tersimpan juga dihapus.');
+      setStatus('Reset. Pilihan cabang tersimpan tetap ada.');
       render();
     } else if (action === 'mc-all' || action === 'mc-none') {
       const checked = action === 'mc-all';
