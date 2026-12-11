@@ -37,7 +37,7 @@ async function bangunWorkbook() {
     templateLayout,
   });
   const back = await readXlsxWorkbook(out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength));
-  return { back, sheetNames: back.sheetNames };
+  return { back, sheetNames: back.sheetNames, out };
 }
 
 const val = (sheet, r, c) => sheet[r]?.[c]?.v ?? null;
@@ -66,6 +66,15 @@ test('sheet RAW: header baris 4, rumus BH per kategori, dan baris TOTAL', async 
   const total = raw[raw.length - 1];
   assert.equal(total[0].v, 'TOTAL');
   assert.equal(total[8].v, 300000);
+});
+
+test('sheet FINAL memakai page setup fit satu lembar seperti master', async () => {
+  const { out } = await bangunWorkbook();
+  const buf = out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength);
+  const finalXml = await readZipText(buf, 'xl/worksheets/sheet5.xml');
+  assert.match(finalXml, /<sheetPr><pageSetUpPr fitToPage="1"\/><\/sheetPr>/);
+  assert.match(finalXml, /<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="1"\/>/);
+  assert.match(finalXml, /<pageMargins left="0\.25" right="0\.25" top="0\.75" bottom="0\.75" header="0" footer="0"\/>/);
 });
 
 test('sheet FINAL menunjuk ke RAW dan menjumlahkan total', async () => {
