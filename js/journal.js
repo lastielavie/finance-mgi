@@ -1936,6 +1936,20 @@ function clearMutasi() {
   els.docxInput.value = '';
   els.rawInput.value = '';
   els.fileLabel.textContent = 'Unggah';
+
+  // Saldo Accurate dan selisih ikut terhapus, bukan terbawa ke data berikutnya.
+  if (els.cekAccurateReview) {
+    els.cekAccurateReview.className = 'status-chip status-chip--cek';
+    els.cekAccurateReview.textContent = 'Cek Accurate: -';
+    els.cekAccurateReview.title = 'Gunakan tombol Refresh untuk menarik saldo dari Accurate';
+  }
+  if (els.selisihReview) {
+    els.selisihReview.hidden = true;
+    els.selisihReview.className = 'status-chip status-chip--selisih';
+    els.selisihReview.textContent = '';
+    els.selisihReview.title = '';
+  }
+
   closeManualDialog();
   render();
 }

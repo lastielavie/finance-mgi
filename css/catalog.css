@@ -16,8 +16,11 @@ body:has(.catalog-page) #main.wrap {
   min-height: 48px;
   padding: 0 28px;
   border-bottom: 1px solid var(--rule);
-  background: color-mix(in srgb, var(--paper) 92%, transparent);
-  backdrop-filter: blur(8px);
+  background: var(--paper-2);
+}
+
+body.has-topbar {
+  scroll-padding-top: 56px;
 }
 
 .app-topbar[hidden] { display: none; }
