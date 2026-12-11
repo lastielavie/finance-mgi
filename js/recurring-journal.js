@@ -381,7 +381,7 @@ function pageMarkup() {
     <div class="detail__head">
       <div class="detail__topline">
         <a class="detail__arrow" href="#/" aria-label="Kembali ke daftar laporan">&larr;</a>
-        <h1 class="detail__title" tabindex="-1">Recurring Journal</h1>
+        <h1 class="detail__title" tabindex="-1">Jurnal Berulang</h1>
       </div>
     </div>
     <div class="detail__body">

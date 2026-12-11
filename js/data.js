@@ -228,7 +228,7 @@ export const REPORTS = [
   },
   {
     id: 'recurring-journal',
-    title: 'Recurring Journal',
+    title: 'Jurnal Berulang',
     group: 'jurnal',
     module: 'Jurnal',
     summary: 'Buat jurnal berulang per akhir bulan dari satu transaksi, lalu unduh template impor Accurate.',
