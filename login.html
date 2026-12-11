@@ -149,10 +149,12 @@
     background: linear-gradient(150deg, var(--green-wash), var(--paper-2));
   }
 
-  .login-art svg {
+  .login-art__image {
     width: min(100%, 520px);
     max-height: min(72vh, 520px);
     height: auto;
+    object-fit: contain;
+    border-radius: var(--radius-md);
   }
 
   .login-art__caption {
@@ -200,60 +202,7 @@
   </section>
 
   <aside class="login-art" aria-hidden="true">
-    <svg viewBox="0 0 520 520" xmlns="http://www.w3.org/2000/svg">
-      <circle cx="260" cy="245" r="190" style="fill:var(--paper-2);opacity:.55"/>
-      <path d="M120 250 C100 150 180 90 260 110 C350 80 430 150 410 250 C440 340 350 420 260 400 C160 430 90 350 120 250Z" style="fill:var(--green-wash);opacity:.55"/>
-      <circle cx="126" cy="128" r="38" style="fill:none;stroke:var(--green);stroke-width:2;stroke-dasharray:8 8;opacity:.5"/>
-      <path d="M156 88 l5 12 12 5 -12 5 -5 12 -5 -12 -12 -5 12 -5z" style="fill:var(--green);opacity:.6"/>
-      <g style="fill:var(--green);opacity:.3">
-        <circle cx="92" cy="92" r="3"/><circle cx="430" cy="108" r="3"/><circle cx="458" cy="380" r="2"/><circle cx="68" cy="366" r="2"/>
-      </g>
-
-      <!-- papan grafik -->
-      <rect x="72" y="150" width="176" height="200" rx="12" style="fill:var(--paper-2);stroke:var(--green);stroke-width:2"/>
-      <path d="M72 162a12 12 0 0 1 12-12h152a12 12 0 0 1 12 12v22H72z" style="fill:var(--green-wash)"/>
-      <path d="M92 176h52M92 192h84M92 208h64" style="stroke:var(--green);stroke-width:4;stroke-linecap:round;opacity:.45"/>
-      <rect x="96" y="286" width="24" height="42" rx="4" style="fill:var(--green-wash);stroke:var(--green);stroke-width:2"/>
-      <rect x="132" y="266" width="24" height="62" rx="4" style="fill:var(--green-wash);stroke:var(--green);stroke-width:2"/>
-      <rect x="168" y="276" width="24" height="52" rx="4" style="fill:var(--green-wash);stroke:var(--green);stroke-width:2"/>
-      <rect x="204" y="248" width="24" height="80" rx="4" style="fill:var(--green-wash);stroke:var(--green);stroke-width:2"/>
-      <path d="M100 264 L144 242 L180 252 L218 216" style="fill:none;stroke:var(--green);stroke-width:4;stroke-linecap:round;stroke-linejoin:round"/>
-
-      <!-- dokumen melayang -->
-      <g transform="rotate(8 396 205)">
-        <rect x="352" y="142" width="88" height="126" rx="8" style="fill:var(--paper-2);stroke:var(--green);stroke-width:2"/>
-        <path d="M370 170h52M370 188h52M370 206h38M370 224h46" style="stroke:var(--green);stroke-width:3;stroke-linecap:round;opacity:.5"/>
-      </g>
-
-      <!-- meja -->
-      <rect x="92" y="350" width="336" height="12" rx="6" style="fill:var(--green)"/>
-      <rect x="118" y="362" width="10" height="82" rx="4" style="fill:var(--green);opacity:.5"/>
-      <rect x="392" y="362" width="10" height="82" rx="4" style="fill:var(--green);opacity:.5"/>
-
-      <!-- orang -->
-      <circle cx="286" cy="252" r="28" style="fill:var(--ink)"/>
-      <circle cx="286" cy="258" r="19" style="fill:#f2c8a6"/>
-      <path d="M250 292 C230 310 226 338 238 350 H334 C346 338 342 310 322 292Z" style="fill:var(--green-wash);stroke:var(--green);stroke-width:2"/>
-      <path d="M252 306 L268 334 M320 306 L304 334" style="stroke:var(--green);stroke-width:8;stroke-linecap:round;fill:none"/>
-      <path d="M248 330 L324 330 L338 350 L234 350Z" style="fill:var(--paper-2);stroke:var(--green);stroke-width:2"/>
-      <path d="M264 338h48" style="stroke:var(--green);stroke-width:2;opacity:.5"/>
-      <rect x="274" y="384" width="14" height="58" rx="6" style="fill:var(--green);opacity:.55"/>
-      <rect x="296" y="384" width="14" height="58" rx="6" style="fill:var(--green);opacity:.55"/>
-
-      <!-- koin -->
-      <g style="stroke:var(--green);stroke-width:2">
-        <ellipse cx="408" cy="334" rx="32" ry="9" style="fill:var(--green-wash)"/>
-        <path d="M376 334v16c0 5 14 9 32 9s32-4 32-9v-16" style="fill:none"/>
-        <ellipse cx="408" cy="350" rx="32" ry="9" style="fill:var(--green-wash)"/>
-        <path d="M376 350v14c0 5 14 9 32 9s32-4 32-9v-14" style="fill:none"/>
-        <ellipse cx="408" cy="364" rx="32" ry="9" style="fill:var(--green-wash)"/>
-      </g>
-      <text x="408" y="352" text-anchor="middle" style="fill:var(--green);font:800 13px var(--sans)">Rp</text>
-
-      <!-- lencana naik -->
-      <circle cx="410" cy="170" r="30" style="fill:var(--green)"/>
-      <path d="M398 182 L422 158 M408 158h14v14" style="fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;stroke-linejoin:round"/>
-    </svg>
+    <img class="login-art__image" src="assets/login-finance.jpeg" alt="">
     <span class="login-art__caption">Semua angka, satu ruang kerja</span>
   </aside>
 </div>
