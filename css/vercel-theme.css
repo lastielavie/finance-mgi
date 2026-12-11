@@ -1,0 +1,266 @@
+/* Vercel Inspired Design System — lapisan token Finance MGI.
+   Dimuat paling akhir supaya menimpa token app.css/dark.css dan variabel
+   lokal tiap tool tanpa harus mengubah puluhan file CSS sekaligus.
+   Fungsi, layout, dan state aplikasi sengaja tidak disentuh di sini. */
+
+:root {
+  /* Permukaan: monokrom, warna hanya untuk status. */
+  --paper: #fafafa;
+  --paper-2: #ffffff;
+  --surface-soft: #fafafa;
+  --ink: #171717;
+  --ink-soft: #666666;
+  --rule: #ebebeb;
+  --rule-strong: #d4d4d4;
+
+  /* --green tetap dipakai sebagai primary (near-black), bukan lagi biru. */
+  --green: #171717;
+  --green-hover: #2a2a2a;
+  --green-wash: #f0f0f0;
+  --link: #0a72ef;
+
+  --clay: #ff5b4f;
+  --clay-wash: #fff1f0;
+  --warning: #92400e;
+  --warning-wash: #fffbeb;
+  --warning-rule: #fcd34d;
+  --success: #2b9a66;
+  --success-wash: rgba(43, 154, 102, 0.08);
+
+  /* Radius 2/4/6/8/12 dan elevation berupa garis 1px. */
+  --radius-xs: 2px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --shadow-xs: 0 0 0 1px rgba(0, 0, 0, 0.08);
+  --shadow-sm: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-lg: 0 0 0 1px rgba(0, 0, 0, 0.1), 0 8px 24px rgba(0, 0, 0, 0.08);
+
+  --sans: "Geist", "Inrond", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  --font-roundness: 0;
+  --max: 1200px;
+}
+
+a { color: var(--link); }
+
+:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 600;
+  letter-spacing: -0.032em;
+}
+
+/* Status memakai warna semantik, bukan warna primary. */
+.status__dot--ok,
+.recap__dot--ok {
+  background: var(--success);
+}
+
+/* Tombol utama: isi hitam, teks putih, garis 1px. */
+.btn {
+  border-radius: 6px;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.btn:hover { box-shadow: none; }
+
+.btn:active,
+.btn:active:hover {
+  background: #000000;
+  border-color: #000000;
+}
+
+.btn--quiet,
+.btn--quiet:hover {
+  border-color: var(--rule);
+  box-shadow: none;
+}
+
+.btn[disabled] {
+  color: var(--ink-soft);
+  box-shadow: none;
+}
+
+/* Input, pencarian, dan textarea mengikuti garis tipis yang sama. */
+.field__input,
+.search,
+.side-search,
+.data-table input,
+textarea {
+  border-color: var(--rule);
+  border-radius: 6px;
+  background: var(--paper-2);
+  color: var(--ink);
+}
+
+.field__input:focus-visible,
+.search input:focus-visible,
+.side-search:focus-within {
+  border-color: var(--link);
+  box-shadow: 0 0 0 2px rgba(10, 114, 239, 0.18);
+}
+
+/* Panel, kartu, dan dialog: garis menggantikan bayangan tebal. */
+.panel,
+.report-card,
+.branch-group,
+.dialog__body,
+.modal-backdrop .card,
+.card {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
+  background: var(--paper-2);
+}
+
+.app-topbar,
+.app-sidebar {
+  background: var(--paper-2);
+  border-color: var(--rule);
+  box-shadow: none;
+}
+
+.data-table th,
+.data-table td {
+  border-color: var(--rule);
+}
+
+.data-table th {
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+
+.group-tab[aria-current="page"],
+.filter-tab[aria-current="page"],
+.side-item[aria-current="page"] {
+  background: var(--green);
+  border-color: var(--green);
+  color: #ffffff;
+}
+
+/* Variabel lokal tool: disamakan di light mode (sebelumnya hanya di dark.css). */
+.audit,
+.refund,
+.transaction-marker,
+.netzme,
+.recurring-journal,
+.slipgaji,
+.bulk-transfer,
+.gross-profit,
+.purchase,
+.journal,
+.mflash-care,
+.settle-invoices,
+.sales-return,
+.vendors,
+.calculator,
+.branch-dropdown,
+.inline-account-dropdown,
+.export-dropdown,
+.audit-branch-dropdown,
+.rj-dropdown,
+.rj-month,
+.fs-edit-overlay {
+  --surface: var(--paper-2);
+  --surface-hover: var(--surface-soft);
+  --input-bg: var(--paper-2);
+  --text-main: var(--ink);
+  --text-muted: var(--ink-soft);
+  --text-danger: var(--clay);
+  --text-success: var(--success);
+  --border-color: var(--rule);
+  --border-hover: var(--rule-strong);
+  --accent-color: var(--green);
+  --accent-end: var(--green-hover);
+  --accent-contrast: #ffffff;
+  --accent-shadow: rgba(23, 23, 23, 0.12);
+  --summary-bg: var(--surface-soft);
+  --copy-success-bg: var(--success-wash);
+  --copy-success-icon: var(--success);
+  --bg-main: var(--paper);
+  --r-md: 8px;
+  --r-sm: 6px;
+  --r-lg: 12px;
+  --r-xl: 16px;
+  --shadow-card: var(--shadow-xs);
+}
+
+/* Tema gelap Vercel: canvas hitam, surface #111, garis abu tipis. */
+html[data-theme='dark'] {
+  color-scheme: dark;
+
+  --paper: #0a0a0a;
+  --paper-2: #111111;
+  --surface-soft: #1a1a1a;
+  --ink: #ededed;
+  --ink-soft: #a0a0a0;
+  --rule: #333333;
+  --rule-strong: #676767;
+
+  --green: #ededed;
+  --green-hover: #ffffff;
+  --green-wash: #1a1a1a;
+  --link: #5c9cff;
+
+  --clay: #ff7a70;
+  --clay-wash: #2a1210;
+  --warning: #fbbf24;
+  --warning-wash: #2a1e08;
+  --warning-rule: #78350f;
+  --success: #5ccf96;
+  --success-wash: rgba(92, 207, 150, 0.12);
+
+  --shadow-xs: 0 0 0 1px rgba(255, 255, 255, 0.1);
+  --shadow-sm: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+html[data-theme='dark'] .audit,
+html[data-theme='dark'] .refund,
+html[data-theme='dark'] .transaction-marker,
+html[data-theme='dark'] .netzme,
+html[data-theme='dark'] .recurring-journal,
+html[data-theme='dark'] .slipgaji,
+html[data-theme='dark'] .bulk-transfer,
+html[data-theme='dark'] .gross-profit,
+html[data-theme='dark'] .purchase,
+html[data-theme='dark'] .journal,
+html[data-theme='dark'] .mflash-care,
+html[data-theme='dark'] .settle-invoices,
+html[data-theme='dark'] .sales-return,
+html[data-theme='dark'] .vendors,
+html[data-theme='dark'] .calculator,
+html[data-theme='dark'] .branch-dropdown,
+html[data-theme='dark'] .inline-account-dropdown,
+html[data-theme='dark'] .export-dropdown,
+html[data-theme='dark'] .audit-branch-dropdown,
+html[data-theme='dark'] .rj-dropdown,
+html[data-theme='dark'] .rj-month,
+html[data-theme='dark'] .fs-edit-overlay {
+  --accent-contrast: #0a0a0a;
+  --accent-shadow: rgba(255, 255, 255, 0.1);
+}
+
+html[data-theme='dark'] .panel,
+html[data-theme='dark'] .report-card,
+html[data-theme='dark'] .branch-group,
+html[data-theme='dark'] .dialog__body,
+html[data-theme='dark'] .modal-backdrop .card,
+html[data-theme='dark'] .card {
+  background: var(--paper-2);
+  border-color: var(--rule);
+  color: var(--ink);
+}
+
+html[data-theme='dark'] .btn:active,
+html[data-theme='dark'] .btn:active:hover {
+  background: var(--green-hover);
+  border-color: var(--green-hover);
+}
