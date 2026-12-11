@@ -69,6 +69,27 @@ test('CSV dan CSV.GZ terbaca, kolom kurang dilaporkan', async () => {
   assert.match(kurang.gagal[0].pesan, /kolom tidak ditemukan/);
 });
 
+test('template.xlsx asli: pipeline JS penuh sama dengan output Python', async () => {
+  const bytes = readFileSync(new URL('../assets/bagi-hasil-template.xlsx', import.meta.url));
+  const { mentah, catatan, gagal } = await bacaBerkasPenjualan('template.xlsx', bytes);
+  assert.deepEqual(gagal, []);
+  assert.equal(mentah.length, 2843);
+  assert.equal(catatan[0].Cabang, 'TEMPLATE');
+
+  const { rows: deduped } = dedupMentah(mentah);
+  const cleaned = bersihkanBaris(deduped);
+  const { rows, nKhususTerpengaruh } = hitungTarif(cleaned);
+  assert.equal(rows.length, 519);
+  assert.equal(nKhususTerpengaruh, 86);
+
+  const { jasa } = filterJasa(rows, { periode: { bulan: 8, tahun: 2026 } });
+  const kpi = ringkasanKpi(jasa);
+  dekat(kpi.omzet, 147018500);
+  dekat(kpi.bagiHasil, 37575800);
+  dekat(kpi.flat, 44105550);
+  assert.equal(kpi.jumlahTeknisi, 5);
+});
+
 test('parseCsvText menangani kutip dan pemisah titik koma', () => {
   const rows = parseCsvText('a;b\n"x; y";"dia ""bilang"""\n');
   assert.deepEqual(rows, [['a', 'b'], ['x; y', 'dia "bilang"']]);

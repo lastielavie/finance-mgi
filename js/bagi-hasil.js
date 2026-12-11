@@ -361,6 +361,7 @@ function applyFilters() {
   lastFilter = { jasa, jasaTampil, periodeTxt, tagFile, periode, cabang };
   $('bhFilters').hidden = !hitung.rows.length;
   $('bhResults').hidden = !jasa.length;
+  $('bhDlXlsx').disabled = !jasa.length;
   $('bhEmpty').hidden = jasa.length > 0;
   $('bhEmpty').textContent = hitung.rows.length
     ? 'Tidak ada transaksi jasa pada periode/cabang tersebut.'
@@ -426,7 +427,7 @@ function renderResults() {
   }
   const top = [...gabungan.entries()].map(([nama, g]) => ({ nama, ...g }))
     .sort((a, b) => b.bh - a.bh).slice(0, 15);
-  const maxBh = Math.max(1, ...top.map((t) => t.bh));
+  const maxBh = Math.max(1, ...top.map((t) => Math.max(t.bh, t.flat)));
   $('bhTopBars').innerHTML = top.length ? top.map((t) => `
     <div class="bh-bar-row">
       <div class="bh-bar-row__name" title="${escapeHtml(t.nama)}">${escapeHtml(t.nama)}</div>
