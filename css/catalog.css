@@ -168,8 +168,10 @@ body:not(.in-detail) .catalog-page > aside.app-sidebar {
 
 @media (max-width: 900px) {
   .catalog-page { grid-template-columns: 1fr; }
+  /* Aturan desktop di atas memakai spesifisitas tinggi; di sini harus
+     dikalahkan supaya sidebar benar-benar keluar dari alur dokumen. */
+  body:not(.in-detail) .catalog-page > aside.app-sidebar { position: fixed; }
   .app-sidebar {
-    position: fixed;
     inset: 0 auto 0 0;
     width: 260px;
     z-index: 70;
