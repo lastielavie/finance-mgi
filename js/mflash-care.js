@@ -199,7 +199,7 @@ function pageMarkup() {
         </div>
         <div id="mcJournal">${journalMarkup()}</div>
         <div class="mc-section-foot">
-          <button type="button" class="btn btn--quiet" id="mcMakeBulk" data-action="mc-bulk">Buat Bulk Transfer</button>
+          <button type="button" class="btn" id="mcMakeBulk" data-action="mc-bulk">Buat Bulk Transfer</button>
         </div>
       </section>
 
