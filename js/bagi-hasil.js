@@ -42,6 +42,10 @@ let hitung = null;
 let lastFilter = null;
 let nDedupDibuang = 0;
 let settings = loadSettings();
+let khususDirty = false;
+let syncTimer = 0;
+let syncSeq = 0;
+let lastSyncedJson = '';
 
 function loadSettings() {
   const bawaan = pengaturanBawaan();
@@ -58,6 +62,82 @@ function loadSettings() {
     };
   } catch {
     return bawaan;
+  }
+}
+
+// Sinkronisasi tarif khusus ke Neon (lewat /api/bagi-hasil-tarif).
+// localStorage tetap menjadi cache/fallback bila server tidak tersedia.
+function setSyncStatus(teks) {
+  const el = $('bhSyncStatus');
+  if (el) el.textContent = teks;
+}
+
+function markKhususChanged() {
+  khususDirty = true;
+  saveSettings();
+  setSyncStatus('Menyimpan ke server…');
+  window.clearTimeout(syncTimer);
+  syncTimer = window.setTimeout(() => { void pushKhususKeServer(); }, 800);
+}
+
+async function pushKhususKeServer() {
+  const payload = JSON.stringify({ rows: settings.tabelKhusus });
+  if (payload === lastSyncedJson) {
+    setSyncStatus('Sudah tersinkron.');
+    return;
+  }
+  const seq = ++syncSeq;
+  try {
+    const res = await fetch('/api/bagi-hasil-tarif', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: payload,
+      signal: controller?.signal,
+    });
+    const data = await res.json().catch(() => null);
+    if (seq !== syncSeq) return;
+    if (res.ok && data?.available) {
+      lastSyncedJson = payload;
+      khususDirty = false;
+      const jam = data.updatedAt
+        ? new Date(data.updatedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+        : '';
+      setSyncStatus(`Tersimpan di Neon${jam ? ` • ${jam}` : ''}`);
+    } else {
+      setSyncStatus('Server tidak tersedia — tarif tersimpan lokal saja.');
+    }
+  } catch {
+    if (seq === syncSeq) setSyncStatus('Server tidak tersedia — tarif tersimpan lokal saja.');
+  }
+}
+
+async function syncKhususDariServer() {
+  try {
+    const res = await fetch('/api/bagi-hasil-tarif', { signal: controller?.signal });
+    if (!res.ok) return;
+    const data = await res.json().catch(() => null);
+    if (!data?.available || !Array.isArray(data.rows)) {
+      setSyncStatus('Mode lokal — sinkron server tidak tersedia.');
+      return;
+    }
+    if (khususDirty) return;
+    if (data.rows.length || data.updatedAt) {
+      settings.tabelKhusus = data.rows;
+      lastSyncedJson = JSON.stringify({ rows: data.rows });
+      saveSettings();
+      renderKhusus();
+      if (hitung) recomputeHits();
+      const jam = data.updatedAt
+        ? new Date(data.updatedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+        : '';
+      setSyncStatus(`Sinkron dari Neon${jam ? ` • ${jam}` : ''}`);
+    } else if ((settings.tabelKhusus ?? []).length) {
+      setSyncStatus('Sinkron awal ke server…');
+      lastSyncedJson = '';
+      void pushKhususKeServer();
+    }
+  } catch {
+    setSyncStatus('Mode lokal — sinkron server tidak tersedia.');
   }
 }
 
@@ -168,6 +248,7 @@ function pageMarkup() {
           </table>
         </div>
         <p class="bh-hint" id="bhKhususCount" style="margin-top:8px;"></p>
+        <p class="bh-hint" id="bhSyncStatus" style="margin-top:2px;"></p>
         <div class="bh-actions">
           <button type="button" class="btn btn--quiet" id="bhAddKhusus">Tambah Teknisi</button>
           <button type="button" class="btn btn--quiet" id="bhDownloadKhusus">Unduh Daftar (CSV)</button>
@@ -539,6 +620,7 @@ export function renderBagiHasilPage(container) {
   syncSettingsInputs();
   renderKhusus();
   renderCatatan();
+  void syncKhususDariServer();
 
   on($('bhFile'), 'change', async () => {
     const file = $('bhFile').files?.[0];
@@ -605,7 +687,7 @@ export function renderBagiHasilPage(container) {
       const field = t.dataset.field;
       if (field === 'Nama Teknisi') settings.tabelKhusus[idx]['Nama Teknisi'] = t.value;
       else settings.tabelKhusus[idx][field] = t.value === '' ? null : Number(t.value);
-      saveSettings();
+      markKhususChanged();
       khususMsg('');
       if (hitung) recomputeHits();
       return;
@@ -624,7 +706,7 @@ export function renderBagiHasilPage(container) {
     const del = event.target.closest?.('[data-del-khusus]');
     if (del) {
       settings.tabelKhusus.splice(Number(del.dataset.delKhusus), 1);
-      saveSettings();
+      markKhususChanged();
       renderKhusus();
       if (hitung) recomputeHits();
     }
@@ -632,7 +714,7 @@ export function renderBagiHasilPage(container) {
 
   on($('bhAddKhusus'), 'click', () => {
     settings.tabelKhusus.push({ 'Nama Teknisi': '', Interface: null, Normal: null, 'Mati Total': null, Promo: null, Lainnya: null });
-    saveSettings();
+    markKhususChanged();
     renderKhusus();
     const namaInputs = root.querySelectorAll('.bh-khusus-input--nama');
     namaInputs[namaInputs.length - 1]?.focus();
@@ -654,7 +736,7 @@ export function renderBagiHasilPage(container) {
 
   on($('bhResetKhusus'), 'click', () => {
     settings.tabelKhusus = pengaturanBawaan().tabelKhusus;
-    saveSettings();
+    markKhususChanged();
     renderKhusus();
     khususMsg('Daftar tarif khusus kembali ke daftar awal.');
     if (hitung) recomputeHits();
@@ -687,7 +769,7 @@ export function renderBagiHasilPage(container) {
         }
         return out;
       }).filter((r) => r['Nama Teknisi']);
-      saveSettings();
+      markKhususChanged();
       renderKhusus();
       khususMsg(`Daftar tarif khusus diganti dari ${file.name} (${settings.tabelKhusus.length} teknisi).`);
       if (hitung) recomputeHits();
@@ -752,6 +834,8 @@ export function renderBagiHasilPage(container) {
 }
 
 export function disposeBagiHasilPage() {
+  window.clearTimeout(syncTimer);
+  syncTimer = 0;
   controller?.abort();
   controller = null;
   root = null;
@@ -765,4 +849,6 @@ export function disposeBagiHasilPage() {
   hitung = null;
   lastFilter = null;
   nDedupDibuang = 0;
+  khususDirty = false;
+  lastSyncedJson = '';
 }

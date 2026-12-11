@@ -126,3 +126,15 @@ create table if not exists coa_roles (
   updated_at timestamptz not null default now(),
   primary key (branch, role)
 );
+
+-- Tarif khusus per teknisi untuk Bagi Hasil Teknisi. Satu baris per teknisi
+-- (nama ternormalisasi sebagai kunci), tarif sebagai JSONB persen per
+-- kategori. Dibuat juga otomatis oleh lib/bagi-hasil-tarif.js saat pertama
+-- dipakai. Disinkron dari editor halaman Bagi Hasil (admin saja).
+create table if not exists bagi_hasil_tarif (
+  nama text primary key,
+  nama_tampil text not null,
+  tarif jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now(),
+  updated_by text
+);
