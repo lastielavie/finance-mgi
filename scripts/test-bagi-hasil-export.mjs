@@ -20,10 +20,12 @@ async function bangunWorkbook() {
   const pivotBytes = readFileSync(new URL('../assets/bagi-hasil-template.xlsx', import.meta.url));
   const pivotBuf = pivotBytes.buffer.slice(pivotBytes.byteOffset, pivotBytes.byteOffset + pivotBytes.byteLength);
   const pivotWb = await readXlsxWorkbook(pivotBuf);
+  const stylesXml = await readZipText(pivotBuf, 'xl/styles.xml');
   const templateLayout = {
     headers: (pivotWb.sheets['Rincian Faktur Penjualan']?.[0] ?? []).map((c) => c?.v ?? null),
     cacheDefinitionXml: await readZipText(pivotBuf, 'xl/pivotCache/pivotCacheDefinition1.xml'),
     tableXml: await readZipText(pivotBuf, 'xl/pivotTables/pivotTable1.xml'),
+    dxfsXml: /<dxfs[\s\S]*?<\/dxfs>/.exec(stylesXml ?? '')?.[0],
   };
 
   const out = await buildBagiHasilWorkbook({
@@ -85,7 +87,7 @@ test('sheet Rincian membawa rumus Kata Kunci di kolom terakhir', async () => {
   const header = rin[0].map((c) => c?.v);
   assert.equal(header[header.length - 1], 'Kata Kunci');
   const f = formula(rin, 1, header.length - 1);
-  assert.match(f, /^IFS\(ISNUMBER\(SEARCH\("Interface",/);
+  assert.match(f, /^_xlfn\.IFS\(ISNUMBER\(SEARCH\("Interface",AJ\d+\)\)/);
   assert.equal(val(rin, 1, header.length - 1), 'Omset Normal');
 });
 
@@ -121,6 +123,7 @@ test('part pivot native terbawa: definisi, cache refreshOnLoad, relasi sheet', a
       headers: (pivotWb.sheets['Rincian Faktur Penjualan']?.[0] ?? []).map((c) => c?.v ?? null),
       cacheDefinitionXml: await readZipText(pivotBuf, 'xl/pivotCache/pivotCacheDefinition1.xml'),
       tableXml: await readZipText(pivotBuf, 'xl/pivotTables/pivotTable1.xml'),
+      dxfsXml: /<dxfs[\s\S]*?<\/dxfs>/.exec(await readZipText(pivotBuf, 'xl/styles.xml') ?? '')?.[0],
     },
   });
   const buf = out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength);
@@ -134,4 +137,15 @@ test('part pivot native terbawa: definisi, cache refreshOnLoad, relasi sheet', a
   assert.match(wbXml, /<pivotCaches><pivotCache cacheId="5"/);
   const sheetRels = await readZipText(buf, 'xl/worksheets/_rels/sheet2.xml.rels');
   assert.match(sheetRels, /pivotTable/);
+
+  // Bagian dinamis dibangun ulang dari data fixture: location A3:D8 dengan
+  // page field ascending (JASA di posisi 0), rowItems sesuai urutan tampil.
+  assert.match(tableXml, /<location ref="A3:D8" firstHeaderRow="1" firstDataRow="2" firstDataCol="1" rowPageCount="1" colPageCount="1"\/>/);
+  assert.match(tableXml, /<rowItems count="4"><i><x v="0"\/><\/i><i><x v="1"\/><\/i><i><x v="2"\/><\/i><i t="grand">/);
+  assert.match(tableXml, /<colItems count="3"><i><x v="0"\/><\/i><i><x v="1"\/><\/i><i t="grand">/);
+  assert.match(tableXml, /axis="axisPage" sortType="ascending"/);
+  assert.match(tableXml, /<pageField fld="18" item="0" hier="-1"\/>/);
+  assert.match(cacheXml, /<s v="ANDI"\/>/);
+  assert.match(cacheXml, /<s v="Omset lainnya"\/>/);
+  assert.match(cacheXml, /recordCount="4"/);
 });

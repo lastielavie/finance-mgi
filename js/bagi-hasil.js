@@ -714,8 +714,10 @@ export function renderBagiHasilPage(container) {
           const headers = (wb.sheets['Rincian Faktur Penjualan']?.[0] ?? []).map((c) => c?.v ?? null);
           const cacheDefinitionXml = await readZipText(buf, 'xl/pivotCache/pivotCacheDefinition1.xml');
           const tableXml = await readZipText(buf, 'xl/pivotTables/pivotTable1.xml');
+          const stylesXml = await readZipText(buf, 'xl/styles.xml');
+          const dxfsXml = /<dxfs[\s\S]*?<\/dxfs>/.exec(stylesXml ?? '')?.[0];
           if (headers.length && cacheDefinitionXml && tableXml) {
-            templateLayout = { headers, cacheDefinitionXml, tableXml };
+            templateLayout = { headers, cacheDefinitionXml, tableXml, dxfsXml };
           }
         }
       } catch {
