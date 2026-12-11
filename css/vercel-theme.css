@@ -123,6 +123,25 @@ h3 {
   color: var(--warning);
 }
 
+.topbar-sep {
+  color: var(--ink-soft);
+}
+
+/* Pesan error memakai danger-text (cukup gelap di mode terang), bukan
+   --clay terang yang hanya berkontras ~2,8:1 di atas clay-wash. */
+.settle-message--error {
+  color: var(--danger-text);
+}
+
+/* Chip muted: latarnya gradient abu terang/gelap mengikuti mode, jadi
+   teksnya memakai tinta utama — bukan warna permukaan seperti aslinya. */
+.journal .status-chip--muted,
+.netzme .status-chip--muted,
+.netzme .recon-badge.info {
+  color: var(--ink);
+  text-shadow: none;
+}
+
 /* Elemen di atas permukaan primary (--green) memakai warna kontrasnya. */
 .report:hover .report__num,
 .report-card:hover .report-card__arrow {
@@ -354,8 +373,10 @@ html[data-theme='dark'] .btn:active:hover {
   border-color: var(--green-hover);
 }
 
-/* Di dark mode primary berupa permukaan terang, jadi teksnya gelap. */
-html[data-theme='dark'] .btn:not(.btn--quiet),
+/* Di dark mode primary berupa permukaan terang, jadi teksnya gelap.
+   Tombol disabled dan ghost berlatar permukaan gelap, jadi dikecualikan —
+   warnanya mengikuti aturan .btn[disabled] / .btn-ghost masing-masing. */
+html[data-theme='dark'] .btn:not(.btn--quiet):not(.btn-ghost):not([disabled]),
 html[data-theme='dark'] .group-tab[aria-current="page"],
 html[data-theme='dark'] .filter-tab[aria-current="page"],
 html[data-theme='dark'] .side-item[aria-current="page"],
@@ -370,8 +391,8 @@ html[data-theme='dark'] .group-tab[aria-current="page"] .group-tab__n {
 }
 
 /* Tombol/chip tool di atas aksen: di dark mode aksennya terang, teksnya gelap.
-   Chip danger (status-chip--warn, recon-badge.bad) sengaja tidak termasuk —
-   latarnya berbasis danger, teks putih tetap benar di kedua mode. */
+   Chip danger ditangani terpisah di bawah: gradient danger-nya juga terang
+   di dark mode, jadi teksnya ikut digelapkan. */
 html[data-theme='dark'] .audit .eye-catching-card,
 html[data-theme='dark'] .journal .status-chip--ready,
 html[data-theme='dark'] .journal .status-chip--balance,
@@ -395,5 +416,28 @@ html[data-theme='dark'] .audit .eye-catching-card svg {
 }
 
 html[data-theme='dark'] .audit .eye-catching-card .btn-copy:hover {
+  color: var(--accent-contrast);
+}
+
+/* Kartu eye-catching Audit memakai #fff !important di file asalnya; di dark
+   mode gradient aksennya terang, jadi teks dan anak-anaknya harus gelap. */
+html[data-theme='dark'] .audit .eye-catching-card,
+html[data-theme='dark'] .audit .eye-catching-card * {
+  color: var(--accent-contrast) !important;
+}
+
+html[data-theme='dark'] .audit .eye-catching-card .btn-copy {
+  border-color: rgba(10, 10, 10, 0.35);
+  background: rgba(10, 10, 10, 0.08);
+}
+
+html[data-theme='dark'] .audit .eye-catching-card .btn-copy:hover {
+  background: rgba(10, 10, 10, 0.16);
+}
+
+/* Chip danger: gradient coral-nya terang di dark mode, teks putih hanya
+   berkontras ~2,5:1 di atasnya, jadi teksnya digelapkan. */
+html[data-theme='dark'] .journal .status-chip--warn,
+html[data-theme='dark'] .netzme .recon-badge.bad {
   color: var(--accent-contrast);
 }
