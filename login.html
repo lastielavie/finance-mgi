@@ -21,21 +21,22 @@
 <link rel="stylesheet" href="css/dark.css">
 <style>
   body.login {
-    min-height: 100vh;
+    height: 100vh;
+    overflow: hidden;
     background: var(--paper-2);
   }
 
   .login-shell {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    min-height: 100vh;
+    height: 100vh;
   }
 
   .login-pane {
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 48px;
+    padding: clamp(20px, 4vh, 48px) clamp(24px, 4vw, 64px);
     background: var(--paper-2);
   }
 
@@ -69,14 +70,14 @@
   }
 
   .login__title {
-    margin: 48px 0 6px;
-    font-size: 40px;
+    margin: clamp(24px, 4vh, 48px) 0 6px;
+    font-size: clamp(30px, 4vh, 40px);
     line-height: 1.1;
     letter-spacing: -0.03em;
   }
 
   .login__subtitle {
-    margin: 0 0 32px;
+    margin: 0 0 clamp(20px, 3vh, 32px);
     color: var(--ink-soft);
     font-size: 14px;
   }
@@ -129,11 +130,11 @@
 
   .login__form .btn {
     width: 100%;
-    margin-top: 20px;
+    margin-top: clamp(14px, 2vh, 20px);
   }
 
   .login__foot {
-    margin: 24px 0 0;
+    margin: clamp(14px, 2vh, 24px) 0 0;
     font-size: 12px;
     color: var(--ink-soft);
   }
@@ -144,19 +145,20 @@
     align-items: center;
     justify-content: center;
     overflow: hidden;
-    padding: 48px;
+    padding: clamp(20px, 4vh, 48px);
     background: linear-gradient(150deg, var(--green-wash), var(--paper-2));
   }
 
   .login-art svg {
     width: min(100%, 520px);
+    max-height: min(72vh, 520px);
     height: auto;
   }
 
   .login-art__caption {
     position: absolute;
-    left: 48px;
-    bottom: 40px;
+    left: clamp(24px, 4vw, 48px);
+    bottom: clamp(16px, 3vh, 40px);
     font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.08em;
@@ -199,50 +201,53 @@
 
   <aside class="login-art" aria-hidden="true">
     <svg viewBox="0 0 520 520" xmlns="http://www.w3.org/2000/svg">
-      <circle cx="260" cy="250" r="190" style="fill:var(--paper-2);opacity:.55"/>
+      <circle cx="260" cy="245" r="190" style="fill:var(--paper-2);opacity:.55"/>
       <g style="fill:var(--green);opacity:.28">
         <circle cx="92" cy="90" r="3"/><circle cx="128" cy="72" r="2"/><circle cx="430" cy="110" r="3"/>
-        <circle cx="460" cy="150" r="2"/><circle cx="70" cy="360" r="2"/><circle cx="452" cy="390" r="3"/>
+        <circle cx="462" cy="152" r="2"/><circle cx="68" cy="370" r="2"/><circle cx="452" cy="396" r="3"/>
       </g>
       <g style="stroke:var(--green);opacity:.3;stroke-width:2;stroke-linecap:round">
         <path d="M100 130h18M120 130h8M400 80h20M430 80h10M80 300h16M420 430h24"/>
-        <path d="M452 90v14M452 112v6M96 400v12"/>
+        <path d="M452 90v14M452 112v6M96 410v12"/>
       </g>
 
-      <rect x="92" y="128" width="336" height="248" rx="18" style="fill:var(--paper-2);stroke:var(--green);stroke-width:2"/>
-      <path d="M92 146a18 18 0 0 1 18-18h300a18 18 0 0 1 18 18v26H92z" style="fill:var(--green-wash)"/>
-      <circle cx="118" cy="145" r="5" style="fill:var(--green)"/>
-      <circle cx="136" cy="145" r="5" style="fill:var(--green);opacity:.4"/>
-      <circle cx="154" cy="145" r="5" style="fill:var(--green);opacity:.2"/>
-      <text x="182" y="150" style="fill:var(--ink);font:600 13px var(--sans)">Ringkasan Keuangan</text>
+      <!-- dompet -->
+      <rect x="118" y="300" width="284" height="140" rx="22" style="fill:var(--paper-2);stroke:var(--green);stroke-width:2"/>
+      <path d="M118 326h284v-6a22 22 0 0 0-22-22H140a22 22 0 0 0-22 22z" style="fill:var(--green-wash);stroke:var(--green);stroke-width:2"/>
+      <circle cx="260" cy="374" r="12" style="fill:var(--green)"/>
+      <path d="M260 370v8" style="stroke:#fff;stroke-width:3;stroke-linecap:round"/>
 
-      <g style="fill:var(--green-wash);stroke:var(--green);stroke-width:2">
-        <rect x="128" y="278" width="34" height="64" rx="6"/>
-        <rect x="178" y="252" width="34" height="90" rx="6"/>
-        <rect x="228" y="266" width="34" height="76" rx="6"/>
-        <rect x="278" y="224" width="34" height="118" rx="6"/>
-      </g>
-      <path d="M132 250 L195 214 L245 232 L295 184 L398 158" style="fill:none;stroke:var(--green);stroke-width:4;stroke-linecap:round;stroke-linejoin:round"/>
-      <g style="fill:var(--paper-2);stroke:var(--green);stroke-width:3">
-        <circle cx="132" cy="250" r="6"/><circle cx="195" cy="214" r="6"/><circle cx="245" cy="232" r="6"/><circle cx="295" cy="184" r="6"/><circle cx="398" cy="158" r="6"/>
-      </g>
-
-      <circle cx="412" cy="164" r="32" style="fill:var(--green)"/>
-      <path d="M399 172 L412 159 L425 172 M412 159 L412 185" style="fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;stroke-linejoin:round"/>
-
+      <!-- tumpukan koin -->
       <g style="stroke:var(--green);stroke-width:2">
-        <rect x="66" y="336" width="72" height="104" rx="8" style="fill:var(--paper-2)"/>
-        <path d="M82 360h40M82 376h40M82 392h26" style="fill:none;stroke:var(--green);stroke-linecap:round"/>
-        <ellipse cx="418" cy="344" rx="36" ry="11" style="fill:var(--green-wash)"/>
-        <path d="M382 344v22c0 6 16 11 36 11s36-5 36-11v-22" style="fill:none"/>
-        <ellipse cx="418" cy="366" rx="36" ry="11" style="fill:var(--green-wash)"/>
-        <path d="M382 366v22c0 6 16 11 36 11s36-5 36-11v-22" style="fill:none"/>
+        <ellipse cx="260" cy="300" rx="44" ry="12" style="fill:var(--green-wash)"/>
+        <path d="M216 300v16c0 7 20 12 44 12s44-5 44-12v-16" style="fill:none"/>
+        <ellipse cx="260" cy="284" rx="44" ry="12" style="fill:var(--green-wash)"/>
+        <path d="M216 284v16c0 7 20 12 44 12s44-5 44-12v-16" style="fill:none"/>
+        <ellipse cx="260" cy="268" rx="44" ry="12" style="fill:var(--green-wash)"/>
       </g>
 
-      <circle cx="112" cy="374" r="26" style="fill:var(--green)"/>
-      <path d="M102 374 L110 382 L124 366" style="fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;stroke-linejoin:round"/>
+      <!-- tunas pertumbuhan -->
+      <g style="fill:none;stroke:var(--green);stroke-width:6;stroke-linecap:round">
+        <path d="M260 262 C258 218 246 188 224 160"/>
+        <path d="M260 262 C268 216 286 186 308 156"/>
+      </g>
+      <path d="M224 160 C190 150 176 122 190 104 C220 108 236 134 224 160Z" style="fill:var(--green-wash);stroke:var(--green);stroke-width:2"/>
+      <path d="M308 156 C338 144 352 116 338 98 C308 104 294 130 308 156Z" style="fill:var(--green-wash);stroke:var(--green);stroke-width:2"/>
+      <path d="M212 132 L236 152 M324 128 L302 148" style="stroke:var(--green);stroke-width:2;stroke-linecap:round;opacity:.55"/>
+
+      <!-- lencana naik -->
+      <circle cx="404" cy="166" r="32" style="fill:var(--green)"/>
+      <path d="M392 178 L416 154 M402 154h14v14" style="fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;stroke-linejoin:round"/>
+
+      <!-- perisai aman -->
+      <path d="M112 348 L80 360 V398 C80 426 94 444 112 454 C130 444 144 426 144 398 V360Z" style="fill:var(--paper-2);stroke:var(--green);stroke-width:2"/>
+      <path d="M100 398 L109 407 L126 388" style="fill:none;stroke:var(--green);stroke-width:4;stroke-linecap:round;stroke-linejoin:round"/>
+
+      <!-- nota melayang -->
+      <rect x="404" y="326" width="62" height="92" rx="8" style="fill:var(--paper-2);stroke:var(--green);stroke-width:2"/>
+      <path d="M418 350h34M418 366h34M418 382h22" style="fill:none;stroke:var(--green);stroke-width:2;stroke-linecap:round"/>
     </svg>
-    <span class="login-art__caption">Data keuangan, satu ruang kerja</span>
+    <span class="login-art__caption">Arus kas tumbuh, kerja lebih rapi</span>
   </aside>
 </div>
 
