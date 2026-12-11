@@ -580,7 +580,13 @@ function sidebarMarkup() {
     <div class="side-foot">
       <span class="status"><span class="status__dot" aria-hidden="true"></span><span id="status-text">Belum tersambung ke Accurate.id</span></span>
       <span class="catalog__date" id="today"></span>
-      <button type="button" class="type-logout side-logout" data-action="logout"${state.sessionEnabled ? '' : ' hidden'}>Keluar</button>
+      <button type="button" class="side-logout" data-action="logout"${state.sessionEnabled ? '' : ' hidden'} aria-label="Keluar" title="Keluar">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"></path>
+          <path d="M10 8l4 4-4 4"></path>
+          <path d="M14 12H3"></path>
+        </svg>
+      </button>
     </div>
   </aside>`;
 }
@@ -599,7 +605,6 @@ function renderList() {
           <h1 class="view__title" id="view-title" tabindex="-1">Ruang Kerja<span class="type-count">${visibleReports().length}</span></h1>
           <p class="type-lede">Pilih menu di bawah atau cari langsung namanya.</p>
         </div>
-        <button type="button" class="type-logout" data-action="logout"${state.sessionEnabled ? '' : ' hidden'}>Keluar</button>
       </header>
       <div class="app-content__body">
         <div id="results">${resultsMarkup(reports)}</div>

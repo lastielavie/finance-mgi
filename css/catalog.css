@@ -156,6 +156,32 @@ body:not(.in-detail) .catalog-page > aside.app-sidebar {
   color: var(--ink-soft);
 }
 
+.side-logout {
+  justify-self: start;
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 6px;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--paper-2);
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.side-logout:hover {
+  border-color: var(--clay);
+  color: var(--clay);
+}
+
+.side-logout svg {
+  width: 18px;
+  height: 18px;
+}
+
 .app-content { min-width: 0; padding: 28px 36px 32px; }
 .app-content__body { max-width: 1080px; margin: 0 auto; }
 
