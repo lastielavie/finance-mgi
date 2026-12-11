@@ -52,8 +52,8 @@
     gap: 10px;
     color: var(--ink);
     font-size: 16px;
-    font-weight: 800;
-    letter-spacing: -0.01em;
+    font-weight: 600;
+    letter-spacing: -0.032em;
     text-decoration: none;
   }
 
@@ -65,16 +65,17 @@
     justify-content: center;
     border-radius: var(--radius-sm);
     background: var(--green);
-    color: #fff;
+    color: var(--accent-contrast);
     font-size: 13px;
-    font-weight: 900;
+    font-weight: 600;
   }
 
   .login__title {
     margin: clamp(24px, 4vh, 48px) 0 6px;
     font-size: clamp(30px, 4vh, 40px);
     line-height: 1.1;
-    letter-spacing: -0.03em;
+    font-weight: 600;
+    letter-spacing: -0.032em;
   }
 
   .login__subtitle {
@@ -125,7 +126,7 @@
     border: 1px solid color-mix(in srgb, var(--clay) 45%, transparent);
     border-radius: var(--radius-sm);
     background: var(--clay-wash);
-    color: var(--clay);
+    color: var(--danger-text);
     font-size: 13px;
   }
 
@@ -147,7 +148,8 @@
     justify-content: center;
     overflow: hidden;
     padding: clamp(20px, 4vh, 48px);
-    background: linear-gradient(150deg, var(--green-wash), var(--paper-2));
+    border-left: 1px solid var(--rule);
+    background: var(--paper);
   }
 
   .login-art__image {
@@ -163,10 +165,10 @@
     left: clamp(24px, 4vw, 48px);
     bottom: clamp(16px, 3vh, 40px);
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 500;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--green);
+    color: var(--ink-soft);
   }
 
   @media (max-width: 900px) {

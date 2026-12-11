@@ -55,9 +55,11 @@
   --green-hover: #2a2a2a;
   --green-wash: #f0f0f0;
   --link: #0a72ef;
+  --accent-contrast: #ffffff;
 
   --clay: #ff5b4f;
   --clay-wash: #fff1f0;
+  --danger-text: #b42318;
   --warning: #92400e;
   --warning-wash: #fffbeb;
   --warning-rule: #fcd34d;
@@ -97,6 +99,16 @@ h3 {
 .status__dot--ok,
 .recap__dot--ok {
   background: var(--success);
+}
+
+.invoice-total--owing .invoice-total__label,
+.invoice-total--owing .invoice-total__value {
+  color: var(--danger-text);
+}
+
+.invoice-total--paid .invoice-total__label,
+.invoice-total--paid .invoice-total__value {
+  color: var(--success);
 }
 
 /* Tombol utama: isi hitam, teks putih, garis 1px. */
@@ -260,9 +272,11 @@ html[data-theme='dark'] {
   --green-hover: #ffffff;
   --green-wash: #1a1a1a;
   --link: #5c9cff;
+  --accent-contrast: #0a0a0a;
 
   --clay: #ff7a70;
   --clay-wash: #2a1210;
+  --danger-text: #ff9e97;
   --warning: #fbbf24;
   --warning-wash: #2a1e08;
   --warning-rule: #78350f;
