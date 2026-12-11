@@ -22,6 +22,8 @@ import {
   ringkasanKpi,
 } from '../lib/bagi-hasil-core.js';
 import { bacaBerkasPenjualan, parseCsvText } from '../lib/bagi-hasil-parse.js';
+import { buildBagiHasilWorkbook } from '../lib/bagi-hasil-export.js';
+import { readXlsxWorkbook } from '../lib/xlsx-read.js';
 import { escapeHtml } from './tool-shared.js';
 
 const SETTINGS_KEY = 'finance-mgi.bagi-hasil-settings.v1';
@@ -34,6 +36,7 @@ let catatanBerkas = [];
 let gagalBerkas = [];
 let manualCabang = new Map();
 let cleanedRows = [];
+let firstBagian = null;
 let hitung = null;
 let lastFilter = null;
 let nDedupDibuang = 0;
@@ -189,6 +192,10 @@ function pageMarkup() {
           </label>
         </div>
         <p class="bh-hint" id="bhFilterNote"></p>
+        <div class="bh-actions">
+          <button type="button" class="btn" id="bhDlXlsx">Unduh Excel (Template + RAW + FINAL)</button>
+          <span class="bh-hint" id="bhXlsxStatus"></span>
+        </div>
       </section>
 
       <div id="bhResults" hidden>
@@ -245,7 +252,7 @@ function pageMarkup() {
         </section>
       </div>
 
-      <p class="bh-hint" id="bhEmpty">Unggah berkas penjualan untuk mulai menghitung. Ekspor Excel gaya template menyusul pada tahap berikutnya.</p>
+      <p class="bh-hint" id="bhEmpty">Unggah berkas penjualan untuk mulai menghitung.</p>
     </div>
   </div>`;
 }
@@ -357,7 +364,7 @@ function applyFilters() {
   $('bhEmpty').hidden = jasa.length > 0;
   $('bhEmpty').textContent = hitung.rows.length
     ? 'Tidak ada transaksi jasa pada periode/cabang tersebut.'
-    : 'Unggah berkas penjualan untuk mulai menghitung. Ekspor Excel gaya template menyusul pada tahap berikutnya.';
+    : 'Unggah berkas penjualan untuk mulai menghitung.';
 
   const notes = [];
   notes.push(`Tarif aktif: ${KATEGORI_ORDER.slice(0, 4).map((k) => `${k} ${settings.tarif[k]}%`).join(' · ')} · Lainnya ${settings.tarifLainnya}% · pembanding flat ${settings.tarifPembanding}% · prioritas bentrok: ${settings.prioritas}`);
@@ -539,6 +546,7 @@ export function renderBagiHasilPage(container) {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const hasil = await bacaBerkasPenjualan(file.name, bytes);
       mentah = hasil.mentah;
+      firstBagian = hasil.bagian?.[0] ?? null;
       catatanBerkas = hasil.catatan;
       gagalBerkas = hasil.gagal;
       manualCabang = new Map();
@@ -689,6 +697,48 @@ export function renderBagiHasilPage(container) {
   on($('bhDl1'), 'click', () => unduhRekap(1));
   on($('bhDl2'), 'click', () => unduhRekap(2));
   on($('bhDl3'), 'click', () => unduhRekap(3));
+
+  on($('bhDlXlsx'), 'click', async () => {
+    if (!lastFilter) return;
+    const status = $('bhXlsxStatus');
+    status.textContent = 'Menyiapkan Excel…';
+    try {
+      let pivotMatrix = null;
+      try {
+        const res = await fetch('assets/bagi-hasil-template.xlsx');
+        if (res.ok) {
+          const wb = await readXlsxWorkbook(await res.arrayBuffer());
+          pivotMatrix = (wb.sheets.Pivot ?? []).map((r) => r.map((c) => c?.v ?? null));
+        }
+      } catch {
+        pivotMatrix = null;
+      }
+      const berkas = namaBerkasUnduhan({
+        jasaTampil: lastFilter.jasaTampil,
+        periode: lastFilter.periode,
+        cabangFilter: lastFilter.cabang,
+      });
+      const bytes = await buildBagiHasilWorkbook({
+        jasaTampil: lastFilter.jasaTampil,
+        settings,
+        periodeTxt: lastFilter.periodeTxt,
+        namaCabangFile: berkas.namaCabangFile,
+        rincian: firstBagian ? { headers: firstBagian.headers, rows: firstBagian.rows } : null,
+        pivotMatrix,
+      });
+      const url = URL.createObjectURL(new Blob([bytes], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = berkas.namaFile;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      status.textContent = `Excel ${berkas.namaFile} siap.`;
+    } catch (err) {
+      status.textContent = `Gagal membuat Excel: ${err?.message ?? err}`;
+    }
+  });
 }
 
 export function disposeBagiHasilPage() {
@@ -701,6 +751,7 @@ export function disposeBagiHasilPage() {
   gagalBerkas = [];
   manualCabang = new Map();
   cleanedRows = [];
+  firstBagian = null;
   hitung = null;
   lastFilter = null;
   nDedupDibuang = 0;

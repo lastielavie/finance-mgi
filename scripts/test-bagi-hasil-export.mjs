@@ -1,0 +1,91 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+import { bersihkanBaris, dedupMentah, filterJasa, hitungTarif, pengaturanBawaan } from '../lib/bagi-hasil-core.js';
+import { bacaBerkasPenjualan } from '../lib/bagi-hasil-parse.js';
+import { buildBagiHasilWorkbook } from '../lib/bagi-hasil-export.js';
+import { readXlsxWorkbook } from '../lib/xlsx-read.js';
+
+async function bangunWorkbook() {
+  const bytes = readFileSync(new URL('./fixtures/bagi-hasil-contoh.xlsx', import.meta.url));
+  const hasil = await bacaBerkasPenjualan('penjualan-contoh.xlsx', bytes);
+  const { rows: deduped } = dedupMentah(hasil.mentah);
+  const cleaned = bersihkanBaris(deduped);
+  const settings = pengaturanBawaan();
+  const { rows } = hitungTarif(cleaned, settings);
+  const { jasaTampil, periodeTxt } = filterJasa(rows, { periode: { bulan: 4, tahun: 2026 } });
+
+  const pivotBytes = readFileSync(new URL('../assets/bagi-hasil-template.xlsx', import.meta.url));
+  const pivotWb = await readXlsxWorkbook(pivotBytes.buffer.slice(pivotBytes.byteOffset, pivotBytes.byteOffset + pivotBytes.byteLength));
+  const pivotMatrix = (pivotWb.sheets.Pivot ?? []).map((r) => r.map((c) => c?.v ?? null));
+
+  const out = await buildBagiHasilWorkbook({
+    jasaTampil,
+    settings,
+    periodeTxt,
+    namaCabangFile: 'Semua Cabang',
+    rincian: { headers: hasil.bagian[0].headers, rows: hasil.bagian[0].rows },
+    pivotMatrix,
+  });
+  const back = await readXlsxWorkbook(out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength));
+  return { back, sheetNames: back.sheetNames };
+}
+
+const val = (sheet, r, c) => sheet[r]?.[c]?.v ?? null;
+const formula = (sheet, r, c) => sheet[r]?.[c]?.f ?? null;
+
+test('workbook berisi Rincian, Pivot, RAW, per-cabang, FINAL secara berurutan', async () => {
+  const { sheetNames } = await bangunWorkbook();
+  assert.deepEqual(sheetNames, ['Rincian Faktur Penjualan', 'Pivot', 'RAW', 'CONDET', 'FINAL']);
+});
+
+test('sheet RAW: header baris 4, rumus BH per kategori, dan baris TOTAL', async () => {
+  const { back } = await bangunWorkbook();
+  const raw = back.sheets.RAW;
+  assert.equal(val(raw, 3, 0), 'Nama Teknisi');
+  assert.equal(val(raw, 3, 8), 'Omzet Jasa (Total)');
+  assert.equal(val(raw, 3, 15), 'Pembanding 30%');
+  assert.equal(val(raw, 3, 32), 'Total Cadangan 7 Tahun');
+
+  const barisBudi = raw.findIndex((r) => r?.[0]?.v === 'BUDI');
+  assert.ok(barisBudi >= 4);
+  assert.match(formula(raw, barisBudi, 8), /^SUM\(D\d+:H\d+\)$/);
+  assert.equal(val(raw, barisBudi, 8), 100000);
+  assert.match(formula(raw, barisBudi, 10), /^E\d+\*0\.3$/);
+  assert.equal(val(raw, barisBudi, 10), 30000);
+
+  const total = raw[raw.length - 1];
+  assert.equal(total[0].v, 'TOTAL');
+  assert.equal(total[8].v, 300000);
+});
+
+test('sheet FINAL menunjuk ke RAW dan menjumlahkan total', async () => {
+  const { back } = await bangunWorkbook();
+  const fin = back.sheets.FINAL;
+  assert.equal(val(fin, 6, 3), 'NAMA');
+  assert.equal(formula(fin, 7, 3), 'RAW!A5');
+  assert.equal(val(fin, 7, 3), 'M IBNU SIDIK');
+  assert.match(formula(fin, 7, 11), /^RAW!I5$/);
+  assert.equal(val(fin, 7, 11), 200000);
+  const totalIdx = fin.findIndex((r) => r?.[1]?.v === 'TOTAL');
+  assert.ok(totalIdx > 7);
+  assert.equal(val(fin, totalIdx, 11), 300000);
+});
+
+test('sheet Rincian membawa rumus Kata Kunci di kolom terakhir', async () => {
+  const { back } = await bangunWorkbook();
+  const rin = back.sheets['Rincian Faktur Penjualan'];
+  const header = rin[0].map((c) => c?.v);
+  assert.equal(header[header.length - 1], 'Kata Kunci');
+  const f = formula(rin, 1, header.length - 1);
+  assert.match(f, /^IFS\(ISNUMBER\(SEARCH\("Interface",/);
+  assert.equal(val(rin, 1, header.length - 1), 'Omset Normal');
+});
+
+test('sheet Pivot adalah salinan nilai template', async () => {
+  const { back } = await bangunWorkbook();
+  const pv = back.sheets.Pivot;
+  assert.equal(val(pv, 0, 0), 'KATEGORI BARANG');
+  assert.equal(val(pv, 9, 5), 147018500);
+});
