@@ -3,16 +3,16 @@
    perilakunya 1:1, tetapi semua token warna diambil dari tema Finance MGI. */
 
 .fs-edit-overlay {
-  --surface: #ffffff;
-  --surface-hover: #f1f5f9;
+  --surface: var(--paper-2);
+  --surface-hover: var(--surface-soft);
   --border-color: var(--rule);
   --text-main: var(--ink);
   --text-muted: var(--ink-soft);
   --accent-color: var(--green);
-  --accent-shadow: rgba(2, 132, 199, 0.22);
+  --accent-shadow: rgba(23, 23, 23, 0.12);
   --copy-success-bg: var(--green-wash);
   --copy-success-icon: var(--green);
-  --bg-main: #ffffff;
+  --bg-main: var(--paper);
   --r-sm: 8px;
   --r-xl: 16px;
   --shadow-card: var(--shadow-lg);
