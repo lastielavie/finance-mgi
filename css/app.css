@@ -171,10 +171,6 @@ button[disabled],
   color: var(--green);
 }
 
-.brand:hover .brand__mark {
-  background: var(--green-hover);
-}
-
 .brand__mark {
   display: inline-flex;
   align-items: center;
@@ -183,12 +179,14 @@ button[disabled],
   height: 36px;
   flex: none;
   border-radius: 10px;
+  overflow: hidden;
   background: var(--green);
-  color: #ffffff;
-  font-family: var(--sans);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+}
+
+.brand__mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .brand__role {
@@ -1760,7 +1758,6 @@ code {
     width: 32px;
     height: 32px;
     border-radius: 9px;
-    font-size: 11px;
   }
 
   .brand__role {

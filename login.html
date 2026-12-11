@@ -65,13 +65,18 @@
     display: inline-flex;
     width: 38px;
     height: 38px;
+    flex: none;
     align-items: center;
     justify-content: center;
     border-radius: var(--radius-sm);
+    overflow: hidden;
     background: var(--green);
-    color: var(--accent-contrast);
-    font-size: 13px;
-    font-weight: 600;
+  }
+
+  .brand__mark img {
+    display: block;
+    width: 100%;
+    height: 100%;
   }
 
   .login__title {
@@ -187,7 +192,7 @@
 <div class="login-shell">
   <section class="login-pane">
     <div class="login-form-wrap">
-      <a class="brand" href="/"><span class="brand__mark" aria-hidden="true">FM</span><span>Finance MGI</span></a>
+      <a class="brand" href="/"><span class="brand__mark" aria-hidden="true"><img src="assets/icon-192.png" alt="" width="38" height="38"></span><span>Finance MGI</span></a>
 
       <h1 class="login__title">Welcome back</h1>
       <p class="login__subtitle">Masukkan password untuk melanjutkan ke ruang kerja.</p>
