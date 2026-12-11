@@ -176,10 +176,25 @@ textarea {
 
 .group-tab[aria-current="page"],
 .filter-tab[aria-current="page"],
-.side-item[aria-current="page"] {
+.side-item[aria-current="page"],
+.side-item.active {
   background: var(--green);
   border-color: var(--green);
   color: #ffffff;
+  font-weight: 500;
+}
+
+.side-item.active small,
+.side-item[aria-current="page"] small,
+.group-tab[aria-current="page"] .group-tab__n {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* Hover memakai biru info, bukan warna primary yang kini hitam. */
+.report-row:hover .report-row__title,
+.report-row:hover .report-row__arrow,
+.topbar-crumbs a:hover {
+  color: var(--link);
 }
 
 /* Variabel lokal tool: disamakan di light mode (sebelumnya hanya di dark.css). */
@@ -300,4 +315,19 @@ html[data-theme='dark'] .btn:active,
 html[data-theme='dark'] .btn:active:hover {
   background: var(--green-hover);
   border-color: var(--green-hover);
+}
+
+/* Di dark mode primary berupa permukaan terang, jadi teksnya gelap. */
+html[data-theme='dark'] .btn:not(.btn--quiet),
+html[data-theme='dark'] .group-tab[aria-current="page"],
+html[data-theme='dark'] .filter-tab[aria-current="page"],
+html[data-theme='dark'] .side-item[aria-current="page"],
+html[data-theme='dark'] .side-item.active {
+  color: var(--accent-contrast);
+}
+
+html[data-theme='dark'] .side-item.active small,
+html[data-theme='dark'] .side-item[aria-current="page"] small,
+html[data-theme='dark'] .group-tab[aria-current="page"] .group-tab__n {
+  color: rgba(10, 10, 10, 0.72);
 }
