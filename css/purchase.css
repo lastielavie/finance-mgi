@@ -107,7 +107,7 @@
 .purchase__branch--ok { border-color: var(--green); }
 .purchase__branch--ok .purchase__branch-state { color: var(--green); }
 
-.purchase__branch--error { border-color: #e0b9b0; background: var(--clay-wash); }
+.purchase__branch--error { border-color: color-mix(in srgb, var(--clay) 45%, var(--rule)); background: var(--clay-wash); }
 .purchase__branch--error .purchase__branch-state { color: var(--clay); }
 
 .purchase__branch--skipped { border-style: dashed; }
@@ -134,7 +134,7 @@
 }
 
 .purchase__note--error {
-  border-color: #e0b9b0;
+  border-color: color-mix(in srgb, var(--clay) 45%, var(--rule));
   background: var(--clay-wash);
   color: var(--ink);
 }
@@ -219,12 +219,12 @@
   white-space: nowrap;
 }
 .purchase__pill--paid {
-  border-color: #b6d3c2;
+  border-color: color-mix(in srgb, var(--success) 45%, var(--rule));
   color: var(--green);
   background: var(--green-wash);
 }
 .purchase__pill--open {
-  border-color: #e0b9b0;
+  border-color: color-mix(in srgb, var(--clay) 45%, var(--rule));
   color: var(--clay);
   background: var(--clay-wash);
 }

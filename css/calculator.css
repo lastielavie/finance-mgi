@@ -74,7 +74,7 @@
   box-shadow: var(--shadow-sm);
 }
 
-.calc-panel--result { border-color: #cfe3d7; }
+.calc-panel--result { border-color: color-mix(in srgb, var(--success) 45%, var(--rule)); }
 
 .calc-panel--result[hidden] { display: none; }
 
@@ -124,7 +124,7 @@
 }
 
 .calc-icon.is-copy-failed {
-  border-color: #e0b9b0;
+  border-color: color-mix(in srgb, var(--clay) 45%, var(--rule));
   background: var(--clay-wash);
   color: var(--clay);
 }
@@ -230,7 +230,7 @@
 }
 
 .calc-copy.is-copy-failed {
-  border-color: #e0b9b0;
+  border-color: color-mix(in srgb, var(--clay) 45%, var(--rule));
   background: var(--clay-wash);
   color: var(--clay);
   opacity: 1;

@@ -111,6 +111,30 @@ h3 {
   color: var(--success);
 }
 
+.invoice-total--owing {
+  border-color: color-mix(in srgb, var(--clay) 45%, var(--paper-2));
+}
+
+.invoice-total--paid {
+  border-color: color-mix(in srgb, var(--success) 45%, var(--paper-2));
+}
+
+.recap__progress {
+  color: var(--warning);
+}
+
+/* Elemen di atas permukaan primary (--green) memakai warna kontrasnya. */
+.brand__mark,
+.report:hover .report__num,
+.report-card:hover .report-card__arrow {
+  color: var(--accent-contrast);
+}
+
+.search input::placeholder,
+.field__input::placeholder {
+  color: var(--ink-soft);
+}
+
 /* Tombol utama: isi hitam, teks putih, garis 1px. */
 .btn {
   border-radius: 6px;
@@ -221,10 +245,10 @@ textarea {
 .purchase,
 .journal,
 .mflash-care,
-.settle-invoices,
+.settle-page,
 .sales-return,
-.vendors,
-.calculator,
+.vendors-page,
+.calc-page,
 .branch-dropdown,
 .inline-account-dropdown,
 .export-dropdown,
@@ -299,10 +323,10 @@ html[data-theme='dark'] .gross-profit,
 html[data-theme='dark'] .purchase,
 html[data-theme='dark'] .journal,
 html[data-theme='dark'] .mflash-care,
-html[data-theme='dark'] .settle-invoices,
+html[data-theme='dark'] .settle-page,
 html[data-theme='dark'] .sales-return,
-html[data-theme='dark'] .vendors,
-html[data-theme='dark'] .calculator,
+html[data-theme='dark'] .vendors-page,
+html[data-theme='dark'] .calc-page,
 html[data-theme='dark'] .branch-dropdown,
 html[data-theme='dark'] .inline-account-dropdown,
 html[data-theme='dark'] .export-dropdown,
@@ -344,4 +368,33 @@ html[data-theme='dark'] .side-item.active small,
 html[data-theme='dark'] .side-item[aria-current="page"] small,
 html[data-theme='dark'] .group-tab[aria-current="page"] .group-tab__n {
   color: rgba(10, 10, 10, 0.72);
+}
+
+/* Tombol/chip tool di atas aksen: di dark mode aksennya terang, teksnya gelap.
+   Chip danger (status-chip--warn, recon-badge.bad) sengaja tidak termasuk —
+   latarnya berbasis danger, teks putih tetap benar di kedua mode. */
+html[data-theme='dark'] .audit .eye-catching-card,
+html[data-theme='dark'] .journal .status-chip--ready,
+html[data-theme='dark'] .journal .status-chip--balance,
+html[data-theme='dark'] .journal .btn-primary,
+html[data-theme='dark'] .bulk-transfer .btn-primary,
+html[data-theme='dark'] .calc-page .calc-icon.is-copied,
+html[data-theme='dark'] .calc-page .calc-copy.is-copied,
+html[data-theme='dark'] .netzme .status-chip--ready,
+html[data-theme='dark'] .netzme .status-chip--balance,
+html[data-theme='dark'] .netzme .recon-badge.ok,
+html[data-theme='dark'] .recurring-journal .rj-btn--primary,
+html[data-theme='dark'] .recurring-journal .rj-month-cell.is-selected:hover,
+html[data-theme='dark'] .refund .results-count,
+html[data-theme='dark'] .settle-page .settle-btn--primary,
+html[data-theme='dark'] .slipgaji .btn-primary {
+  color: var(--accent-contrast);
+}
+
+html[data-theme='dark'] .audit .eye-catching-card svg {
+  stroke: var(--accent-contrast) !important;
+}
+
+html[data-theme='dark'] .audit .eye-catching-card .btn-copy:hover {
+  color: var(--accent-contrast);
 }

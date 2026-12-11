@@ -1966,7 +1966,7 @@
 }
 
 .journal .jbadge--ok {
-  border-color: #bcd0c0;
+  border-color: color-mix(in srgb, var(--success) 45%, var(--rule));
   background: var(--green-wash);
   color: var(--green);
 }
@@ -1978,7 +1978,7 @@
 }
 
 .journal .jbadge--alert {
-  border-color: #e0b9b0;
+  border-color: color-mix(in srgb, var(--clay) 45%, var(--rule));
   background: var(--clay-wash);
   color: var(--clay);
 }

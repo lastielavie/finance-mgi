@@ -99,7 +99,7 @@
 .gross-profit__branch--ok { border-color: var(--green); }
 .gross-profit__branch--ok .gross-profit__branch-state { color: var(--green); }
 
-.gross-profit__branch--error { border-color: #e0b9b0; background: var(--clay-wash); }
+.gross-profit__branch--error { border-color: color-mix(in srgb, var(--clay) 45%, var(--rule)); background: var(--clay-wash); }
 .gross-profit__branch--error .gross-profit__branch-state { color: var(--clay); }
 
 .gross-profit__branch--skipped { border-style: dashed; }
@@ -126,7 +126,7 @@
 }
 
 .gross-profit__note--error {
-  border-color: #e0b9b0;
+  border-color: color-mix(in srgb, var(--clay) 45%, var(--rule));
   background: var(--clay-wash);
   color: var(--ink);
 }
