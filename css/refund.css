@@ -48,7 +48,8 @@
 .refund #inputText {
   display: block;
   width: 100%;
-  min-height: 120px;
+  height: var(--textarea-height);
+  min-height: var(--textarea-height);
   box-sizing: border-box;
   border: 1px solid var(--border-color);
   border-radius: 12px;

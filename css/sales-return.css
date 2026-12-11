@@ -82,7 +82,8 @@
 }
 
 .sales-return .sr-textarea {
-  min-height: 104px;
+  height: var(--textarea-height);
+  min-height: var(--textarea-height);
   resize: vertical;
   line-height: 1.5;
   font-family: var(--mono);

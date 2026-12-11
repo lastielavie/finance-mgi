@@ -137,10 +137,12 @@
 }
 
 .calc-input {
-  flex: 1 1 auto;
+  flex: 0 0 var(--textarea-height);
   box-sizing: border-box;
   width: 100%;
-  min-height: 260px;
+  height: var(--textarea-height);
+  max-height: var(--textarea-height);
+  min-height: var(--textarea-height);
   padding: 12px 14px;
   border: 1px solid var(--rule-strong);
   border-radius: var(--radius-sm);
@@ -340,7 +342,7 @@
     min-height: 0;
   }
 
-  .calc-input { min-height: 220px; }
+  .calc-input { min-height: var(--textarea-height); }
 
   .calc-summary { grid-template-columns: minmax(0, 1fr); }
 }

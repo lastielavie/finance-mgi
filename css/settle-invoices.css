@@ -71,6 +71,8 @@
 }
 
 .settle-textarea {
+  height: var(--textarea-height);
+  min-height: var(--textarea-height);
   resize: vertical;
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
   font-size: 13px;
