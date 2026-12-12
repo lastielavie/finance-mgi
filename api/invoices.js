@@ -11,6 +11,7 @@ import { requireSession } from '../lib/auth.js';
 import { handleSettle } from '../lib/settle.js';
 import { handleJournalImport } from '../lib/journal-import.js';
 import { handleVendors } from '../lib/vendors.js';
+import { handleBagiHasilAccurate } from '../lib/bagi-hasil-accurate.js';
 
 function describeError(error) {
   return {
@@ -80,6 +81,35 @@ export default async function handler(req, res) {
   }
   if (action === 'vendor-list' || action === 'vendor-rename' || action === 'vendor-create') {
     await handleVendors(res, body);
+    return;
+  }
+
+  // Bagi Hasil menarik rincian faktur penjualan langsung dari Accurate.
+  // Daftar nomor dan rincian dipisah supaya satu invocation tetap di bawah
+  // batas waktu; browser memecah rincian menjadi batch kecil.
+  if (action === 'bagi-hasil-list' || action === 'bagi-hasil-rows') {
+    const bagiBranch = String(body.branch ?? '').trim();
+    if (!bagiBranch) {
+      res.status(400).json({ error: 'PARAMETER_MISSING', detail: 'Body wajib memuat branch.' });
+      return;
+    }
+
+    let session;
+    try {
+      session = await getSession(bagiBranch);
+    } catch (error) {
+      const status = error instanceof ApiError && error.code === 'BRANCH_NOT_CONFIGURED' ? 503 : 502;
+      const { code, detail } = describeError(error);
+      res.status(status).json({ error: code, detail });
+      return;
+    }
+
+    try {
+      await handleBagiHasilAccurate(res, body, session);
+    } catch (error) {
+      const { code, detail } = describeError(error);
+      res.status(502).json({ error: code, detail });
+    }
     return;
   }
 

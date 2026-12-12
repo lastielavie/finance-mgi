@@ -11,6 +11,7 @@ import {
   bersihkanBaris,
   daftarPeriodeGaji,
   dedupMentah,
+  deteksiCabangBagian,
   filterJasa,
   formatRp,
   hitungTarif,
@@ -25,9 +26,24 @@ import { bacaBerkasPenjualan, parseCsvText } from '../lib/bagi-hasil-parse.js';
 import { buildBagiHasilWorkbook } from '../lib/bagi-hasil-export.js';
 import { readXlsxWorkbook } from '../lib/xlsx-read.js';
 import { readZipText } from '../lib/docx.js';
+import { fetchBagiHasilInvoices, fetchBagiHasilRows, fetchBranches } from './api.js';
+import { dateFieldMarkup, initDatePickers, syncDatePickers } from './date-picker.js';
 import { escapeHtml } from './tool-shared.js';
 
 const SETTINGS_KEY = 'finance-mgi.bagi-hasil-settings.v1';
+const ACC_PREF_KEY = 'finance-mgi.bagi-hasil-accurate.v1';
+const ACC_BATCH = 50;
+
+// Kolom Rincian Faktur Penjualan yang dihasilkan tarikan Accurate, mengikuti
+// urutan ekspor Accurate supaya sheet Rincian tetap sama bentuknya.
+const ACC_HEADERS = [
+  'TGL FAKTUR', 'NO FAKTUR', 'Nomor # Pengiriman Pesanan', 'Tanggal Pengiriman Pesanan',
+  'KATEGORI PELANGGAN', 'ID PELANGGAN', 'NAMA CUSTOMER', 'NAMA ADMIN',
+  'KATEGORI PENJUALAN', 'KATEGORI BARANG', 'NAMA TEKNISI', 'NAMA TEKNISI (FINAL)',
+  'YANG MENYERAHKAN/MENJUAL', 'KERUSAKAN UTAMA', 'MERK UNIT', 'TIPE UNIT',
+  'KODE BARANG', 'NAMA BARANG', 'HARGA BELI', 'QTY', '@HARGA', 'TOTAL HARGA',
+  'Nama Default Penjual Pelanggan Faktur Penjualan',
+];
 
 let root = null;
 let els = {};
@@ -46,6 +62,9 @@ let khususDirty = false;
 let syncTimer = 0;
 let syncSeq = 0;
 let lastSyncedJson = '';
+let branches = [];
+let sumberTeks = '';
+let accBusy = false;
 
 function loadSettings() {
   const bawaan = pengaturanBawaan();
@@ -184,16 +203,60 @@ function pageMarkup() {
 
       <section class="bh-panel">
         <h2>Sumber Data Penjualan</h2>
-        <p class="bh-desc">Unggah berkas penjualan XLSX (satu sheet per cabang), CSV, atau CSV.GZ. Hanya baris berkategori <strong>JASA</strong> yang dihitung.</p>
-        <div class="bh-grid">
-          <label class="bh-field"><span>Berkas penjualan</span>
-            <input type="file" id="bhFile" class="field__input" accept=".xlsx,.xlsm,.csv,.gz,.txt">
-          </label>
-          <label class="bh-check" style="align-self:end; padding-bottom:10px;">
-            <input type="checkbox" id="bhDedup" checked> Buang kiriman ulang (duplikat)
-          </label>
+        <p class="bh-desc">Pilih sumber data: unggah berkas penjualan XLSX/CSV, atau tarik langsung dari Accurate berdasarkan cabang dan rentang tanggal. Hanya baris berkategori <strong>JASA</strong> yang dihitung.</p>
+        <div class="bh-source-switch">
+          <button type="button" class="btn bh-source-btn" data-source="file" aria-pressed="true">Unggah berkas</button>
+          <button type="button" class="btn btn--quiet bh-source-btn" data-source="accurate" aria-pressed="false">Tarik dari Accurate</button>
         </div>
-        <p class="bh-hint" id="bhFileStatus">Belum ada berkas.</p>
+
+        <div id="bhSourceFile" style="margin-top:12px;">
+          <div class="bh-grid">
+            <label class="bh-field"><span>Berkas penjualan</span>
+              <input type="file" id="bhFile" class="field__input" accept=".xlsx,.xlsm,.csv,.gz,.txt">
+            </label>
+          </div>
+        </div>
+
+        <div id="bhSourceAccurate" style="margin-top:12px;" hidden>
+          <div class="bh-grid">
+            <label class="bh-field"><span>Cabang</span>
+              <select id="bhAccBranch" class="field__input"><option value="">Memuat cabang…</option></select>
+            </label>
+            ${dateFieldMarkup('bhAccFrom', 'Dari tanggal', '', { id: 'bhAccFrom' })}
+            ${dateFieldMarkup('bhAccTo', 'Sampai tanggal', '', { id: 'bhAccTo' })}
+          </div>
+          <details class="bh-acc-fields">
+            <summary>Pemetaan field khusus (opsional)</summary>
+            <p class="bh-desc" style="margin-top:8px;">Isi nama field Accurate (<code>charField1</code> … <code>charField10</code>) bila teknisi, kerusakan, merk, tipe, atau admin tersimpan di field lain. Kosongkan untuk deteksi otomatis teknisi dan kolom lain dikosongkan.</p>
+            <div class="bh-grid">
+              <label class="bh-field"><span>Field teknisi</span>
+                <input type="text" id="bhAccFieldTeknisi" class="field__input bh-acc-field" placeholder="charField3" autocomplete="off">
+              </label>
+              <label class="bh-field"><span>Field kerusakan utama</span>
+                <input type="text" id="bhAccFieldKerusakan" class="field__input bh-acc-field" placeholder="charField5" autocomplete="off">
+              </label>
+              <label class="bh-field"><span>Field merk unit</span>
+                <input type="text" id="bhAccFieldMerk" class="field__input bh-acc-field" placeholder="charField6" autocomplete="off">
+              </label>
+              <label class="bh-field"><span>Field tipe unit</span>
+                <input type="text" id="bhAccFieldTipe" class="field__input bh-acc-field" placeholder="charField7" autocomplete="off">
+              </label>
+              <label class="bh-field"><span>Field nama admin</span>
+                <input type="text" id="bhAccFieldAdmin" class="field__input bh-acc-field" placeholder="charField4" autocomplete="off">
+              </label>
+            </div>
+          </details>
+          <div class="bh-actions">
+            <button type="button" class="btn" id="bhAccPull">Tarik sekarang</button>
+            <span class="bh-hint" id="bhAccInfo"></span>
+          </div>
+          <div class="bh-message" id="bhAccStatus" hidden></div>
+        </div>
+
+        <div class="bh-grid" style="margin-top:12px;">
+          <label class="bh-check"><input type="checkbox" id="bhDedup" checked> Buang kiriman ulang (duplikat)</label>
+        </div>
+        <p class="bh-hint" id="bhFileStatus">Belum ada sumber data.</p>
         <div class="bh-message bh-message--error" id="bhGagal" hidden></div>
         <div id="bhCatatan" style="margin-top:12px;" hidden>
           <div class="bh-table-wrap"><table class="bh-table">
@@ -334,7 +397,7 @@ function pageMarkup() {
         </section>
       </div>
 
-      <p class="bh-hint" id="bhEmpty">Unggah berkas penjualan untuk mulai menghitung.</p>
+      <p class="bh-hint" id="bhEmpty">Unggah berkas atau tarik dari Accurate untuk mulai menghitung.</p>
     </div>
   </div>`;
 }
@@ -369,9 +432,10 @@ function recomputeHits() {
 
 function renderFileStatus() {
   const el = $('bhFileStatus');
-  if (!hitung) { el.textContent = 'Belum ada berkas.'; return; }
+  if (!hitung) { el.textContent = 'Belum ada sumber data.'; return; }
   const cab = new Set(cleanedRows.map((r) => r.CABANG)).size;
-  el.textContent = `${1} berkas · ${cab} cabang · ${hitung.rows.length.toLocaleString('id-ID')} baris jasa`
+  const sumber = sumberTeks || '1 berkas';
+  el.textContent = `${sumber} · ${cab} cabang · ${hitung.rows.length.toLocaleString('id-ID')} baris jasa`
     + (nDedupDibuang ? ` · ${nDedupDibuang.toLocaleString('id-ID')} baris duplikat dibuang` : '');
 }
 
@@ -447,7 +511,7 @@ function applyFilters() {
   $('bhEmpty').hidden = jasa.length > 0;
   $('bhEmpty').textContent = hitung.rows.length
     ? 'Tidak ada transaksi jasa pada periode/cabang tersebut.'
-    : 'Unggah berkas penjualan untuk mulai menghitung.';
+    : 'Unggah berkas atau tarik dari Accurate untuk mulai menghitung.';
 
   const notes = [];
   notes.push(`Tarif aktif: ${KATEGORI_ORDER.slice(0, 4).map((k) => `${k} ${settings.tarif[k]}%`).join(' · ')} · Lainnya ${settings.tarifLainnya}% · pembanding flat ${settings.tarifPembanding}% · prioritas bentrok: ${settings.prioritas}`);
@@ -608,6 +672,193 @@ function unduhRekap(kind) {
   }
 }
 
+const isoLocal = (date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+function loadAccPrefs() {
+  try {
+    const raw = window.localStorage.getItem(ACC_PREF_KEY);
+    return raw ? (JSON.parse(raw) ?? {}) : {};
+  } catch {
+    return {};
+  }
+}
+
+function accFieldsFromInputs() {
+  return {
+    teknisi: ($('bhAccFieldTeknisi')?.value ?? '').trim(),
+    kerusakan: ($('bhAccFieldKerusakan')?.value ?? '').trim(),
+    merk: ($('bhAccFieldMerk')?.value ?? '').trim(),
+    tipe: ($('bhAccFieldTipe')?.value ?? '').trim(),
+    admin: ($('bhAccFieldAdmin')?.value ?? '').trim(),
+  };
+}
+
+function saveAccPrefs() {
+  try {
+    window.localStorage.setItem(ACC_PREF_KEY, JSON.stringify({
+      branch: $('bhAccBranch')?.value ?? '',
+      fields: accFieldsFromInputs(),
+    }));
+  } catch {
+    // localStorage diblokir: abaikan.
+  }
+}
+
+function setAccStatus(teks, isError = false) {
+  const el = $('bhAccStatus');
+  if (!el) return;
+  el.textContent = teks;
+  el.hidden = !teks;
+  el.classList.toggle('bh-message--error', Boolean(isError));
+}
+
+function setSource(mode) {
+  root?.querySelectorAll('.bh-source-btn').forEach((btn) => {
+    const active = btn.dataset.source === mode;
+    btn.classList.toggle('btn', active);
+    btn.classList.toggle('btn--quiet', !active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
+  if ($('bhSourceFile')) $('bhSourceFile').hidden = mode !== 'file';
+  if ($('bhSourceAccurate')) $('bhSourceAccurate').hidden = mode !== 'accurate';
+}
+
+async function loadAccBranches() {
+  branches = await fetchBranches();
+  const select = $('bhAccBranch');
+  if (!select) return;
+
+  if (!branches.length) {
+    select.innerHTML = '<option value="">Cabang belum tersedia</option>';
+    $('bhAccInfo').textContent = 'Daftar cabang belum bisa dimuat dari server.';
+    return;
+  }
+
+  select.innerHTML = branches
+    .map((branch) => `<option value="${escapeHtml(branch.id)}">${escapeHtml(branch.name ?? branch.id)}</option>`)
+    .join('');
+
+  const prefs = loadAccPrefs();
+  if (prefs.branch && branches.some((branch) => branch.id === prefs.branch)) {
+    select.value = prefs.branch;
+  }
+  const fields = prefs.fields ?? {};
+  $('bhAccFieldTeknisi').value = fields.teknisi ?? '';
+  $('bhAccFieldKerusakan').value = fields.kerusakan ?? '';
+  $('bhAccFieldMerk').value = fields.merk ?? '';
+  $('bhAccFieldTipe').value = fields.tipe ?? '';
+  $('bhAccFieldAdmin').value = fields.admin ?? '';
+}
+
+async function pullAccurate() {
+  if (accBusy) return;
+
+  const branch = $('bhAccBranch').value;
+  const from = $('bhAccFrom').value;
+  const to = $('bhAccTo').value;
+
+  if (!branch) { setAccStatus('Pilih cabang dulu.', true); return; }
+  if (!from || !to) { setAccStatus('Isi tanggal awal dan akhir dulu.', true); return; }
+  if (from > to) { setAccStatus('Tanggal awal harus sebelum tanggal akhir.', true); return; }
+
+  saveAccPrefs();
+  const branchName = branches.find((item) => item.id === branch)?.name ?? branch;
+  accBusy = true;
+  $('bhAccPull').disabled = true;
+  $('bhAccInfo').textContent = '';
+  setAccStatus(`Mengambil daftar faktur ${branchName}…`);
+
+  try {
+    const daftar = await fetchBagiHasilInvoices(branch, from, to);
+    if (!root) return;
+    const numbers = [...new Set(
+      (Array.isArray(daftar.invoices) ? daftar.invoices : [])
+        .map((invoice) => String(invoice.number ?? '').trim())
+        .filter(Boolean)
+    )];
+
+    if (!numbers.length) {
+      setAccStatus(`Tidak ada faktur penjualan ${branchName} pada rentang tersebut.`);
+      return;
+    }
+
+    const rows = [];
+    const problems = [];
+    let technicianField = '';
+    let tanpaRincian = 0;
+
+    for (let start = 0; start < numbers.length; start += ACC_BATCH) {
+      const batch = numbers.slice(start, start + ACC_BATCH);
+      const selesai = Math.min(start + ACC_BATCH, numbers.length);
+      setAccStatus(`Mengambil rincian faktur ${selesai.toLocaleString('id-ID')} / ${numbers.length.toLocaleString('id-ID')}…`);
+      const hasil = await fetchBagiHasilRows(branch, batch, accFieldsFromInputs());
+      rows.push(...(Array.isArray(hasil.rows) ? hasil.rows : []));
+      problems.push(...(Array.isArray(hasil.problems) ? hasil.problems : []));
+      tanpaRincian += Number(hasil.tanpaRincian) || 0;
+      technicianField = hasil.technicianField || technicianField;
+      if (!root) return;
+    }
+
+    if (!root) return;
+    const deteksi = deteksiCabangBagian({ namaSheet: branchName, namaBerkas: branchName });
+    const cabang = deteksi.cabang || branchName.toUpperCase();
+    const namaSumber = `Accurate · ${branchName}`;
+
+    mentah = rows.map((row) => ({
+      ...row,
+      CABANG: cabang,
+      __BERKAS__: namaSumber,
+      __BAGIAN__: '',
+    }));
+    firstBagian = {
+      headers: rows.length ? Object.keys(rows[0]) : ACC_HEADERS,
+      rows: rows.map((row) => ({ ...row })),
+    };
+    catatanBerkas = [{
+      Berkas: namaSumber,
+      Bagian: '—',
+      Cabang: cabang,
+      Dari: 'tarikan Accurate',
+      Catatan: `${from} s/d ${to} · ${numbers.length.toLocaleString('id-ID')} faktur`,
+      Baris: mentah.length,
+    }];
+    gagalBerkas = problems.map((problem) => ({
+      nama: namaSumber,
+      pesan: `Faktur ${problem.number}: ${problem.message}`,
+    }));
+    manualCabang = new Map();
+    sumberTeks = `${namaSumber} · ${numbers.length.toLocaleString('id-ID')} faktur`;
+
+    const gagalEl = $('bhGagal');
+    if (gagalBerkas.length) {
+      gagalEl.textContent = gagalBerkas.map((item) => item.pesan).join('\n');
+      gagalEl.hidden = false;
+    } else {
+      gagalEl.hidden = true;
+    }
+
+    renderCatatan();
+
+    if (mentah.length) {
+      recompute();
+      const infoTeknisi = technicianField ? ` Field teknisi: ${technicianField}.` : '';
+      setAccStatus(`Selesai: ${rows.length.toLocaleString('id-ID')} baris dari ${numbers.length.toLocaleString('id-ID')} faktur`
+        + `${tanpaRincian ? `, ${tanpaRincian.toLocaleString('id-ID')} tanpa rincian` : ''}`
+        + `${problems.length ? `, ${problems.length.toLocaleString('id-ID')} faktur gagal` : ''}.${infoTeknisi}`);
+    } else {
+      hitung = null;
+      $('bhFileStatus').textContent = 'Tidak ada baris yang terbaca.';
+      setAccStatus('Tidak ada baris yang terbaca dari faktur tersebut.', true);
+    }
+  } catch (err) {
+    setAccStatus(`Gagal menarik data: ${err?.message ?? err}`, true);
+  } finally {
+    accBusy = false;
+    if ($('bhAccPull')) $('bhAccPull').disabled = false;
+  }
+}
+
 export function renderBagiHasilPage(container) {
   disposeBagiHasilPage();
   root = container;
@@ -620,6 +871,13 @@ export function renderBagiHasilPage(container) {
   syncSettingsInputs();
   renderKhusus();
   renderCatatan();
+
+  const sekarang = new Date();
+  $('bhAccFrom').value = isoLocal(new Date(sekarang.getFullYear(), sekarang.getMonth(), 1));
+  $('bhAccTo').value = isoLocal(sekarang);
+  initDatePickers(root);
+  syncDatePickers(root);
+  void loadAccBranches();
   void syncKhususDariServer();
 
   on($('bhFile'), 'change', async () => {
@@ -630,6 +888,7 @@ export function renderBagiHasilPage(container) {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const hasil = await bacaBerkasPenjualan(file.name, bytes);
       mentah = hasil.mentah;
+      sumberTeks = file.name;
       firstBagian = hasil.bagian?.[0] ?? null;
       catatanBerkas = hasil.catatan;
       gagalBerkas = hasil.gagal;
@@ -650,6 +909,10 @@ export function renderBagiHasilPage(container) {
   });
 
   on($('bhDedup'), 'change', () => { if (mentah.length) recompute(); });
+
+  on($('bhAccPull'), 'click', () => { void pullAccurate(); });
+  on($('bhAccBranch'), 'change', saveAccPrefs);
+  root.querySelectorAll('.bh-acc-field').forEach((el) => on(el, 'change', saveAccPrefs));
 
   on($('bhManualApply'), 'click', () => {
     let berubah = false;
@@ -703,6 +966,11 @@ export function renderBagiHasilPage(container) {
   });
 
   on(root, 'click', (event) => {
+    const sourceBtn = event.target.closest?.('.bh-source-btn');
+    if (sourceBtn) {
+      setSource(sourceBtn.dataset.source);
+      return;
+    }
     const del = event.target.closest?.('[data-del-khusus]');
     if (del) {
       settings.tabelKhusus.splice(Number(del.dataset.delKhusus), 1);
@@ -851,4 +1119,7 @@ export function disposeBagiHasilPage() {
   nDedupDibuang = 0;
   khususDirty = false;
   lastSyncedJson = '';
+  branches = [];
+  sumberTeks = '';
+  accBusy = false;
 }

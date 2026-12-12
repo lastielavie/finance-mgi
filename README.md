@@ -64,6 +64,8 @@ npx vercel dev
 | `js/netzme.js`, `lib/xlsx-read.js` | Rekap Netzme dari XLSX dengan pembaca lokal (tanpa SheetJS/CDN) |
 | `js/bulk-transfer.js`, `js/bulk-data.js`, `lib/bulk-care.js` | Bulk Transfer: grid transfer, template, autocomplete bank, ekspor TXT pipe-delimited 28 kolom; generator baris MFLASH CARE ada di `lib/bulk-care.js` |
 | `js/mflash-care.js`, `css/mflash-care.css` | Tool MFlash Care: rekap jasa qc → jurnal per tanggal → impor langsung ke Accurate per cabang → baris & TXT Bulk Transfer dalam satu halaman |
+| `js/bagi-hasil.js`, `css/bagi-hasil.css` | Tool Bagi Hasil Teknisi: unggah XLSX/CSV atau tarik Rincian Faktur Penjualan langsung dari Accurate per cabang & rentang tanggal, tarif per kategori/teknisi, Excel template + pivot native, FINAL satu halaman |
+| `lib/bagi-hasil-*.js` | Inti Bagi Hasil: parser berkas, pemetaan kolom Rincian, aturan tarif, pembaca rincian Accurate, dan pembuat workbook |
 | `js/recurring-journal.js`, `lib/recurring-core.js` | Jurnal berulang per akhir bulan, ekspor memakai `lib/journal-export.js` |
 | `js/slip-gaji.js`, `js/slip-logos.js` | Generator slip bagi hasil teknisi: PDF via `vendor/jspdf.umd.min.js`, ZIP via `lib/xlsx.js` |
 | `js/tool-shared.js`, `css/tool-shared.css` | Helper bersama tool port: clipboard, download, dan editor layar penuh |

@@ -293,6 +293,43 @@ export async function fetchInvoices(branchId, numbers) {
   throw new ApiError('ACCURATE_UNKNOWN', 'Gagal menarik rincian faktur.', 'Percobaan ulang habis.');
 }
 
+// Bagi Hasil: daftar nomor faktur penjualan pada rentang tanggal. Rincian
+// ditarik terpisah per batch supaya satu permintaan tidak melewati batas
+// waktu serverless.
+export async function fetchBagiHasilInvoices(branchId, from, to) {
+  if (!connection.configured || !connection.baseUrl) {
+    throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
+  }
+
+  const response = await fetch(`${connection.baseUrl}/invoices`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ action: 'bagi-hasil-list', branch: branchId, from, to }),
+    signal: AbortSignal.timeout(60_000)
+  });
+
+  if (!response.ok) throw await readError(response);
+  return response.json();
+}
+
+// Bagi Hasil: rincian maksimal 50 nomor faktur, dipetakan ke kolom Rincian
+// Faktur Penjualan.
+export async function fetchBagiHasilRows(branchId, numbers, fields = {}) {
+  if (!connection.configured || !connection.baseUrl) {
+    throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
+  }
+
+  const response = await fetch(`${connection.baseUrl}/invoices`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ action: 'bagi-hasil-rows', branch: branchId, numbers, fields }),
+    signal: AbortSignal.timeout(70_000)
+  });
+
+  if (!response.ok) throw await readError(response);
+  return response.json();
+}
+
 // Pelunasan faktur: preview dulu, baru eksekusi setelah user mengonfirmasi.
 export async function settleInvoices(payload, action = 'preview') {
   if (!connection.configured || !connection.baseUrl) {

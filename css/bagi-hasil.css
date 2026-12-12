@@ -282,3 +282,32 @@ details.bh-panel > summary {
 details.bh-panel > summary::-webkit-details-marker {
   display: none;
 }
+
+.bh-source-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+details.bh-acc-fields {
+  margin: 10px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+}
+
+details.bh-acc-fields > summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.bh-acc-fields code {
+  padding: 1px 4px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--paper-2);
+  font-size: 12px;
+}

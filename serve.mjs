@@ -51,7 +51,9 @@ async function getApiHandlers() {
         '/api/coa': coa,
         '/api/login': login,
         '/api/logout': session,
-        '/api/session': session
+        '/api/session': session,
+        // Rewrite vercel.json: tarif khusus Bagi Hasil memakai handler sesi.
+        '/api/bagi-hasil-tarif': session
       };
     } catch (err) {
       console.warn('Handler API belum aktif:', err.message);
