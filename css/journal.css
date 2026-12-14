@@ -372,6 +372,13 @@
   letter-spacing: -.01em;
 }
 
+/* Tanpa aturan ini, display:inline-flex mengalahkan atribut hidden
+   sehingga penanda BALANCE/selisih dari tanggal sebelumnya tertinggal saat
+   berpindah tab. */
+.journal .status-chip[hidden] {
+  display: none;
+}
+
 .journal .check-icon {
   display: block;
   flex: 0 0 auto;
