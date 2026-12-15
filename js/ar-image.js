@@ -36,6 +36,7 @@ const HEADER_BG = '#f5f5f5';
 const HEADER_INK = '#525252';
 const BANNER = '#0a0a0a';
 const WARNING = '#b42318';
+const WARNING_BG = '#fff1ef';
 
 const pageHeight = (rowCount) =>
   ROWS_TOP + rowCount * ROW_H + GAP_TABLE + FOOTER_H + BOTTOM;
@@ -138,6 +139,12 @@ function drawPage(canvas, page) {
   // Baris faktur.
   let y = ROWS_TOP;
   for (const row of page.rows) {
+    // Faktur lewat 30 hari disorot satu baris penuh supaya langsung terlihat.
+    if (row.over30) {
+      ctx.fillStyle = WARNING_BG;
+      ctx.fillRect(PADDING, y, CONTENT_WIDTH, ROW_H);
+    }
+
     row.cells.forEach((value, index) => {
       const header = page.headers[index];
       const columnWidth = page.widths[index] * CONTENT_WIDTH;

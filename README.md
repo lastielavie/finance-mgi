@@ -820,8 +820,8 @@ membungkusnya dalam satu ZIP:
   berwarna. Banner **`AR per tanggal DD/MM/YYYY`** memakai tanggal tarik H+1,
   diikuti nama cabang, ringkasan **Total Piutang** dan **Total Piutang >
   30 hari**, header kolom laporan, lalu baris faktur.
-- Hanya angka umur **> 30 hari** yang diberi warna merah tebal sebagai
-  penanda; tidak ada latar tambahan supaya tetap bersih.
+- Baris dengan umur **> 30 hari** disorot blok merah muda dengan angka umur
+  merah tebal, di atas dasar putih-hitam yang flat.
 - Cabang tanpa faktur dilewati. Cabang dengan lebih dari **32 baris** dipecah
   per halaman — `01-klender-1.jpg`, `01-klender-2.jpg`, dst. — dan header
   tabel diulang di setiap halaman.
