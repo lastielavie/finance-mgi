@@ -27,16 +27,15 @@ const TABLE_TOP = TOP + BANNER_H + GAP_TITLE + SUBTITLE_H + GAP_SUBTITLE + META_
 const ROWS_TOP = TABLE_TOP + HEADER_H;
 const CONTENT_WIDTH = WIDTH - PADDING * 2;
 
-const INK = '#0f2a1e';
-const MUTED = '#64806f';
-const LINE = '#e2eee7';
-const HEADER_BG = '#edf7f1';
-const HEADER_INK = '#166534';
-const BANNER = '#0f3d2e';
-const META_BG = '#f7fcf9';
-const META_BORDER = '#d9ebe0';
+// Putih-hitam flat: hanya garis tipis dan blok hitam, tanpa kartu berwarna.
+// Merah dipakai khusus untuk umur tagihan > 30 hari agar tetap menonjol.
+const INK = '#0a0a0a';
+const MUTED = '#737373';
+const LINE = '#ebebeb';
+const HEADER_BG = '#f5f5f5';
+const HEADER_INK = '#525252';
+const BANNER = '#0a0a0a';
 const WARNING = '#b42318';
-const WARNING_BG = '#fff5f5';
 
 const pageHeight = (rowCount) =>
   ROWS_TOP + rowCount * ROW_H + GAP_TABLE + FOOTER_H + BOTTOM;
@@ -47,17 +46,6 @@ function fitText(ctx, text, maxWidth) {
   let cut = value;
   while (cut.length > 1 && ctx.measureText(`${cut}…`).width > maxWidth) cut = cut.slice(0, -1);
   return `${cut}…`;
-}
-
-function card(ctx, x, y, width, height) {
-  ctx.beginPath();
-  if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, width, height, 8);
-  else ctx.rect(x, y, width, height);
-  ctx.fillStyle = META_BG;
-  ctx.fill();
-  ctx.strokeStyle = META_BORDER;
-  ctx.lineWidth = 1;
-  ctx.stroke();
 }
 
 function drawPage(canvas, page) {
@@ -92,20 +80,32 @@ function drawPage(canvas, page) {
     TOP + BANNER_H + GAP_TITLE + SUBTITLE_H / 2
   );
 
-  // Dua kartu ringkasan: total piutang dan piutang > 30 hari.
+  // Ringkasan flat: garis tipis di atas, label kecil, nilai tebal. Tanpa
+  // kotak berwarna supaya tetap netral hitam-putih.
   const metaTop = TOP + BANNER_H + GAP_TITLE + SUBTITLE_H + GAP_SUBTITLE;
-  const cardWidth = (CONTENT_WIDTH - 12) / 2;
+  const cardWidth = (CONTENT_WIDTH - 24) / 2;
+  ctx.strokeStyle = LINE;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(PADDING, metaTop + 0.5);
+  ctx.lineTo(WIDTH - PADDING, metaTop + 0.5);
+  ctx.stroke();
+
   page.meta.forEach((item, index) => {
-    const x = PADDING + index * (cardWidth + 12);
-    card(ctx, x, metaTop, cardWidth, META_H);
+    const x = PADDING + index * (cardWidth + 24);
+    if (index > 0) {
+      ctx.beginPath();
+      ctx.moveTo(x - 12.5, metaTop + 8);
+      ctx.lineTo(x - 12.5, metaTop + META_H - 4);
+      ctx.stroke();
+    }
     ctx.textAlign = 'left';
-    ctx.font = `600 10.5px ${FONT}`;
+    ctx.font = `600 10px ${FONT}`;
     ctx.fillStyle = MUTED;
-    ctx.fillText(item.label.toUpperCase(), x + 14, metaTop + 15);
-    ctx.textAlign = 'right';
+    ctx.fillText(item.label.toUpperCase(), x, metaTop + 16);
     ctx.font = `700 18px ${FONT}`;
     ctx.fillStyle = item.tone === 'warning' ? WARNING : INK;
-    ctx.fillText(fitText(ctx, item.value, cardWidth - 28), x + cardWidth - 14, metaTop + 30);
+    ctx.fillText(fitText(ctx, item.value, cardWidth - 12), x, metaTop + 34);
   });
 
   // Header tabel.
@@ -138,11 +138,6 @@ function drawPage(canvas, page) {
   // Baris faktur.
   let y = ROWS_TOP;
   for (const row of page.rows) {
-    if (row.over30) {
-      ctx.fillStyle = WARNING_BG;
-      ctx.fillRect(PADDING, y, CONTENT_WIDTH, ROW_H);
-    }
-
     row.cells.forEach((value, index) => {
       const header = page.headers[index];
       const columnWidth = page.widths[index] * CONTENT_WIDTH;
