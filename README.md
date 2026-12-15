@@ -81,6 +81,8 @@ npx vercel dev
 | `lib/technician-field.js` | Deteksi field teknisi per cabang, simpan ke `technician_field_map` di Neon, dan baca ulang di pemakaian berikutnya |
 | `lib/xlsx.js` | Generator XLSX minimal tanpa dependensi: multi-sheet, header berwarna, border, angka |
 | `lib/ar-export.js` | Penyusun workbook AR: sheet Dashboard AR + satu sheet per cabang |
+| `lib/ar-image.js` | Logika murni gambar AR per cabang: paginasi 32 baris, ringkasan, format sel, nama berkas |
+| `js/ar-image.js` | Renderer Canvas 2D ke JPG per cabang, latar putih, skala 2× |
 | `lib/invoice-export.js` | Workbook Faktur Penjualan + rincian item, satu sheet per cabang |
 | `lib/purchase.js` | Tarik daftar faktur pembelian, detail item per faktur (termasuk muat ulang per id), dan peta kategori barang per cabang |
 | `lib/purchase-export.js` | Workbook Faktur Pembelian format file Accurate: sheet `Database`, shared strings, lebar kolom tetap, tanggal dd mmm yyyy, autofilter, ZIP DEFLATE |
@@ -110,6 +112,8 @@ npx vercel dev
 | `api/coa.js` | `GET /api/coa?branch=`, COA live + peran akun; `POST /api/coa` menyimpan peran |
 | `scripts/coa-seed.mjs` | Isi `coa_roles` dari `lib/coa-map.js` sekali, supaya angka Daily tidak bergerak |
 | `scripts/test-audit.mjs` | Tes logika Audit Mutasi BSI, nominal salin, dan ekspor DOCX (`node --test scripts/test-audit.mjs`) |
+| `scripts/test-ar-export.mjs` | Tes rumus dashboard AR/AP, nilai cache, dan label tanggal tarik |
+| `scripts/test-ar-image.mjs` | Tes paginasi JPG per cabang, ringkasan, slug nama berkas, dan format sel |
 | `scripts/test-journal.mjs` | Tes logika jurnal, parser statement, dan export (`node --test scripts/test-journal.mjs`) |
 | `scripts/test-purchase.mjs` | Tes pemetaan kolom, serial tanggal, nama file, dan workbook Faktur Pembelian |
 | `scripts/test-mflash-care.mjs` | Tes pemetaan cabang ke rekening OPS, 3 baris MFLASH CARE, dan format TXT |
@@ -804,6 +808,29 @@ Tombolnya menjadi **Unduh XLSX** dan menghasilkan:
 
 `lib/xlsx.js` menulis XLSX tanpa library eksternal (ZIP store-only + XML),
 sedangkan `lib/ar-export.js` menyusun data dashboard dan sheet cabang.
+
+## Ekspor JPG per cabang (ZIP)
+
+Hanya di laporan **Faktur penjualan belum lunas**. Tombol **Unduh JPG per
+Cabang** di samping **Unduh XLSX** membuat satu JPG per cabang lalu
+membungkusnya dalam satu ZIP:
+
+- Isi tiap JPG meniru sheet cabang pada XLSX: banner **`AR per tanggal
+  DD/MM/YYYY`** (tanggal tarik H+1), nama cabang, kartu **Total Piutang** dan
+  **Total Piutang > 30 hari**, header kolom laporan, lalu baris faktur.
+- Baris dengan umur >30 hari diberi latar pink dan angka umur merah, sama
+  seperti sorotan di Excel.
+- Cabang tanpa faktur dilewati. Cabang dengan lebih dari **32 baris** dipecah
+  per halaman — `mflash-ceger-1.jpg`, `mflash-ceger-2.jpg`, dst. — dan header
+  tabel diulang di setiap halaman.
+- Nama cabang dijadikan slug huruf kecil (`MFlash Ceger` → `mflash-ceger.jpg`)
+  dan dibuat unik bila dua cabang punya nama sama.
+- ZIP memakai `buildZip` dari `lib/xlsx.js` (store-only, karena JPEG sudah
+  terkompresi). Mode satu cabang tetap menghasilkan ZIP berisi satu JPG.
+- Gambar dirender `js/ar-image.js` dengan Canvas 2D skala 2× dan latar selalu
+  putih, jadi tidak mengikuti tema terang/gelap dashboard. Paginasi, ringkasan,
+  dan format sel murni ada di `lib/ar-image.js` sehingga bisa diuji di Node.
+- Berkas yang diunduh: `faktur-belum-lunas_jpg_<cabang>_<tanggal>.zip`.
 
 ## Rincian faktur
 

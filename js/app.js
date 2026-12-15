@@ -12,6 +12,9 @@ import {
   ApiError
 } from './api.js';
 import { arDateLabel, buildArWorkbook } from '../lib/ar-export.js';
+import { buildZip } from '../lib/xlsx.js';
+import { buildArBranchImages } from './ar-image.js';
+import { downloadBlob } from './tool-shared.js';
 import { dateFieldMarkup, initDatePickers, syncDatePickers } from './date-picker.js';
 import { buildDailyWorkbook } from '../lib/daily-export.js';
 import { buildInvoiceDetailWorkbook } from '../lib/invoice-export.js';
@@ -1252,8 +1255,15 @@ const exportButton = (report) => {
       : report.xlsx
         ? 'Unduh XLSX'
         : 'Unduh CSV';
+  // Faktur penjualan belum lunas juga bisa diunduh sebagai JPG per cabang
+  // dalam satu ZIP, untuk dibagikan lewat chat tanpa membuka Excel.
+  const jpgButton = report.id === 'faktur-belum-lunas'
+    ? `<button type="button" class="btn btn--quiet btn--small" data-action="export-jpg" data-report="${esc(
+      report.id
+    )}" id="btn-export-jpg">Unduh JPG per Cabang</button>`
+    : '';
   return `<button type="button" class="btn btn--quiet btn--small" data-action="${withDetail ? 'export-detailed' : 'export-plain'
-    }" data-report="${esc(report.id)}" id="btn-export">${label}</button>`;
+    }" data-report="${esc(report.id)}" id="btn-export">${label}</button>${jpgButton}`;
 };
 
 function panelMarkup(report) {
@@ -2071,6 +2081,61 @@ function exportReportXlsx(report, data, buttonEl) {
   }
 }
 
+// ZIP berisi satu JPG per cabang. Isinya meniru sheet cabang pada XLSX:
+// total piutang, piutang > 30 hari, lalu tabel faktur. Cabang tanpa faktur
+// dilewati; cabang panjang dipecah per halaman (nama-1.jpg, nama-2.jpg).
+async function exportBranchJpg(reportId, buttonEl) {
+  const report = reportById(reportId);
+  const data = applyDisplay(state.panel.data, report);
+  if (!report || !data) return;
+
+  const originalText = buttonEl ? buttonEl.textContent : 'Unduh JPG per Cabang';
+  if (buttonEl) {
+    buttonEl.disabled = true;
+    buttonEl.textContent = 'Menyiapkan JPG...';
+  }
+
+  try {
+    const groups =
+      data.mode === 'all'
+        ? (data.groups ?? [])
+          .filter((group) => !group.error)
+          .map((group) => ({ name: group.name, rows: group.rows ?? [] }))
+        : [{ name: branchName() || state.branch || 'Cabang', rows: data.rows ?? [] }];
+
+    const filters = reportFilters(report.id);
+    const files = await buildArBranchImages(report.columns, groups, {
+      asOf: filters.to ? arDateLabel(filters.to) : '',
+      onProgress: (done, total) => {
+        if (buttonEl) buttonEl.textContent = `Membuat JPG (${done}/${total})...`;
+      }
+    });
+
+    if (!files.length) {
+      alert('Tidak ada faktur untuk dibuatkan JPG.');
+      return;
+    }
+
+    if (buttonEl) buttonEl.textContent = 'Mengemas ZIP...';
+    const zip = buildZip(files);
+    const selectedCount = Array.isArray(filters.branches) ? filters.branches.length : 0;
+    const branchSlug =
+      selectedCount === state.branches.length ? 'semua-cabang' : `${selectedCount || 0}-cabang`;
+    const todayIso = new Date().toISOString().slice(0, 10);
+    downloadBlob(
+      new Blob([zip], { type: 'application/zip' }),
+      `${report.id}_jpg_${branchSlug}_${todayIso}.zip`
+    );
+  } catch (error) {
+    alert(`Gagal membuat JPG: ${error.message}`);
+  } finally {
+    if (buttonEl) {
+      buttonEl.disabled = false;
+      buttonEl.textContent = originalText;
+    }
+  }
+}
+
 function exportDailyXlsx(report, data, buttonEl) {
   const originalText = buttonEl ? buttonEl.textContent : 'Unduh Daily XLSX';
   if (buttonEl) {
@@ -2460,6 +2525,7 @@ document.addEventListener('click', (event) => {
     retryReport(trigger.dataset.report);
   }
   if (action === 'export-detailed' || action === 'export-plain') exportReport(trigger.dataset.report, trigger);
+  if (action === 'export-jpg') exportBranchJpg(trigger.dataset.report, trigger);
   if (action === 'daily-select-all' || action === 'daily-clear') {
     const form = trigger.closest('form.filters');
     if (form) {
