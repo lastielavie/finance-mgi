@@ -7,6 +7,7 @@ import {
   matchVcfContacts,
   normalizeWaPhone,
   parseVcf,
+  waBranchTitle,
   waLink,
   waReminderText,
   waTextFileName
@@ -33,28 +34,36 @@ test('validasi nomor seluler dan tampilan ramah', () => {
   assert.equal(formatWaPhone(''), '');
 });
 
-test('teks reminder tanpa nama leader dan memakai angka cabang', () => {
+test('teks reminder memakai sapaan Afwan, prefix MFlash, dan penutup Syukron', () => {
   const text = waReminderText({
     branch: 'Klender',
-    asOf: '14/12/2026',
-    owing: 450000,
-    owing30: 250000,
-    agedCount: 2
+    asOf: '15/12/2026',
+    owing: 2285000,
+    owing30: 0,
+    agedCount: 0
   });
 
   assert.equal(
     text,
     [
-      'Halo Store Leader Klender,',
-      'berikut daftar piutang Klender per tanggal 14/12/2026 (gambar terlampir).',
+      'Assalamualaikum, Afwan pak',
+      'berikut daftar piutang MFlash Klender per tanggal 15/12/2026 (gambar terlampir).',
       '',
-      'Total Piutang: Rp 450.000',
-      'Total Piutang > 30 hari: Rp 250.000 (2 faktur)',
+      'Total Piutang: Rp 2.285.000',
+      'Total Piutang > 30 hari: Rp 0',
       '',
-      'Mohon ditindaklanjuti hari ini. Terima kasih.',
+      'Mohon ditindaklanjuti hari ini. Syukron Pak.',
       '— Finance MGI'
     ].join('\n')
   );
+});
+
+test('nama cabang tidak diberi prefix MFlash dua kali', () => {
+  assert.equal(waBranchTitle('Klender'), 'MFlash Klender');
+  assert.equal(waBranchTitle('MFlash Klender'), 'MFlash Klender');
+  assert.equal(waBranchTitle('mflash Ceger'), 'mflash Ceger');
+  assert.equal(waBranchTitle(''), 'MFlash cabang');
+  assert.match(waReminderText({ branch: 'MFlash Ceger', asOf: '15/12/2026' }), /piutang MFlash Ceger per/);
 });
 
 test('teks reminder tidak menulis jumlah faktur saat tidak ada yang lewat 30 hari', () => {

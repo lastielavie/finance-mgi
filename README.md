@@ -864,9 +864,12 @@ membuka percakapan; lampiran tidak bisa diisi otomatis oleh WhatsApp Web.
   muncul pratinjau status *cocok*, *sebagian*, atau *kosong*. Nomor yang belum
   yakin tidak dipilih otomatis dan bisa diperbaiki manual sebelum **Simpan ke
   Server**.
-- **Sapaan tanpa nama pribadi**: selalu `Halo Store Leader {cabang}`, jadi tetap
-  benar walau leader berganti. Teks memuat total piutang dan piutang > 30 hari
-  dari ringkasan yang sama dengan JPG.
+- **Sapaan tanpa nama pribadi**: teks dibuka dengan `Assalamualaikum, Afwan pak`
+  dan ditutup `Syukron Pak.`, jadi tetap benar walau Store Leader berganti.
+  Nama cabang ditulis sebagai `MFlash {cabang}` (awalan `MFlash` tidak ditambah
+  dua kali bila nama dari Accurate sudah memuatnya). Teks memuat total piutang
+  dan piutang > 30 hari dari ringkasan yang sama dengan JPG; jumlah faktur
+  `(n faktur)` hanya muncul bila memang ada piutang lewat 30 hari.
 - Cabang tanpa nomor menampilkan tombol **Buka WhatsApp** nonaktif dengan
   petunjuk ke **Atur Nomor**.
 - Tanpa `DATABASE_URL`, dialog tetap bisa dipakai untuk melihat teks, tetapi
