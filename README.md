@@ -845,13 +845,19 @@ membungkusnya dalam satu ZIP:
 
 Tombol **Kirim WA** di laporan **Faktur penjualan belum lunas** membuka modal
 berisi cabang yang punya faktur, urut seperti nomor berkas. Untuk tiap cabang
-tersedia **Salin Teks**, **Buka WhatsApp** (`wa.me` dengan teks sudah terisi),
-**Unduh JPG** cabang itu, dan centang **Terkirim** sebagai progres sesi.
+tersedia **Salin Teks**, **Salin Gambar**, **Buka WhatsApp** (`wa.me` dengan teks
+sudah terisi), **Unduh JPG** cabang itu, dan centang **Terkirim** sebagai progres
+sesi.
 
 Alurnya sengaja **semi-otomatis dan aman**: WhatsApp Business Web tidak punya
 API resmi untuk kirim massal, jadi modal ini tidak memakai bot atau auto-send.
-Admin tetap menekan kirim dan melampirkan JPG sendiri. Tautan `wa.me` hanya
-membuka percakapan; lampiran tidak bisa diisi otomatis oleh WhatsApp Web.
+Admin tetap menekan kirim sendiri. Tautan `wa.me` hanya membawa teks — WhatsApp
+tidak menyediakan cara mengisi lampiran dari URL. Karena itu **Salin Gambar**
+mengubah JPG cabang menjadi PNG dan menaruhnya di clipboard; setelah chat
+terbuka, tekan `Ctrl+V` di kolom pesan dan gambar menempel dengan teks sebagai
+keterangan. Bila clipboard diblokir browser, pakai **Unduh JPG** lalu lampirkan
+manual. Cabang lebih dari satu halaman: yang tersalin halaman pertama, sisanya
+lewat unduhan.
 
 - **Nomor Store Leader disimpan di server (Neon)**, bukan `localStorage`, di
   tabel `store_leader_wa` (kunci id cabang, nomor dinormalisasi `62…`). Endpoint

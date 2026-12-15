@@ -2373,6 +2373,9 @@ function waSendMarkup() {
         <button type="button" class="btn btn--quiet btn--small" data-action="wa-copy" data-branch="${esc(
           summary.key
         )}">Salin Teks</button>
+        <button type="button" class="btn btn--quiet btn--small" data-action="wa-copy-image" data-branch="${esc(
+          summary.key
+        )}">Salin Gambar</button>
         ${phone
           ? `<a class="btn btn--quiet btn--small" href="${esc(waLink(phone, text))}" target="_blank" rel="noopener">Buka WhatsApp</a>`
           : '<button type="button" class="btn btn--quiet btn--small" disabled title="Isi nomor lewat Atur Nomor">Buka WhatsApp</button>'
@@ -2387,7 +2390,7 @@ function waSendMarkup() {
   return `<div class="wa-summary">
       <p class="wa-kicker">Reminder piutang · ${esc(asOf)}</p>
       <p class="wa-progress"><strong>${sentCount}/${summaries.length}</strong> cabang ditandai terkirim</p>
-      <p class="wa-hint">Buka WhatsApp, lampirkan JPG cabang lewat tombol unduh, lalu kirim manual. Tidak ada bot yang mengirim otomatis.</p>
+      <p class="wa-hint">WhatsApp tidak mengizinkan lampiran terisi otomatis dari tautan. Jadi: klik <strong>Salin Gambar</strong>, buka WhatsApp, lalu tekan <strong>Ctrl+V</strong> di kolom chat — gambar menempel dengan teks sebagai keterangan. Bisa juga <strong>Unduh JPG</strong> lalu lampirkan manual.</p>
     </div>
     <div class="wa-list">${cards}</div>`;
 }
@@ -2486,6 +2489,74 @@ async function copyWaText(branchId, buttonEl) {
     alert('Teks tidak bisa disalin otomatis. Buka "Lihat teks reminder" lalu salin manual.');
   } finally {
     document.body.removeChild(area);
+  }
+}
+
+// WhatsApp tidak bisa menerima lampiran lewat wa.me, tetapi WhatsApp Web
+// menerima gambar yang ditempel (Ctrl+V) ke kolom chat. Clipboard hanya
+// menerima PNG, jadi JPEG hasil canvas dikonversi dulu. Cabang yang lebih dari
+// satu halaman tetap bisa ditempel halaman pertama; sisanya lewat unduh.
+async function jpegToPng(bytes) {
+  const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    canvas.getContext('2d').drawImage(bitmap, 0, 0);
+    return await new Promise((resolve, reject) => {
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error('Gambar gagal dikonversi.'))),
+        'image/png'
+      );
+    });
+  } finally {
+    bitmap.close?.();
+  }
+}
+
+async function copyWaImage(branchId, buttonEl) {
+  const report = reportById(waState.reportId);
+  const group = waState.groups.find((item) => String(item.id) === String(branchId));
+  if (!report || !group) return;
+
+  if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+    waState.message =
+      'Browser ini belum bisa menyalin gambar ke clipboard. Pakai tombol Unduh JPG lalu lampirkan manual.';
+    renderWaBody();
+    return;
+  }
+
+  const originalText = buttonEl ? buttonEl.textContent : 'Salin Gambar';
+  if (buttonEl) {
+    buttonEl.disabled = true;
+    buttonEl.textContent = 'Menyiapkan...';
+  }
+
+  let copied = false;
+  try {
+    const images = await buildArBranchImages(report.columns, [group], { asOf: waState.asOf });
+    if (!images.length) {
+      alert('Cabang ini tidak punya faktur.');
+      return;
+    }
+
+    const png = await jpegToPng(images[0].data);
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+    copied = true;
+    if (buttonEl) buttonEl.textContent = 'Gambar tersalin';
+    if (images.length > 1) {
+      waState.message = `${group.name}: halaman 1 tersalin (total ${images.length} halaman). Halaman lain lewat tombol Unduh JPG.`;
+      renderWaBody();
+    }
+  } catch (error) {
+    waState.message = `Gambar tidak bisa disalin otomatis (${error.message}). Pakai tombol Unduh JPG lalu lampirkan manual.`;
+    renderWaBody();
+  } finally {
+    if (buttonEl) {
+      buttonEl.disabled = false;
+      if (copied) setTimeout(() => (buttonEl.textContent = originalText), 1500);
+      else buttonEl.textContent = originalText;
+    }
   }
 }
 
@@ -3011,6 +3082,7 @@ document.addEventListener('click', (event) => {
     renderWaBody();
   }
   if (action === 'wa-copy') copyWaText(trigger.dataset.branch, trigger);
+  if (action === 'wa-copy-image') copyWaImage(trigger.dataset.branch, trigger);
   if (action === 'wa-export-all') exportBranchJpg(waState.reportId, trigger);
   if (action === 'wa-download') downloadWaBranch(trigger.dataset.branch, trigger);
   if (action === 'wa-save') saveWaContacts();
