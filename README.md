@@ -847,7 +847,8 @@ Tombol **Kirim WA** di laporan **Faktur penjualan belum lunas** membuka modal
 berisi cabang yang punya faktur, urut seperti nomor berkas. Untuk tiap cabang
 tersedia **Salin Teks**, **Salin Gambar**, **Buka WhatsApp** (`wa.me` dengan teks
 sudah terisi), **Unduh JPG** cabang itu, dan centang **Terkirim** sebagai progres
-sesi.
+sesi. Kartu yang dicentang langsung disembunyikan; tombol **Tampilkan terkirim**
+menampilkan lagi bila perlu membatalkan centang.
 
 Alurnya sengaja **semi-otomatis dan aman**: WhatsApp Business Web tidak punya
 API resmi untuk kirim massal, jadi modal ini tidak memakai bot atau auto-send.

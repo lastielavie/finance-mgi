@@ -82,6 +82,7 @@ const waState = {
   contactStatus: 'idle',
   contactMessage: '',
   sent: new Set(),
+  showSent: false,
   view: 'send',
   busy: '',
   draft: null,
@@ -2324,6 +2325,7 @@ async function openWaDialog(reportId) {
   waState.groups = groups;
   waState.pages = pages;
   waState.view = 'send';
+  waState.showSent = false;
   waState.busy = '';
   waState.message = '';
   waState.importSummary = '';
@@ -2341,8 +2343,13 @@ function waSendMarkup() {
   const summaries = waSummaries();
   const sentCount = summaries.filter((summary) => waIsSent(summary.key)).length;
   const asOf = waState.asOf || 'tanpa tanggal';
+  // Kartu yang sudah dicentang disembunyikan supaya daftar tinggal berisi
+  // cabang yang belum dikirim. Tombol "Tampilkan terkirim" membalikkannya.
+  const visible = waState.showSent
+    ? summaries
+    : summaries.filter((summary) => !waIsSent(summary.key));
 
-  const cards = summaries.map((summary) => {
+  const cards = visible.map((summary) => {
     const contact = waContactOf(summary.key);
     const phone = contact?.phone ?? '';
     const text = waReminderText(summary);
@@ -2387,12 +2394,30 @@ function waSendMarkup() {
     </article>`;
   }).join('');
 
+  const remaining = summaries.length - sentCount;
+  const sentToggle = sentCount
+    ? `<button type="button" class="btn btn--quiet btn--small" data-action="wa-toggle-sent">${
+      waState.showSent ? 'Sembunyikan yang terkirim' : `Tampilkan terkirim (${sentCount})`
+    }</button>`
+    : '';
+
+  const list = visible.length
+    ? `<div class="wa-list">${cards}</div>`
+    : `<p class="wa-empty">${
+      remaining
+        ? 'Tidak ada cabang yang cocok dengan filter ini.'
+        : 'Semua cabang sudah ditandai terkirim.'
+    }</p>`;
+
   return `<div class="wa-summary">
       <p class="wa-kicker">Reminder piutang · ${esc(asOf)}</p>
-      <p class="wa-progress"><strong>${sentCount}/${summaries.length}</strong> cabang ditandai terkirim</p>
+      <p class="wa-progress"><strong>${sentCount}/${summaries.length}</strong> cabang ditandai terkirim${
+        waState.showSent || !sentCount ? '' : ` · ${remaining} tersisa`
+      }</p>
       <p class="wa-hint">WhatsApp tidak mengizinkan lampiran terisi otomatis dari tautan. Jadi: klik <strong>Salin Gambar</strong>, buka WhatsApp, lalu tekan <strong>Ctrl+V</strong> di kolom chat — gambar menempel dengan teks sebagai keterangan. Bisa juga <strong>Unduh JPG</strong> lalu lampirkan manual.</p>
+      ${sentToggle ? `<div class="wa-actions">${sentToggle}</div>` : ''}
     </div>
-    <div class="wa-list">${cards}</div>`;
+    ${list}`;
 }
 
 function waContactsMarkup() {
@@ -3083,6 +3108,10 @@ document.addEventListener('click', (event) => {
   }
   if (action === 'wa-copy') copyWaText(trigger.dataset.branch, trigger);
   if (action === 'wa-copy-image') copyWaImage(trigger.dataset.branch, trigger);
+  if (action === 'wa-toggle-sent') {
+    waState.showSent = !waState.showSent;
+    renderWaBody();
+  }
   if (action === 'wa-export-all') exportBranchJpg(waState.reportId, trigger);
   if (action === 'wa-download') downloadWaBranch(trigger.dataset.branch, trigger);
   if (action === 'wa-save') saveWaContacts();
@@ -3284,9 +3313,9 @@ waBody?.addEventListener('change', (event) => {
     const branchId = String(sentInput.dataset.branch ?? '');
     if (sentInput.checked) waState.sent.add(branchId);
     else waState.sent.delete(branchId);
-    sentInput.closest('.wa-card')?.classList.toggle('wa-card--sent', sentInput.checked);
-    const progress = waBody?.querySelector('.wa-progress strong');
-    if (progress) progress.textContent = `${waState.sent.size}/${waSummaries().length}`;
+    // Gambar ulang: kartu yang dicentang langsung hilang dari daftar (kecuali
+    // sedang menampilkan yang terkirim).
+    renderWaBody();
     return;
   }
 

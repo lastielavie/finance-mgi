@@ -63,6 +63,16 @@
   gap: 10px;
 }
 
+.wa-empty {
+  margin: 0;
+  padding: 22px 14px;
+  border: 1px dashed var(--rule);
+  border-radius: var(--radius-md);
+  color: var(--ink-soft);
+  font-size: 13px;
+  text-align: center;
+}
+
 .wa-card {
   border: 1px solid var(--rule);
   border-radius: var(--radius-md);
