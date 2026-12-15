@@ -1,0 +1,290 @@
+/* Modal reminder WhatsApp: daftar cabang, teks, dan editor nomor.
+   Memakai variabel tema supaya ikut terang/gelap seperti dialog lain. */
+
+.dialog--wa {
+  width: min(820px, calc(100vw - 32px));
+}
+
+.wa-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.wa-toolbar .btn {
+  min-height: 36px;
+}
+
+.wa-summary {
+  margin-bottom: 14px;
+}
+
+.wa-kicker {
+  margin: 0 0 4px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.wa-progress {
+  margin: 0 0 6px;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.wa-hint,
+.wa-muted,
+.wa-server-note {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.wa-alert {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--clay);
+  border-radius: var(--radius-xs);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.wa-list {
+  display: grid;
+  gap: 10px;
+}
+
+.wa-card {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--paper-2);
+  padding: 12px 14px;
+}
+
+.wa-card--sent {
+  border-color: color-mix(in srgb, var(--rule) 60%, var(--ink-soft));
+  background: var(--paper);
+}
+
+.wa-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wa-card__title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wa-order {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-xs);
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.wa-branch {
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.wa-phone {
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wa-phone--empty {
+  color: var(--clay);
+}
+
+.wa-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.wa-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--ink);
+}
+
+.wa-details {
+  margin-top: 10px;
+}
+
+.wa-details summary {
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.wa-text {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-xs);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Geist Mono", "SFMono-Regular", Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.wa-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.wa-actions .btn[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.wa-import {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.wa-file {
+  position: relative;
+  overflow: hidden;
+}
+
+.wa-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.wa-import-summary {
+  margin: 0 0 10px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.wa-notes {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.wa-server-note {
+  margin: 0 0 12px;
+}
+
+.wa-contact-list {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.wa-contact-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(160px, 220px) 64px;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.wa-contact-name {
+  color: var(--ink);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wa-contact-input {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-xs);
+  background: var(--paper-2);
+  color: var(--ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wa-contact-input:focus {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.wa-contact-status {
+  justify-self: end;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.wa-contact-status--ok {
+  color: var(--ink-soft);
+}
+
+.wa-contact-status--empty {
+  color: var(--ink-soft);
+  opacity: 0.65;
+}
+
+.wa-contact-status--bad {
+  color: var(--clay);
+}
+
+@media (max-width: 620px) {
+  .wa-card__head {
+    flex-direction: column;
+  }
+
+  .wa-contact-row {
+    grid-template-columns: minmax(0, 1fr) 64px;
+  }
+
+  .wa-contact-input {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

@@ -9,11 +9,23 @@ import {
   fetchItemRecap,
   syncRecent,
   clearReportMemo,
+  fetchStoreLeaderWa,
+  saveStoreLeaderWa,
   ApiError
 } from './api.js';
 import { arDateLabel, buildArWorkbook } from '../lib/ar-export.js';
 import { buildZip } from '../lib/xlsx.js';
 import { buildArBranchImages } from './ar-image.js';
+import { arTextFileName, prepareArBranchPages } from '../lib/ar-image.js';
+import {
+  formatWaPhone,
+  isValidWaPhone,
+  matchVcfContacts,
+  normalizeWaPhone,
+  parseVcf,
+  waLink,
+  waReminderText
+} from '../lib/ar-wa.js';
 import { downloadBlob } from './tool-shared.js';
 import { dateFieldMarkup, initDatePickers, syncDatePickers } from './date-picker.js';
 import { buildDailyWorkbook } from '../lib/daily-export.js';
@@ -39,6 +51,8 @@ const main = document.getElementById('main');
 const dialog = document.getElementById('connect-dialog');
 const invoiceDialog = document.getElementById('invoice-dialog');
 const invoiceBody = document.getElementById('invoice-body');
+const waDialog = document.getElementById('wa-dialog');
+const waBody = document.getElementById('wa-body');
 let invoiceRequestId = 0;
 
 const state = {
@@ -53,6 +67,27 @@ const state = {
   sessionEnabled: false,
   role: 'admin',
   filters: {}
+};
+
+// Keadaan modal "Kirim WA". Nomor disimpan di server, bukan localStorage;
+// yang ada di sini hanya salinan sesi dan centang "Terkirim" yang reset saat
+// tanggal laporan berubah.
+const waState = {
+  reportId: '',
+  asOf: '',
+  groupKey: '',
+  groups: [],
+  pages: [],
+  contacts: new Map(),
+  contactStatus: 'idle',
+  contactMessage: '',
+  sent: new Set(),
+  view: 'send',
+  busy: '',
+  draft: null,
+  importSummary: '',
+  importNotes: [],
+  message: ''
 };
 
 const esc = (value) =>
@@ -1256,11 +1291,15 @@ const exportButton = (report) => {
         ? 'Unduh XLSX'
         : 'Unduh CSV';
   // Faktur penjualan belum lunas juga bisa diunduh sebagai JPG per cabang
-  // dalam satu ZIP, untuk dibagikan lewat chat tanpa membuka Excel.
+  // dalam satu ZIP, untuk dibagikan lewat chat tanpa membuka Excel. Tombol
+  // Kirim WA menyiapkan teks + nomor Store Leader; pengiriman tetap manual.
   const jpgButton = report.id === 'faktur-belum-lunas'
     ? `<button type="button" class="btn btn--quiet btn--small" data-action="export-jpg" data-report="${esc(
       report.id
-    )}" id="btn-export-jpg">Unduh JPG per Cabang</button>`
+    )}" id="btn-export-jpg">Unduh JPG per Cabang</button>
+      <button type="button" class="btn btn--quiet btn--small" data-action="open-wa" data-report="${esc(
+      report.id
+    )}" id="btn-wa">Kirim WA</button>`
     : '';
   return `<button type="button" class="btn btn--quiet btn--small" data-action="${withDetail ? 'export-detailed' : 'export-plain'
     }" data-report="${esc(report.id)}" id="btn-export">${label}</button>${jpgButton}`;
@@ -2081,9 +2120,29 @@ function exportReportXlsx(report, data, buttonEl) {
   }
 }
 
+// Kelompok cabang untuk ekspor/WA. Satu cabang memakai nama yang sedang
+// dibuka; semua cabang memakai urutan group dari server supaya nomor berkas
+// tetap mengikuti urutan pilihan cabang.
+function reportGroups(report, data) {
+  return data.mode === 'all'
+    ? (data.groups ?? [])
+      .filter((group) => !group.error)
+      .map((group) => ({
+        id: String(group.id ?? group.name ?? ''),
+        name: group.name,
+        rows: group.rows ?? []
+      }))
+    : [{
+      id: String(state.branch || 'cabang'),
+      name: branchName() || state.branch || 'Cabang',
+      rows: data.rows ?? []
+    }];
+}
+
 // ZIP berisi satu JPG per cabang. Isinya meniru sheet cabang pada XLSX:
 // total piutang, piutang > 30 hari, lalu tabel faktur. Cabang tanpa faktur
 // dilewati; cabang panjang dipecah per halaman (nama-1.jpg, nama-2.jpg).
+// Satu .txt per cabang ikut dimasukkan supaya teks reminder tinggal disalin.
 async function exportBranchJpg(reportId, buttonEl) {
   const report = reportById(reportId);
   const data = applyDisplay(state.panel.data, report);
@@ -2096,24 +2155,34 @@ async function exportBranchJpg(reportId, buttonEl) {
   }
 
   try {
-    const groups =
-      data.mode === 'all'
-        ? (data.groups ?? [])
-          .filter((group) => !group.error)
-          .map((group) => ({ name: group.name, rows: group.rows ?? [] }))
-        : [{ name: branchName() || state.branch || 'Cabang', rows: data.rows ?? [] }];
+    const groups = reportGroups(report, data);
 
     const filters = reportFilters(report.id);
-    const files = await buildArBranchImages(report.columns, groups, {
+    const images = await buildArBranchImages(report.columns, groups, {
       asOf: filters.to ? arDateLabel(filters.to) : '',
       onProgress: (done, total) => {
         if (buttonEl) buttonEl.textContent = `Membuat JPG (${done}/${total})...`;
       }
     });
 
-    if (!files.length) {
+    if (!images.length) {
       alert('Tidak ada faktur untuk dibuatkan JPG.');
       return;
+    }
+
+    // Satu teks per cabang, diletakkan tepat setelah halaman JPG cabang itu.
+    const encoder = new TextEncoder();
+    const files = [];
+    const textDone = new Set();
+    for (const image of images) {
+      files.push({ name: image.name, data: image.data });
+      const key = String(image.branchId || image.branch);
+      if (textDone.has(key) || !image.summary) continue;
+      textDone.add(key);
+      files.push({
+        name: arTextFileName(image.summary.branch, image.summary.order, image.summary.padWidth),
+        data: encoder.encode(waReminderText(image.summary))
+      });
     }
 
     if (buttonEl) buttonEl.textContent = 'Mengemas ZIP...';
@@ -2133,6 +2202,414 @@ async function exportBranchJpg(reportId, buttonEl) {
       buttonEl.disabled = false;
       buttonEl.textContent = originalText;
     }
+  }
+}
+
+/* ---------- reminder WhatsApp per cabang ---------- */
+
+// Ringkasan unik per cabang dari halaman JPG yang sudah disiapkan. Halaman
+// kedua dan seterusnya memakai ringkasan yang sama.
+function waSummaries() {
+  const map = new Map();
+  for (const page of waState.pages) {
+    const key = String(page.branchId || page.branch);
+    if (!map.has(key)) {
+      map.set(key, { ...page.summary, key, pageCount: page.pageCount });
+    }
+  }
+  return [...map.values()].sort((left, right) => left.order - right.order);
+}
+
+function waBranchList() {
+  const list = [];
+  const add = (id, name) => {
+    const key = String(id ?? name ?? '').trim();
+    if (!key || list.some((item) => item.id === key)) return;
+    list.push({ id: key, name: String(name || key) });
+  };
+
+  for (const branch of state.branches) add(branch.id, branch.name);
+  for (const group of waState.groups) add(group.id, group.name);
+  for (const contact of waState.contacts.values()) add(contact.branch, contact.name);
+
+  return list;
+}
+
+const waContactOf = (branchId) => waState.contacts.get(String(branchId)) ?? null;
+const waIsSent = (branchId) => waState.sent.has(String(branchId));
+
+function waDraftEntry(branch) {
+  if (!waState.draft) waState.draft = new Map();
+  if (!waState.draft.has(branch.id)) {
+    const saved = waContactOf(branch.id);
+    waState.draft.set(branch.id, {
+      branch: branch.id,
+      name: branch.name,
+      phone: saved?.phone ?? ''
+    });
+  }
+  return waState.draft.get(branch.id);
+}
+
+function waContactStatus(entry) {
+  const raw = String(entry?.phone ?? '').trim();
+  if (!raw) return { label: 'kosong', className: 'wa-contact-status--empty' };
+  if (isValidWaPhone(raw)) return { label: 'siap', className: 'wa-contact-status--ok' };
+  return { label: 'periksa', className: 'wa-contact-status--bad' };
+}
+
+async function loadWaContacts() {
+  waState.contactStatus = 'loading';
+  waState.contactMessage = 'Memuat nomor dari server...';
+  renderWaBody();
+
+  try {
+    const payload = await fetchStoreLeaderWa();
+    if (payload?.available === false) {
+      waState.contactStatus = 'unavailable';
+      waState.contactMessage =
+        'Database server belum tersedia. Nomor bisa diisi sekarang, tetapi baru tersimpan setelah DATABASE_URL aktif.';
+      waState.contacts = new Map();
+    } else {
+      const map = new Map();
+      for (const row of payload?.rows ?? []) {
+        const branch = String(row.branch ?? '').trim();
+        if (!branch) continue;
+        map.set(branch, {
+          branch,
+          name: String(row.name ?? branch),
+          phone: String(row.phone ?? '')
+        });
+      }
+      waState.contacts = map;
+      waState.contactStatus = 'ready';
+      waState.contactMessage = `${map.size} nomor tersimpan di server.`;
+    }
+    // Muat ulang dari server adalah sumber kebenaran; buang ketikan lama.
+    waState.draft = null;
+  } catch (error) {
+    waState.contactStatus = 'error';
+    waState.contactMessage = `${error.message}${error.detail ? ` ${error.detail}` : ''}`;
+  }
+
+  renderWaBody();
+}
+
+async function openWaDialog(reportId) {
+  if (!waDialog || !waBody) return;
+
+  const report = reportById(reportId);
+  const data = report ? applyDisplay(state.panel.data, report) : null;
+  if (!report || !data) {
+    alert('Muat laporan Faktur penjualan belum lunas dulu.');
+    return;
+  }
+
+  const groups = reportGroups(report, data);
+  const filters = reportFilters(report.id);
+  const asOf = filters.to ? arDateLabel(filters.to) : '';
+  const pages = prepareArBranchPages(report.columns, groups, { asOf });
+
+  if (!pages.length) {
+    alert('Tidak ada faktur untuk diingatkan.');
+    return;
+  }
+
+  if (waState.reportId !== report.id || waState.asOf !== asOf) waState.sent.clear();
+  const groupKey = groups.map((group) => String(group.id)).join('|');
+  if (waState.groupKey !== groupKey) waState.sent.clear();
+  waState.reportId = report.id;
+  waState.asOf = asOf;
+  waState.groupKey = groupKey;
+  waState.groups = groups;
+  waState.pages = pages;
+  waState.view = 'send';
+  waState.busy = '';
+  waState.message = '';
+  waState.importSummary = '';
+  waState.importNotes = [];
+  waState.draft = null;
+
+  renderWaBody();
+  if (!waDialog.open) waDialog.showModal();
+  // Muat ulang tiap kali dibuka: admin lain bisa mengubah nomor, dan kegagalan
+  // sebelumnya (mis. server belum siap) layak dicoba lagi.
+  if (waState.contactStatus !== 'loading') await loadWaContacts();
+}
+
+function waSendMarkup() {
+  const summaries = waSummaries();
+  const sentCount = summaries.filter((summary) => waIsSent(summary.key)).length;
+  const asOf = waState.asOf || 'tanpa tanggal';
+
+  const cards = summaries.map((summary) => {
+    const contact = waContactOf(summary.key);
+    const phone = contact?.phone ?? '';
+    const text = waReminderText(summary);
+    const sent = waIsSent(summary.key);
+    const orderLabel = String(summary.order).padStart(summary.padWidth || 2, '0');
+
+    return `<article class="wa-card${sent ? ' wa-card--sent' : ''}" data-branch="${esc(summary.key)}">
+      <div class="wa-card__head">
+        <div class="wa-card__title">
+          <span class="wa-order">${esc(orderLabel)}</span>
+          <span class="wa-branch">${esc(summary.branch)}</span>
+          <span class="wa-phone${phone ? '' : ' wa-phone--empty'}">${
+            phone ? esc(formatWaPhone(phone)) : 'Nomor belum diisi'
+          }</span>
+        </div>
+        <label class="wa-check">
+          <input type="checkbox" data-wa-sent data-branch="${esc(summary.key)}"${
+            sent ? ' checked' : ''
+          }>
+          <span>Terkirim</span>
+        </label>
+      </div>
+      <details class="wa-details">
+        <summary>Lihat teks reminder</summary>
+        <pre class="wa-text">${esc(text)}</pre>
+      </details>
+      <div class="wa-actions">
+        <button type="button" class="btn btn--quiet btn--small" data-action="wa-copy" data-branch="${esc(
+          summary.key
+        )}">Salin Teks</button>
+        ${phone
+          ? `<a class="btn btn--quiet btn--small" href="${esc(waLink(phone, text))}" target="_blank" rel="noopener">Buka WhatsApp</a>`
+          : '<button type="button" class="btn btn--quiet btn--small" disabled title="Isi nomor lewat Atur Nomor">Buka WhatsApp</button>'
+        }
+        <button type="button" class="btn btn--quiet btn--small" data-action="wa-download" data-branch="${esc(
+          summary.key
+        )}">Unduh JPG</button>
+      </div>
+    </article>`;
+  }).join('');
+
+  return `<div class="wa-summary">
+      <p class="wa-kicker">Reminder piutang · ${esc(asOf)}</p>
+      <p class="wa-progress"><strong>${sentCount}/${summaries.length}</strong> cabang ditandai terkirim</p>
+      <p class="wa-hint">Buka WhatsApp, lampirkan JPG cabang lewat tombol unduh, lalu kirim manual. Tidak ada bot yang mengirim otomatis.</p>
+    </div>
+    <div class="wa-list">${cards}</div>`;
+}
+
+function waContactsMarkup() {
+  const branches = waBranchList();
+  const rows = branches.map((branch) => {
+    const entry = waDraftEntry(branch);
+    const status = waContactStatus(entry);
+    return `<label class="wa-contact-row">
+      <span class="wa-contact-name">${esc(branch.name)}</span>
+      <input class="wa-contact-input" type="tel" inputmode="tel" autocomplete="off"
+        data-wa-phone data-branch="${esc(branch.id)}" data-name="${esc(branch.name)}"
+        value="${esc(entry.phone)}" placeholder="08xx / 628xx">
+      <span class="wa-contact-status ${status.className}">${esc(status.label)}</span>
+    </label>`;
+  }).join('');
+
+  const notes = waState.importNotes.length
+    ? `<ul class="wa-notes">${waState.importNotes.map((note) => `<li>${esc(note)}</li>`).join('')}</ul>`
+    : '';
+  const importSummary = waState.importSummary
+    ? `<p class="wa-import-summary">${esc(waState.importSummary)}</p>`
+    : '';
+  const status = waState.contactMessage
+    ? `<p class="wa-server-note">${esc(waState.contactMessage)}</p>`
+    : '';
+
+  return `<div class="wa-summary">
+      <p class="wa-kicker">Nomor Store Leader</p>
+      <p class="wa-hint">Nomor disimpan di server Neon supaya semua perangkat admin memakai daftar yang sama. Kosongkan kolom untuk menghapus nomor cabang itu.</p>
+    </div>
+    <div class="wa-import">
+      <label class="btn btn--quiet btn--small wa-file">Impor dari Kontak (.vcf)
+        <input type="file" id="wa-vcf-input" accept=".vcf,text/vcard,text/x-vcard">
+      </label>
+      <span class="wa-muted">File dibaca di browser. Hanya nama kontak <strong>SL …</strong> yang dicocokkan; isi kontak tidak diunggah.</span>
+    </div>
+    ${importSummary}${notes}${status}
+    <div class="wa-contact-list">${rows}</div>
+    <div class="wa-actions">
+      <button type="button" class="btn" data-action="wa-save"${waState.busy === 'save' ? ' disabled' : ''}>${
+        waState.busy === 'save' ? 'Menyimpan...' : 'Simpan ke Server'
+      }</button>
+      <span class="wa-muted">${branches.length} cabang</span>
+    </div>`;
+}
+
+function renderWaBody() {
+  if (!waBody) return;
+  const summaries = waSummaries();
+  const contactsView = waState.view === 'contacts';
+  const message = waState.message
+    ? `<p class="wa-alert" role="status">${esc(waState.message)}</p>`
+    : '';
+
+  waBody.innerHTML = `<div class="wa-toolbar">
+      <button type="button" class="btn btn--quiet btn--small" data-action="${
+        contactsView ? 'wa-view-send' : 'wa-view-contacts'
+      }">${contactsView ? 'Kembali ke daftar kirim' : 'Atur Nomor'}</button>
+      <button type="button" class="btn btn--quiet btn--small" data-action="wa-export-all">Unduh semua JPG + TXT</button>
+    </div>
+    ${message}
+    ${contactsView ? waContactsMarkup() : waSendMarkup()}`;
+
+  // Tombol simpan dinonaktifkan saat proses; isi lain tetap bisa dibaca.
+  if (!contactsView && !summaries.length) {
+    waBody.innerHTML = '<p class="panel__text">Tidak ada faktur untuk diingatkan.</p>';
+  }
+}
+
+async function copyWaText(branchId, buttonEl) {
+  const summary = waSummaries().find((item) => item.key === String(branchId));
+  if (!summary) return;
+  const text = waReminderText(summary);
+
+  try {
+    await navigator.clipboard.writeText(text);
+    flashButton(buttonEl, 'Tersalin');
+    return;
+  } catch {
+    // Clipboard API bisa diblokir; jatuh ke textarea sementara.
+  }
+
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.opacity = '0';
+  document.body.appendChild(area);
+  try {
+    area.select();
+    document.execCommand('copy');
+    flashButton(buttonEl, 'Tersalin');
+  } catch {
+    alert('Teks tidak bisa disalin otomatis. Buka "Lihat teks reminder" lalu salin manual.');
+  } finally {
+    document.body.removeChild(area);
+  }
+}
+
+async function downloadWaBranch(branchId, buttonEl) {
+  const report = reportById(waState.reportId);
+  const group = waState.groups.find((item) => String(item.id) === String(branchId));
+  if (!report || !group) return;
+
+  const originalText = buttonEl ? buttonEl.textContent : 'Unduh JPG';
+  if (buttonEl) {
+    buttonEl.disabled = true;
+    buttonEl.textContent = 'Menyiapkan...';
+  }
+
+  try {
+    const images = await buildArBranchImages(report.columns, [group], { asOf: waState.asOf });
+    if (!images.length) {
+      alert('Cabang ini tidak punya faktur.');
+      return;
+    }
+
+    if (images.length === 1) {
+      downloadBlob(new Blob([images[0].data], { type: 'image/jpeg' }), images[0].name);
+      return;
+    }
+
+    const summary = images[0].summary;
+    const textName = arTextFileName(summary.branch, summary.order, summary.padWidth);
+    const zip = buildZip([
+      ...images.map((image) => ({ name: image.name, data: image.data })),
+      { name: textName, data: new TextEncoder().encode(waReminderText(summary)) }
+    ]);
+    downloadBlob(
+      new Blob([zip], { type: 'application/zip' }),
+      `${textName.replace(/\.txt$/, '')}.zip`
+    );
+  } catch (error) {
+    alert(`Gagal membuat JPG: ${error.message}`);
+  } finally {
+    if (buttonEl) {
+      buttonEl.disabled = false;
+      buttonEl.textContent = originalText;
+    }
+  }
+}
+
+async function saveWaContacts() {
+  const branches = waBranchList();
+  const rows = [];
+  const invalid = [];
+
+  for (const branch of branches) {
+    const entry = waState.draft?.get(branch.id);
+    const raw = String(entry?.phone ?? waContactOf(branch.id)?.phone ?? '').trim();
+    if (!raw) continue;
+    const phone = normalizeWaPhone(raw);
+    if (!isValidWaPhone(phone)) {
+      invalid.push(`${branch.name} (${raw})`);
+      continue;
+    }
+    rows.push({ branch: branch.id, name: branch.name, phone });
+  }
+
+  if (invalid.length) {
+    waState.message = `Nomor belum valid: ${invalid.join(', ')}. Perbaiki dulu sebelum disimpan.`;
+    renderWaBody();
+    return;
+  }
+  if (!rows.length) {
+    waState.message = 'Isi minimal satu nomor sebelum disimpan.';
+    renderWaBody();
+    return;
+  }
+
+  waState.busy = 'save';
+  waState.message = '';
+  renderWaBody();
+
+  try {
+    const payload = await saveStoreLeaderWa(rows);
+    const map = new Map();
+    for (const row of payload?.rows ?? []) {
+      const branch = String(row.branch ?? '').trim();
+      if (!branch) continue;
+      map.set(branch, { branch, name: String(row.name ?? branch), phone: String(row.phone ?? '') });
+    }
+    waState.contacts = map;
+    waState.contactStatus = 'ready';
+    waState.contactMessage = `${map.size} nomor tersimpan di server.`;
+    waState.draft = null;
+    waState.message = `Tersimpan: ${map.size} nomor Store Leader.`;
+  } catch (error) {
+    waState.message = `${error.message}${error.detail ? ` ${error.detail}` : ''}`;
+  } finally {
+    waState.busy = '';
+    renderWaBody();
+  }
+}
+
+async function importWaContactsFile(input) {
+  const file = input?.files?.[0];
+  if (!file) return;
+
+  try {
+    const contacts = parseVcf(await file.text());
+    const branches = waBranchList().map((branch) => ({ id: branch.id, name: branch.name }));
+    const { rows, notes } = matchVcfContacts(contacts, branches);
+
+    waState.draft = new Map(
+      rows.map((row) => [row.branch, { branch: row.branch, name: row.name, phone: row.phone }])
+    );
+    const filled = rows.filter((row) => row.phone).length;
+    const partial = rows.filter((row) => row.status === 'sebagian').length;
+    waState.importSummary = `${filled} dari ${branches.length} cabang terisi dari ${contacts.length} kontak${
+      partial ? ` · ${partial} cocok sebagian, periksa lagi` : ''
+    }.`;
+    waState.importNotes = notes;
+    waState.message = '';
+    renderWaBody();
+  } catch (error) {
+    waState.message = `Gagal membaca file kontak: ${error.message}`;
+    renderWaBody();
+  } finally {
+    input.value = '';
   }
 }
 
@@ -2526,6 +3003,18 @@ document.addEventListener('click', (event) => {
   }
   if (action === 'export-detailed' || action === 'export-plain') exportReport(trigger.dataset.report, trigger);
   if (action === 'export-jpg') exportBranchJpg(trigger.dataset.report, trigger);
+  if (action === 'open-wa') openWaDialog(trigger.dataset.report);
+  if (action === 'close-wa') waDialog?.close();
+  if (action === 'wa-view-send' || action === 'wa-view-contacts') {
+    waState.view = action === 'wa-view-contacts' ? 'contacts' : 'send';
+    waState.message = '';
+    renderWaBody();
+  }
+  if (action === 'wa-copy') copyWaText(trigger.dataset.branch, trigger);
+  if (action === 'wa-export-all') exportBranchJpg(waState.reportId, trigger);
+  if (action === 'wa-download') downloadWaBranch(trigger.dataset.branch, trigger);
+  if (action === 'wa-save') saveWaContacts();
+  if (action === 'wa-refresh') loadWaContacts();
   if (action === 'daily-select-all' || action === 'daily-clear') {
     const form = trigger.closest('form.filters');
     if (form) {
@@ -2691,6 +3180,45 @@ invoiceDialog?.addEventListener('click', (event) => {
 
 invoiceDialog?.addEventListener('close', () => {
   invoiceRequestId += 1;
+});
+
+waDialog?.addEventListener('click', (event) => {
+  if (event.target === waDialog) waDialog.close();
+});
+
+waDialog?.addEventListener('close', () => {
+  waState.busy = '';
+  waState.message = '';
+});
+
+// Ketikan nomor disimpan di draft (belum ke server) supaya status per baris
+// langsung berubah tanpa menggambar ulang seluruh daftar.
+waBody?.addEventListener('input', (event) => {
+  const input = event.target.closest?.('[data-wa-phone]');
+  if (!input) return;
+  const entry = waDraftEntry({ id: input.dataset.branch, name: input.dataset.name });
+  entry.phone = input.value;
+  const status = waContactStatus(entry);
+  const badge = input.closest('.wa-contact-row')?.querySelector('.wa-contact-status');
+  if (badge) {
+    badge.textContent = status.label;
+    badge.className = `wa-contact-status ${status.className}`;
+  }
+});
+
+waBody?.addEventListener('change', (event) => {
+  const sentInput = event.target.closest?.('input[data-wa-sent]');
+  if (sentInput) {
+    const branchId = String(sentInput.dataset.branch ?? '');
+    if (sentInput.checked) waState.sent.add(branchId);
+    else waState.sent.delete(branchId);
+    sentInput.closest('.wa-card')?.classList.toggle('wa-card--sent', sentInput.checked);
+    const progress = waBody?.querySelector('.wa-progress strong');
+    if (progress) progress.textContent = `${waState.sent.size}/${waSummaries().length}`;
+    return;
+  }
+
+  if (event.target?.id === 'wa-vcf-input') importWaContactsFile(event.target);
 });
 
 window.addEventListener('hashchange', render);

@@ -212,6 +212,12 @@ export async function buildArBranchImages(columns, groups, options = {}) {
     const blob = await canvasToBlob(canvas, 'image/jpeg', 0.86);
     files.push({
       name: pages[index].fileName,
+      branch: pages[index].branch,
+      branchId: pages[index].branchId,
+      branchOrder: pages[index].branchOrder,
+      summary: pages[index].summary,
+      pageNumber: pages[index].pageNumber,
+      pageCount: pages[index].pageCount,
       data: new Uint8Array(await blob.arrayBuffer())
     });
     canvas.width = 0;

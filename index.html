@@ -38,6 +38,7 @@
 <link rel="stylesheet" href="css/purchase.css">
 <link rel="stylesheet" href="css/gross-profit.css">
 <link rel="stylesheet" href="css/sales-return.css">
+<link rel="stylesheet" href="css/wa-send.css">
 <link rel="stylesheet" href="css/vendors.css">
 <link rel="stylesheet" href="css/bagi-hasil.css">
 <link rel="stylesheet" href="css/bulk-transfer.css">
@@ -89,6 +90,14 @@
     <button type="button" class="dialog__close" data-action="close-invoice" aria-label="Tutup dialog">Tutup</button>
   </div>
   <div class="dialog__body" id="invoice-body"></div>
+</dialog>
+
+<dialog id="wa-dialog" class="dialog dialog--wa" aria-labelledby="wa-title">
+  <div class="dialog__head">
+    <h2 id="wa-title" class="dialog__title">Kirim reminder WA</h2>
+    <button type="button" class="dialog__close" data-action="close-wa" aria-label="Tutup dialog">Tutup</button>
+  </div>
+  <div class="dialog__body" id="wa-body"></div>
 </dialog>
 
 <script src="vendor/jspdf.umd.min.js"></script>

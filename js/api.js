@@ -61,7 +61,11 @@ async function readError(response) {
     // balasan bukan JSON, pakai keterangan HTTP di atas
   }
 
-  if (response.status === 503) message = 'Cabang ini belum siap di server.';
+  if (response.status === 503) {
+    message = code === 'DATABASE_UNAVAILABLE'
+      ? 'Penyimpanan server belum tersedia.'
+      : 'Cabang ini belum siap di server.';
+  }
   if (response.status === 501) message = 'Laporan ini belum punya pemetaan data.';
   if (code === 'CACHE_REQUIRED') message = 'Rekap barang belum bisa dihitung di server ini.';
 
@@ -358,6 +362,39 @@ export async function importJournal(payload, action = 'journal-preview') {
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ ...payload, action }),
     signal: AbortSignal.timeout(90_000)
+  });
+
+  if (!response.ok) throw await readError(response);
+  return response.json();
+}
+
+// Nomor Store Leader WhatsApp disimpan di Neon. GET mengembalikan daftar,
+// POST mengganti seluruh daftar (baris tanpa nomor otomatis terhapus).
+export async function fetchStoreLeaderWa() {
+  if (!connection.configured || !connection.baseUrl) {
+    throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi server belum aktif.', 'Isi connection.baseUrl di js/api.js.');
+  }
+
+  const response = await fetch(`${connection.baseUrl}/store-leader-wa`, {
+    headers: { Accept: 'application/json' },
+    cache: 'no-store',
+    signal: AbortSignal.timeout(30_000)
+  });
+
+  if (!response.ok) throw await readError(response);
+  return response.json();
+}
+
+export async function saveStoreLeaderWa(rows) {
+  if (!connection.configured || !connection.baseUrl) {
+    throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi server belum aktif.', 'Isi connection.baseUrl di js/api.js.');
+  }
+
+  const response = await fetch(`${connection.baseUrl}/store-leader-wa`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ rows }),
+    signal: AbortSignal.timeout(45_000)
   });
 
   if (!response.ok) throw await readError(response);

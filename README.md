@@ -81,8 +81,11 @@ npx vercel dev
 | `lib/technician-field.js` | Deteksi field teknisi per cabang, simpan ke `technician_field_map` di Neon, dan baca ulang di pemakaian berikutnya |
 | `lib/xlsx.js` | Generator XLSX minimal tanpa dependensi: multi-sheet, header berwarna, border, angka |
 | `lib/ar-export.js` | Penyusun workbook AR: sheet Dashboard AR + satu sheet per cabang |
-| `lib/ar-image.js` | Logika murni gambar AR per cabang: paginasi 32 baris, ringkasan, format sel, nama berkas |
+| `lib/ar-image.js` | Logika murni gambar AR per cabang: paginasi 32 baris, ringkasan, format sel, nama berkas JPG/TXT |
 | `js/ar-image.js` | Renderer Canvas 2D ke JPG per cabang, putih-hitam flat, latar putih, skala 2× |
+| `lib/ar-wa.js` | Logika murni reminder WhatsApp: normalisasi nomor Indonesia, teks per cabang, tautan wa.me, parser vCard, pencocokan kontak `SL` ke cabang |
+| `lib/store-leader-wa.js` | Simpan/baca nomor WhatsApp Store Leader per cabang di Neon (`store_leader_wa`) |
+| `css/wa-send.css` | Gaya modal Kirim WA: daftar cabang, teks reminder, editor nomor |
 | `lib/invoice-export.js` | Workbook Faktur Penjualan + rincian item, satu sheet per cabang |
 | `lib/purchase.js` | Tarik daftar faktur pembelian, detail item per faktur (termasuk muat ulang per id), dan peta kategori barang per cabang |
 | `lib/purchase-export.js` | Workbook Faktur Pembelian format file Accurate: sheet `Database`, shared strings, lebar kolom tetap, tanggal dd mmm yyyy, autofilter, ZIP DEFLATE |
@@ -100,7 +103,7 @@ npx vercel dev
 | `lib/db.js` | Klien Neon/Vercel Postgres (`DATABASE_URL`) untuk cache hasil sync |
 | `lib/sync.js` | Backfill per rentang, rekonsiliasi outstanding, dan penarikan rincian item ke cache |
 | `lib/cache.js` | Baca cache Faktur penjualan, termasuk fallback ke live |
-| `db/schema.sql` | Skema tabel `invoices`, `invoice_items`, `daily_cash`, `coa_accounts`, `coa_roles`, `sync_state`, `sync_runs`, `technician_field_map` |
+| `db/schema.sql` | Skema tabel `invoices`, `invoice_items`, `daily_cash`, `coa_accounts`, `coa_roles`, `sync_state`, `sync_runs`, `technician_field_map`, `bagi_hasil_tarif`, `store_leader_wa` |
 | `api/sync.js` | `POST /api/sync`, endpoint tulis cache dengan proteksi `SYNC_SECRET` |
 | `api/autosync.js` | `POST /api/autosync`, sinkron ringan saat Faktur penjualan dimuat untuk cabang terpilih (sesi login, kunci 5 menit per cabang) |
 | `scripts/sync-backfill.mjs` | Backfill dan sync dari terminal tanpa batas durasi serverless |
@@ -114,6 +117,7 @@ npx vercel dev
 | `scripts/test-audit.mjs` | Tes logika Audit Mutasi BSI, nominal salin, dan ekspor DOCX (`node --test scripts/test-audit.mjs`) |
 | `scripts/test-ar-export.mjs` | Tes rumus dashboard AR/AP, nilai cache, dan label tanggal tarik |
 | `scripts/test-ar-image.mjs` | Tes paginasi JPG per cabang, ringkasan, slug nama berkas, dan format sel |
+| `scripts/test-ar-wa.mjs` | Tes normalisasi nomor WA, teks reminder, parser vCard, pencocokan kontak SL, dan validasi nomor Store Leader |
 | `scripts/test-journal.mjs` | Tes logika jurnal, parser statement, dan export (`node --test scripts/test-journal.mjs`) |
 | `scripts/test-purchase.mjs` | Tes pemetaan kolom, serial tanggal, nama file, dan workbook Faktur Pembelian |
 | `scripts/test-mflash-care.mjs` | Tes pemetaan cabang ke rekening OPS, 3 baris MFLASH CARE, dan format TXT |
@@ -830,10 +834,43 @@ membungkusnya dalam satu ZIP:
   dipad dua digit agar urutan tetap benar sampai cabang kesepuluh.
 - ZIP memakai `buildZip` dari `lib/xlsx.js` (store-only, karena JPEG sudah
   terkompresi). Mode satu cabang tetap menghasilkan ZIP berisi satu JPG.
+- Satu berkas **`.txt` per cabang** ikut dimasukkan (`01-klender.txt`) berisi
+  teks reminder siap salin untuk WhatsApp.
 - Gambar dirender `js/ar-image.js` dengan Canvas 2D skala 2× dan latar selalu
   putih, jadi tidak mengikuti tema terang/gelap dashboard. Paginasi, ringkasan,
   dan format sel murni ada di `lib/ar-image.js` sehingga bisa diuji di Node.
 - Berkas yang diunduh: `faktur-belum-lunas_jpg_<cabang>_<tanggal>.zip`.
+
+## Reminder WhatsApp per cabang
+
+Tombol **Kirim WA** di laporan **Faktur penjualan belum lunas** membuka modal
+berisi cabang yang punya faktur, urut seperti nomor berkas. Untuk tiap cabang
+tersedia **Salin Teks**, **Buka WhatsApp** (`wa.me` dengan teks sudah terisi),
+**Unduh JPG** cabang itu, dan centang **Terkirim** sebagai progres sesi.
+
+Alurnya sengaja **semi-otomatis dan aman**: WhatsApp Business Web tidak punya
+API resmi untuk kirim massal, jadi modal ini tidak memakai bot atau auto-send.
+Admin tetap menekan kirim dan melampirkan JPG sendiri. Tautan `wa.me` hanya
+membuka percakapan; lampiran tidak bisa diisi otomatis oleh WhatsApp Web.
+
+- **Nomor Store Leader disimpan di server (Neon)**, bukan `localStorage`, di
+  tabel `store_leader_wa` (kunci id cabang, nomor dinormalisasi `62…`). Endpoint
+  `GET/POST /api/store-leader-wa` digabung ke `api/session.js` lewat rewrite
+  `vercel.json`, jadi tidak menambah Serverless Function, dan hanya admin yang
+  bisa membuka.
+- **Atur Nomor** menampilkan seluruh cabang dengan kolom nomor. Isi manual atau
+  klik **Impor dari Kontak (.vcf)** hasil ekspor kontak HP. File dibaca lokal di
+  browser; hanya kontak berawalan `SL` yang dicocokkan ke nama cabang, lalu
+  muncul pratinjau status *cocok*, *sebagian*, atau *kosong*. Nomor yang belum
+  yakin tidak dipilih otomatis dan bisa diperbaiki manual sebelum **Simpan ke
+  Server**.
+- **Sapaan tanpa nama pribadi**: selalu `Halo Store Leader {cabang}`, jadi tetap
+  benar walau leader berganti. Teks memuat total piutang dan piutang > 30 hari
+  dari ringkasan yang sama dengan JPG.
+- Cabang tanpa nomor menampilkan tombol **Buka WhatsApp** nonaktif dengan
+  petunjuk ke **Atur Nomor**.
+- Tanpa `DATABASE_URL`, dialog tetap bisa dipakai untuk melihat teks, tetapi
+  nomor belum bisa disimpan dan server menjawab 503 dengan keterangan jelas.
 
 ## Rincian faktur
 

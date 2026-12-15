@@ -138,3 +138,14 @@ create table if not exists bagi_hasil_tarif (
   updated_at timestamptz not null default now(),
   updated_by text
 );
+
+-- Nomor WhatsApp Store Leader per cabang untuk reminder piutang. Kunci adalah
+-- id cabang dari ACCURATE_BRANCHES; nomor sudah dinormalisasi 62….
+-- Dibuat juga otomatis oleh lib/store-leader-wa.js saat pertama dipakai.
+create table if not exists store_leader_wa (
+  branch text primary key,
+  branch_name text not null,
+  phone text not null,
+  updated_at timestamptz not null default now(),
+  updated_by text
+);

@@ -52,8 +52,10 @@ async function getApiHandlers() {
         '/api/login': login,
         '/api/logout': session,
         '/api/session': session,
-        // Rewrite vercel.json: tarif khusus Bagi Hasil memakai handler sesi.
-        '/api/bagi-hasil-tarif': session
+        // Rewrite vercel.json: tarif khusus Bagi Hasil dan nomor Store Leader
+        // WhatsApp memakai handler sesi.
+        '/api/bagi-hasil-tarif': session,
+        '/api/store-leader-wa': session
       };
     } catch (err) {
       console.warn('Handler API belum aktif:', err.message);
@@ -151,7 +153,7 @@ createServer(async (req, res) => {
       }
     };
     try {
-      await handler({ method: req.method, query, headers: req.headers, body }, fakeRes);
+      await handler({ method: req.method, url: req.url, query, headers: req.headers, body }, fakeRes);
     } catch (err) {
       res.statusCode = 500;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
