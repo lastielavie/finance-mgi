@@ -40,7 +40,8 @@ test('cabang tanpa faktur dilewati dan ringkasan memakai piutang cabang itu', ()
   assert.equal(pages.length, 1);
   const [page] = pages;
   assert.equal(page.branch, 'MFlash Ceger');
-  assert.equal(page.fileName, 'mflash-ceger.jpg');
+  assert.equal(page.fileName, '01-mflash-ceger.jpg');
+  assert.equal(page.branchOrder, 1);
   assert.equal(page.title, 'AR per tanggal 14/12/2026');
   assert.equal(page.subtitle, 'MFlash Ceger');
   assert.equal(page.totalRows, 2);
@@ -72,7 +73,7 @@ test('cabang panjang dipecah dengan header berulang dan nama berkas bernomor', (
   assert.equal(pages.length, 2);
   assert.equal(pages[0].rows.length, AR_IMAGE_ROWS_PER_PAGE);
   assert.equal(pages[1].rows.length, 1);
-  assert.deepEqual(pages.map((page) => page.fileName), ['mflash-ceger-1.jpg', 'mflash-ceger-2.jpg']);
+  assert.deepEqual(pages.map((page) => page.fileName), ['01-mflash-ceger-1.jpg', '01-mflash-ceger-2.jpg']);
   assert.deepEqual(pages.map((page) => page.pageCount), [2, 2]);
   assert.deepEqual(pages[0].headers, columns);
   assert.deepEqual(pages[1].headers, columns);
@@ -95,15 +96,34 @@ test('nama cabang dijadikan slug yang aman untuk berkas', () => {
   assert.equal(arBranchSlug(''), '');
   assert.equal(arImageFileName('', 1, 1), 'cabang.jpg');
   assert.equal(arImageFileName('', 2, 3), 'cabang-2.jpg');
+  assert.equal(arImageFileName('Klender', 1, 1, 1, 2), '01-klender.jpg');
+  assert.equal(arImageFileName('Klender', 2, 3, 10, 2), '10-klender-2.jpg');
 });
 
-test('nama berkas tetap unik walau dua cabang punya slug sama', () => {
+test('nomor urut mengikuti urutan cabang, cabang kosong dilewati', () => {
   const pages = prepareArBranchPages(columns, [
-    { name: 'MFlash Ceger', rows: cegerRows },
-    { name: 'mflash  ceger', rows: cegerRows }
+    { name: 'Klender', rows: [] },
+    { name: 'Bintara', rows: cegerRows },
+    { name: 'Ceger', rows: cegerRows }
   ]);
 
-  assert.deepEqual(pages.map((page) => page.fileName), ['mflash-ceger.jpg', 'mflash-ceger-2.jpg']);
+  assert.deepEqual(pages.map((page) => page.fileName), [
+    '01-bintara.jpg',
+    '02-ceger.jpg'
+  ]);
+  assert.deepEqual(pages.map((page) => page.branchOrder), [1, 2]);
+});
+
+test('nomor dua digit menjaga urutan saat cabang sepuluh atau lebih', () => {
+  const branches = Array.from({ length: 10 }, (_, index) => ({
+    name: `Cabang ${index + 1}`,
+    rows: cegerRows
+  }));
+  const pages = prepareArBranchPages(columns, branches);
+
+  assert.equal(pages.length, 10);
+  assert.equal(pages[0].fileName, '01-cabang-1.jpg');
+  assert.equal(pages[9].fileName, '10-cabang-10.jpg');
 });
 
 test('lebar kolom proporsional dan totalnya 1', () => {

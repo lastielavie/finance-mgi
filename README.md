@@ -82,7 +82,7 @@ npx vercel dev
 | `lib/xlsx.js` | Generator XLSX minimal tanpa dependensi: multi-sheet, header berwarna, border, angka |
 | `lib/ar-export.js` | Penyusun workbook AR: sheet Dashboard AR + satu sheet per cabang |
 | `lib/ar-image.js` | Logika murni gambar AR per cabang: paginasi 32 baris, ringkasan, format sel, nama berkas |
-| `js/ar-image.js` | Renderer Canvas 2D ke JPG per cabang, latar putih, skala 2× |
+| `js/ar-image.js` | Renderer Canvas 2D ke JPG per cabang, tema hijau, latar putih, skala 2× |
 | `lib/invoice-export.js` | Workbook Faktur Penjualan + rincian item, satu sheet per cabang |
 | `lib/purchase.js` | Tarik daftar faktur pembelian, detail item per faktur (termasuk muat ulang per id), dan peta kategori barang per cabang |
 | `lib/purchase-export.js` | Workbook Faktur Pembelian format file Accurate: sheet `Database`, shared strings, lebar kolom tetap, tanggal dd mmm yyyy, autofilter, ZIP DEFLATE |
@@ -815,16 +815,19 @@ Hanya di laporan **Faktur penjualan belum lunas**. Tombol **Unduh JPG per
 Cabang** di samping **Unduh XLSX** membuat satu JPG per cabang lalu
 membungkusnya dalam satu ZIP:
 
-- Isi tiap JPG meniru sheet cabang pada XLSX: banner **`AR per tanggal
-  DD/MM/YYYY`** (tanggal tarik H+1), nama cabang, kartu **Total Piutang** dan
-  **Total Piutang > 30 hari**, header kolom laporan, lalu baris faktur.
+- Isi tiap JPG meniru sheet cabang pada XLSX dengan **tema hijau**: banner
+  hijau tua, header tabel hijau muda, dan kartu ringkasan hijau kalem. Banner
+  **`AR per tanggal DD/MM/YYYY`** memakai tanggal tarik H+1, diikuti nama
+  cabang, kartu **Total Piutang** dan **Total Piutang > 30 hari**, header kolom
+  laporan, lalu baris faktur.
 - Baris dengan umur >30 hari diberi latar pink dan angka umur merah, sama
   seperti sorotan di Excel.
 - Cabang tanpa faktur dilewati. Cabang dengan lebih dari **32 baris** dipecah
-  per halaman — `mflash-ceger-1.jpg`, `mflash-ceger-2.jpg`, dst. — dan header
+  per halaman — `01-klender-1.jpg`, `01-klender-2.jpg`, dst. — dan header
   tabel diulang di setiap halaman.
-- Nama cabang dijadikan slug huruf kecil (`MFlash Ceger` → `mflash-ceger.jpg`)
-  dan dibuat unik bila dua cabang punya nama sama.
+- Nama berkas diawali nomor urut cabang mengikuti urutan daftar cabang
+  (`Klender` pertama → `01-klender.jpg`, `02-bintara.jpg`, dst.). Nomor
+  dipad dua digit agar urutan tetap benar sampai cabang kesepuluh.
 - ZIP memakai `buildZip` dari `lib/xlsx.js` (store-only, karena JPEG sudah
   terkompresi). Mode satu cabang tetap menghasilkan ZIP berisi satu JPG.
 - Gambar dirender `js/ar-image.js` dengan Canvas 2D skala 2× dan latar selalu

@@ -27,10 +27,14 @@ const TABLE_TOP = TOP + BANNER_H + GAP_TITLE + SUBTITLE_H + GAP_SUBTITLE + META_
 const ROWS_TOP = TABLE_TOP + HEADER_H;
 const CONTENT_WIDTH = WIDTH - PADDING * 2;
 
-const INK = '#0a0a0a';
-const MUTED = '#737373';
-const LINE = '#ededed';
-const HEADER_BG = '#f5f5f5';
+const INK = '#0f2a1e';
+const MUTED = '#64806f';
+const LINE = '#e2eee7';
+const HEADER_BG = '#edf7f1';
+const HEADER_INK = '#166534';
+const BANNER = '#0f3d2e';
+const META_BG = '#f7fcf9';
+const META_BORDER = '#d9ebe0';
 const WARNING = '#b42318';
 const WARNING_BG = '#fff5f5';
 
@@ -49,9 +53,9 @@ function card(ctx, x, y, width, height) {
   ctx.beginPath();
   if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, width, height, 8);
   else ctx.rect(x, y, width, height);
-  ctx.fillStyle = '#fafafa';
+  ctx.fillStyle = META_BG;
   ctx.fill();
-  ctx.strokeStyle = '#e5e5e5';
+  ctx.strokeStyle = META_BORDER;
   ctx.lineWidth = 1;
   ctx.stroke();
 }
@@ -67,7 +71,7 @@ function drawPage(canvas, page) {
   ctx.fillRect(0, 0, WIDTH, height);
 
   // Banner judul.
-  ctx.fillStyle = INK;
+  ctx.fillStyle = BANNER;
   ctx.fillRect(0, TOP, WIDTH, BANNER_H);
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'left';
@@ -107,7 +111,7 @@ function drawPage(canvas, page) {
   // Header tabel.
   ctx.fillStyle = HEADER_BG;
   ctx.fillRect(PADDING, TABLE_TOP, CONTENT_WIDTH, HEADER_H);
-  ctx.fillStyle = '#525252';
+  ctx.fillStyle = HEADER_INK;
   ctx.font = `700 10px ${FONT}`;
 
   const offsets = [];
@@ -146,7 +150,7 @@ function drawPage(canvas, page) {
       const warn = row.over30 && isAgeHeader(header);
       ctx.textAlign = right ? 'right' : 'left';
       ctx.font = `${warn ? 700 : 500} 12.5px ${FONT}`;
-      ctx.fillStyle = warn ? WARNING : '#171717';
+      ctx.fillStyle = warn ? WARNING : INK;
       const x = right
         ? PADDING + offsets[index] + columnWidth - 10
         : PADDING + offsets[index] + 10;
