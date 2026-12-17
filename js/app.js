@@ -304,10 +304,14 @@ function recapDayDetailMarkup(key, day) {
   </tr>`;
 }
 
-const rowMatches = (row, needle, columnCount) => {
-  if (!needle) return true;
+// Pencarian tampilan: beberapa kata kunci boleh dipisah ";" dan baris
+// cocok bila salah satu kata muncul di baris itu. Tanpa ";" perilakunya
+// sama seperti satu kata biasa.
+const rowMatches = (row, needles, columnCount) => {
+  if (!needles?.length) return true;
   const text = Array.isArray(row) ? row.slice(0, columnCount).join(' ') : Object.values(row ?? {}).join(' ');
-  return String(text).toLowerCase().includes(needle);
+  const haystack = String(text).toLowerCase();
+  return needles.some((needle) => haystack.includes(needle));
 };
 
 // Filter tampilan (dropdown cabang + pencarian) hanya menyaring data yang sudah
@@ -317,7 +321,10 @@ function applyDisplay(data, report) {
   if (!report?.branchPicker || !data) return data;
 
   const { q, view } = reportFilters(report.id);
-  const needle = String(q ?? '').trim().toLowerCase();
+  const needles = String(q ?? '')
+    .split(';')
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean);
   const recap = activeRecap(report);
   const numberIndex = report.columns.findIndex((column) => column.toLowerCase().includes('nomor'));
   const numberSets = recap
@@ -325,7 +332,7 @@ function applyDisplay(data, report) {
     : null;
 
   const keep = (row, branchId) => {
-    if (!rowMatches(row, needle, report.columns.length)) return false;
+    if (!rowMatches(row, needles, report.columns.length)) return false;
     if (!numberSets) return true;
 
     const numbers = numberSets.get(branchId);
@@ -721,7 +728,7 @@ function displayControlsMarkup(report) {
     : `<label class="visually-hidden" for="row-search">Cari pada hasil</label>
     <input class="field__input filters__search" id="row-search" name="q" type="search" value="${esc(
       q
-    )}" placeholder="Cari nomor, ${partyLabel}, status" autocomplete="off" spellcheck="false">`;
+    )}" placeholder="Cari nomor, ${partyLabel}, status — banyak kata: pisahkan ;" autocomplete="off" spellcheck="false">`;
 
   return `<div class="filters__view">
     <label class="visually-hidden" for="view-branch">Cabang yang ditampilkan</label>
