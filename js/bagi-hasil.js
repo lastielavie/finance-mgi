@@ -222,10 +222,14 @@ async function loadRekeningDariServer() {
         ? new Date(data.updatedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
         : '';
       setRekeningStatus(`Sinkron dari Neon${jam ? ` • ${jam}` : ''}`);
+      renderRekening();
     } else {
-      setRekeningStatus('Belum ada data di server — memakai data bawaan. Klik Simpan ke Server untuk menyinkronkan.');
+      // Server masih kosong: unggah data bawaan otomatis (seperti sinkron
+      // awal tarif khusus) supaya list tampil dari server sejak awal.
+      setRekeningStatus('Sinkron awal data bawaan ke server…');
+      renderRekening();
+      await saveRekeningKeServer();
     }
-    renderRekening();
   } catch {
     if (mine !== rekeningSeq) return;
     setRekeningStatus('Mode lokal — data bawaan dipakai; sinkron server tidak tersedia.');
