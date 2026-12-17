@@ -2091,7 +2091,9 @@ function exportReportXlsx(report, data, buttonEl) {
       kind: isAp ? 'AP' : 'AR',
       owingLabel: isAp ? 'Utang' : 'Piutang',
       // AR penjualan dan AP pembelian memakai rumus Excel untuk operasi hitungnya.
-      formulas: report.id === 'faktur-belum-lunas' || report.id === 'faktur-pembelian-belum-lunas'
+      // All Data hanya untuk AR penjualan: gabungan semua cabang dalam satu tabel.
+      formulas: report.id === 'faktur-belum-lunas' || report.id === 'faktur-pembelian-belum-lunas',
+      allData: report.id === 'faktur-belum-lunas'
     });
     const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     const url = URL.createObjectURL(blob);

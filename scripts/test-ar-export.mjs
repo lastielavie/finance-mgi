@@ -81,6 +81,58 @@ test('tanpa opsi rumus, baris total berisi angka biasa', async () => {
   assert.equal(value(sheet, 2, 4), 360000);
 });
 
+test('All Data: gabungan semua cabang dalam satu tabel setelah dashboard', async () => {
+  const wb = await readWorkbook({ kind: 'AR', owingLabel: 'Piutang', asOf: '14/12/2026', formulas: true, allData: true });
+
+  assert.deepEqual(Object.keys(wb.sheets), [
+    'Dashboard AR',
+    'Dashboard AR > 30 Hari',
+    'All Data',
+    'MFlash Ceger',
+    'MFlash Bintara'
+  ]);
+
+  const sheet = wb.sheets['All Data'];
+  assert.equal(value(sheet, 0, 0), 'AR per tanggal 14/12/2026');
+  assert.equal(value(sheet, 1, 0), 'Semua Cabang — Gabungan');
+
+  // Meta total memakai SUM/SUMIF di dalam sheet (kolom Piutang = F, Umur = H).
+  assert.equal(formula(sheet, 2, 1), 'SUM(F7:F9)');
+  assert.equal(value(sheet, 2, 1), 490000);
+  assert.equal(formula(sheet, 3, 1), 'SUMIF(H7:H9,">30",F7:F9)');
+  assert.equal(value(sheet, 3, 1), 250000);
+
+  // Header di baris 6 (indeks 5): Cabang + kolom laporan.
+  assert.deepEqual(
+    [0, 1, 2, 3, 4, 5, 6, 7].map((column) => value(sheet, 5, column)),
+    ['Cabang', ...columns]
+  );
+
+  // Data mulai baris 7 (indeks 6), urutan cabang lalu baris cabangnya.
+  assert.deepEqual(
+    [0, 1, 2, 4, 5].map((column) => value(sheet, 6, column)),
+    ['MFlash Ceger', 'ANDI', 'MF-FP.1', 500000, 200000]
+  );
+  assert.equal(formula(sheet, 6, 6), 'E7-F7');
+  assert.equal(value(sheet, 6, 6), 300000);
+  assert.equal(value(sheet, 7, 0), 'MFlash Ceger');
+  assert.equal(value(sheet, 7, 2), 'MF-FP.2');
+  assert.equal(formula(sheet, 7, 6), 'E8-F8');
+  assert.equal(value(sheet, 8, 0), 'MFlash Bintara');
+  assert.equal(value(sheet, 8, 2), 'MF-FP.3');
+});
+
+test('tanpa opsi allData, sheet All Data tidak dibuat', async () => {
+  const wb = await readWorkbook({ kind: 'AR', owingLabel: 'Piutang', asOf: '14/12/2026', formulas: true });
+  assert.equal(wb.sheets['All Data'], undefined);
+  assert.deepEqual(Object.keys(wb.sheets), [
+    'Dashboard AR',
+    'Dashboard AR > 30 Hari',
+    'MFlash Ceger',
+    'MFlash Bintara'
+  ]);
+});
+
 test('arDateLabel menambah satu hari seperti laporan AR H+1', () => {
   assert.equal(arDateLabel('2026-12-13'), '14/12/2026');
   assert.equal(arDateLabel('2026-12-31'), '01/01/2027');

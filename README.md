@@ -80,7 +80,7 @@ npx vercel dev
 | `lib/sales-return.js` | Cari retur dari nomor retur atau nomor faktur, baca custom field teknisi, dan saring item kategori jasa |
 | `lib/technician-field.js` | Deteksi field teknisi per cabang, simpan ke `technician_field_map` di Neon, dan baca ulang di pemakaian berikutnya |
 | `lib/xlsx.js` | Generator XLSX minimal tanpa dependensi: multi-sheet, header berwarna, border, angka |
-| `lib/ar-export.js` | Penyusun workbook AR: sheet Dashboard AR + satu sheet per cabang |
+| `lib/ar-export.js` | Penyusun workbook AR: Dashboard, sheet All Data gabungan (AR), dan satu sheet per cabang |
 | `lib/ar-image.js` | Logika murni gambar AR per cabang: paginasi 32 baris, ringkasan, format sel, nama berkas JPG/TXT |
 | `js/ar-image.js` | Renderer Canvas 2D ke JPG per cabang, putih-hitam flat, latar putih, skala 2× |
 | `lib/ar-wa.js` | Logika murni reminder WhatsApp: normalisasi nomor Indonesia, teks per cabang, tautan wa.me, parser vCard, pencocokan kontak `SL` ke cabang |
@@ -803,6 +803,10 @@ Tombolnya menjadi **Unduh XLSX** dan menghasilkan:
   dipilih), lalu total per cabang (jumlah faktur, Total, Piutang, Pembayaran).
 - Sheet **Dashboard AR > 30 Hari**: ringkasan yang sama, khusus faktur dengan
   umur **lebih dari 30 hari**.
+- Sheet **All Data** (AR penjualan saja): gabungan semua cabang terpilih dalam
+  satu tabel — kolom Cabang di depan, lalu kolom laporan; urutan mengikuti
+  urutan cabang lalu baris di sheet cabangnya. Meta Total AR dan Total AR
+  > 30 hari memakai rumus `SUM`/`SUMIF` di dalam sheet yang sama.
 - Satu sheet per cabang dengan kolom laporan. Di atas tabelnya ada ringkasan
   **Total AR** dan **Total AR > 30 hari** cabang tersebut.
 - Nilai Total/Piutang/Pembayaran ditulis sebagai angka dengan format `#,##0`,
