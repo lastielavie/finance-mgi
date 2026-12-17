@@ -90,6 +90,15 @@ test('sheet FINAL menunjuk ke RAW dan menjumlahkan total', async () => {
   assert.equal(val(fin, totalIdx, 11), 300000);
 });
 
+test('FINAL: teknisi tanpa padanan rekening tetap kosong (tidak ditebak)', async () => {
+  const { back } = await bangunWorkbook();
+  const fin = back.sheets.FINAL;
+  // Fixture memakai "M IBNU SIDIK" yang tidak persis cocok dengan daftar
+  // rekening, jadi kolom H (No. Rek.) dan I (A/n) harus tetap kosong.
+  assert.equal(val(fin, 7, 7) ?? null, null);
+  assert.equal(val(fin, 7, 8) ?? null, null);
+});
+
 test('sheet Rincian membawa rumus Kata Kunci di kolom terakhir', async () => {
   const { back } = await bangunWorkbook();
   const rin = back.sheets['Rincian Faktur Penjualan'];

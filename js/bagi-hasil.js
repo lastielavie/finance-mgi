@@ -24,6 +24,7 @@ import {
 } from '../lib/bagi-hasil-core.js';
 import { bacaBerkasPenjualan, parseCsvText } from '../lib/bagi-hasil-parse.js';
 import { buildBagiHasilWorkbook } from '../lib/bagi-hasil-export.js';
+import { cekRekening } from '../lib/bagi-hasil-rekening.js';
 import { readXlsxWorkbook } from '../lib/xlsx-read.js';
 import { readZipText } from '../lib/docx.js';
 import { fetchBagiHasilInvoices, fetchBagiHasilRows, fetchBranches } from './api.js';
@@ -1094,7 +1095,9 @@ export function renderBagiHasilPage(container) {
       a.download = berkas.namaFile;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      status.textContent = `Excel ${berkas.namaFile} siap.`;
+      const cek = cekRekening((lastFilter.jasaTampil ?? []).map((r) => ({ 'Nama Teknisi': r.TEKNISI })));
+      status.textContent = `Excel ${berkas.namaFile} siap. Rekening terisi otomatis untuk ${cek.matched.length} teknisi.` +
+        (cek.unmatched.length ? ` Belum ketemu (isi manual): ${cek.unmatched.slice(0, 8).join(', ')}${cek.unmatched.length > 8 ? '…' : ''}.` : '');
     } catch (err) {
       status.textContent = `Gagal membuat Excel: ${err?.message ?? err}`;
     }
