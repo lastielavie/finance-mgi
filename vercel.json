@@ -29,6 +29,10 @@
       "destination": "/api/session"
     },
     {
+      "source": "/api/bagi-hasil-rekening",
+      "destination": "/api/session"
+    },
+    {
       "source": "/api/store-leader-wa",
       "destination": "/api/session"
     }

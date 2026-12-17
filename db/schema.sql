@@ -139,6 +139,17 @@ create table if not exists bagi_hasil_tarif (
   updated_by text
 );
 
+-- Data rekening teknisi (A/n & No. Rek.) untuk pengisian otomatis sheet
+-- FINAL, bisa diubah dari panel Data Rekening Teknisi di halaman Bagi
+-- Hasil. Dibuat juga otomatis oleh lib/bagi-hasil-rekening-store.js.
+create table if not exists bagi_hasil_rekening (
+  nama text primary key,
+  nama_tampil text not null,
+  norek text not null,
+  updated_at timestamptz not null default now(),
+  updated_by text
+);
+
 -- Nomor WhatsApp Store Leader per cabang untuk reminder piutang. Kunci adalah
 -- id cabang dari ACCURATE_BRANCHES; nomor sudah dinormalisasi 62….
 -- Dibuat juga otomatis oleh lib/store-leader-wa.js saat pertama dipakai.

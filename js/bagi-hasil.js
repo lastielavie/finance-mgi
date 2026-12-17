@@ -24,10 +24,10 @@ import {
 } from '../lib/bagi-hasil-core.js';
 import { bacaBerkasPenjualan, parseCsvText } from '../lib/bagi-hasil-parse.js';
 import { buildBagiHasilWorkbook } from '../lib/bagi-hasil-export.js';
-import { cekRekening } from '../lib/bagi-hasil-rekening.js';
+import { REKENING_TEKNISI, cekRekening, kunciRekening } from '../lib/bagi-hasil-rekening.js';
 import { readXlsxWorkbook } from '../lib/xlsx-read.js';
 import { readZipText } from '../lib/docx.js';
-import { fetchBagiHasilInvoices, fetchBagiHasilRows, fetchBranches } from './api.js';
+import { fetchBagiHasilInvoices, fetchBagiHasilRekening, fetchBagiHasilRows, fetchBranches, saveBagiHasilRekening } from './api.js';
 import { dateFieldMarkup, initDatePickers, syncDatePickers } from './date-picker.js';
 import { escapeHtml } from './tool-shared.js';
 
@@ -66,6 +66,11 @@ let lastSyncedJson = '';
 let branches = [];
 let sumberTeks = '';
 let accBusy = false;
+// Daftar rekening efektif: data bawaan aplikasi, diganti daftar server
+// bila server punya simpanan. Perubahan hanya berlaku setelah Simpan.
+let rekeningList = REKENING_TEKNISI.map((r) => ({ ...r }));
+let rekeningDirty = false;
+let rekeningSeq = 0;
 
 function loadSettings() {
   const bawaan = pengaturanBawaan();
@@ -158,6 +163,96 @@ async function syncKhususDariServer() {
     }
   } catch {
     setSyncStatus('Mode lokal — sinkron server tidak tersedia.');
+  }
+}
+
+function setRekeningStatus(text) {
+  const el = $('bhRekSyncStatus');
+  if (el) el.textContent = text;
+}
+
+function setRekeningMessage(text) {
+  const el = $('bhRekMsg');
+  if (!el) return;
+  el.hidden = !text;
+  el.textContent = text ?? '';
+}
+
+function renderRekening() {
+  const body = $('bhRekBody');
+  if (!body) return;
+  const q = String($('bhRekCari')?.value ?? '').trim().toLowerCase();
+  const sorted = rekeningList
+    .map((entry, idx) => ({ ...entry, idx }))
+    .sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+  const visible = q
+    ? sorted.filter((entry) => `${entry.nama} ${entry.norek}`.toLowerCase().includes(q))
+    : sorted;
+  body.innerHTML = visible
+    .map(
+      (entry) => `<tr>
+        <td><input type="text" class="field__input" data-rek-nama="${entry.idx}" value="${escapeHtml(entry.nama)}" autocomplete="off"></td>
+        <td><input type="text" inputmode="numeric" class="field__input" data-rek-norek="${entry.idx}" value="${escapeHtml(entry.norek)}" autocomplete="off"></td>
+        <td><button type="button" class="btn btn--quiet btn--small" data-rek-del="${entry.idx}">Hapus</button></td>
+      </tr>`
+    )
+    .join('');
+  const count = $('bhRekCount');
+  if (count) {
+    count.textContent = q
+      ? `${visible.length} dari ${rekeningList.length} teknisi cocok.`
+      : `${rekeningList.length} teknisi terdaftar.${rekeningDirty ? ' Belum tersimpan — klik Simpan ke Server.' : ''}`;
+  }
+}
+
+async function loadRekeningDariServer() {
+  const mine = ++rekeningSeq;
+  try {
+    const data = await fetchBagiHasilRekening();
+    if (mine !== rekeningSeq) return;
+    if (!data?.available || !Array.isArray(data.rows)) {
+      setRekeningStatus('Mode lokal — data bawaan dipakai; sinkron server tidak tersedia.');
+      renderRekening();
+      return;
+    }
+    if (data.rows.length) {
+      rekeningList = data.rows.map((r) => ({ nama: String(r.nama ?? ''), norek: String(r.norek ?? '') }));
+      rekeningDirty = false;
+      const jam = data.updatedAt
+        ? new Date(data.updatedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+        : '';
+      setRekeningStatus(`Sinkron dari Neon${jam ? ` • ${jam}` : ''}`);
+    } else {
+      setRekeningStatus('Belum ada data di server — memakai data bawaan. Klik Simpan ke Server untuk menyinkronkan.');
+    }
+    renderRekening();
+  } catch {
+    if (mine !== rekeningSeq) return;
+    setRekeningStatus('Mode lokal — data bawaan dipakai; sinkron server tidak tersedia.');
+    renderRekening();
+  }
+}
+
+async function saveRekeningKeServer() {
+  const mine = ++rekeningSeq;
+  setRekeningMessage('');
+  setRekeningStatus('Menyimpan ke server…');
+  try {
+    const data = await saveBagiHasilRekening(rekeningList);
+    if (mine !== rekeningSeq) return;
+    if (Array.isArray(data?.rows)) {
+      rekeningList = data.rows.map((r) => ({ nama: String(r.nama ?? ''), norek: String(r.norek ?? '') }));
+    }
+    rekeningDirty = false;
+    const jam = data?.updatedAt
+      ? new Date(data.updatedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+      : '';
+    setRekeningStatus(`Tersimpan di server${jam ? ` • ${jam}` : ''}`);
+    renderRekening();
+  } catch (error) {
+    if (mine !== rekeningSeq) return;
+    setRekeningStatus('Belum tersimpan.');
+    setRekeningMessage(`${error.message}${error.detail ? ` ${error.detail}` : ''}`);
   }
 }
 
@@ -322,6 +417,35 @@ function pageMarkup() {
           <button type="button" class="btn btn--quiet" id="bhResetKhusus">Daftar awal</button>
         </div>
         <div class="bh-message" id="bhKhususMsg" hidden></div>
+      </details>
+
+      <details class="bh-panel" id="bhPanelRekening">
+        <summary>Data Rekening Teknisi (A/n &amp; No. Rek.)</summary>
+        <p class="bh-desc" style="margin-top:8px;">Daftar ini mengisi kolom No. Rek. dan A/n pada sheet FINAL secara otomatis. Perubahan hanya berlaku setelah <strong>Simpan ke Server</strong> — setelah itu daftar yang sama dipakai semua perangkat.</p>
+        <div class="bh-grid" style="margin-top:10px;">
+          <label class="bh-field"><span>Nama teknisi (A/n)</span>
+            <input type="text" id="bhRekNamaBaru" class="field__input" placeholder="Nama sesuai rekening" autocomplete="off">
+          </label>
+          <label class="bh-field"><span>No. Rekening (BSI)</span>
+            <input type="text" id="bhRekNorekBaru" class="field__input" inputmode="numeric" placeholder="10 digit" autocomplete="off">
+          </label>
+        </div>
+        <div class="bh-actions">
+          <button type="button" class="btn btn--quiet" id="bhAddRekening">Tambah</button>
+          <button type="button" class="btn" id="bhSaveRekening">Simpan ke Server</button>
+        </div>
+        <label class="bh-field" style="margin-top:10px;"><span>Cari nama / no. rekening</span>
+          <input type="search" id="bhRekCari" class="field__input" placeholder="Ketik nama atau nomor…" autocomplete="off">
+        </label>
+        <div class="bh-table-wrap" style="margin-top:10px;">
+          <table class="bh-table">
+            <thead><tr><th>Nama Teknisi (A/n)</th><th>No. Rekening</th><th></th></tr></thead>
+            <tbody id="bhRekBody"></tbody>
+          </table>
+        </div>
+        <p class="bh-hint" id="bhRekCount" style="margin-top:8px;"></p>
+        <p class="bh-hint" id="bhRekSyncStatus" style="margin-top:2px;"></p>
+        <div class="bh-message" id="bhRekMsg" hidden></div>
       </details>
 
       <section class="bh-panel" id="bhFilters" hidden>
@@ -880,6 +1004,8 @@ export function renderBagiHasilPage(container) {
   syncDatePickers(root);
   void loadAccBranches();
   void syncKhususDariServer();
+  void loadRekeningDariServer();
+  renderRekening();
 
   on($('bhFile'), 'change', async () => {
     const file = $('bhFile').files?.[0];
@@ -912,6 +1038,58 @@ export function renderBagiHasilPage(container) {
   on($('bhDedup'), 'change', () => { if (mentah.length) recompute(); });
 
   on($('bhAccPull'), 'click', () => { void pullAccurate(); });
+
+  on($('bhAddRekening'), 'click', () => {
+    const nama = String($('bhRekNamaBaru')?.value ?? '').trim().replace(/\s+/g, ' ');
+    const norek = String($('bhRekNorekBaru')?.value ?? '').replace(/\D/g, '');
+    if (!nama) { setRekeningMessage('Isi nama teknisi (A/n) dulu.'); return; }
+    if (!/^\d{8,20}$/.test(norek)) { setRekeningMessage('No. rekening harus 8-20 digit angka.'); return; }
+    if (rekeningList.some((r) => kunciRekening(r.nama) === kunciRekening(nama))) {
+      setRekeningMessage(`Nama "${nama}" sudah ada di daftar.`);
+      return;
+    }
+    rekeningList.push({ nama, norek });
+    rekeningDirty = true;
+    $('bhRekNamaBaru').value = '';
+    $('bhRekNorekBaru').value = '';
+    setRekeningMessage('');
+    setRekeningStatus('Belum tersimpan — klik Simpan ke Server.');
+    renderRekening();
+  });
+
+  on($('bhRekBody'), 'input', (event) => {
+    const namaInput = event.target.closest?.('[data-rek-nama]');
+    const norekInput = event.target.closest?.('[data-rek-norek]');
+    const input = namaInput ?? norekInput;
+    if (!input) return;
+    const entry = rekeningList[Number(input.dataset.rekNama ?? input.dataset.rekNorek)];
+    if (!entry) return;
+    if (namaInput) entry.nama = namaInput.value;
+    else entry.norek = norekInput.value;
+    rekeningDirty = true;
+    setRekeningStatus('Belum tersimpan — klik Simpan ke Server.');
+    const count = $('bhRekCount');
+    if (count && !String($('bhRekCari')?.value ?? '').trim()) {
+      count.textContent = `${rekeningList.length} teknisi terdaftar. Belum tersimpan — klik Simpan ke Server.`;
+    }
+  });
+
+  on($('bhRekCari'), 'input', () => renderRekening());
+
+  on($('bhRekBody'), 'click', (event) => {
+    const button = event.target.closest?.('[data-rek-del]');
+    if (!button) return;
+    const idx = Number(button.dataset.rekDel);
+    const entry = rekeningList[idx];
+    if (!entry) return;
+    if (!window.confirm(`Hapus rekening ${entry.nama} (${entry.norek}) dari daftar?`)) return;
+    rekeningList.splice(idx, 1);
+    rekeningDirty = true;
+    setRekeningStatus('Belum tersimpan — klik Simpan ke Server.');
+    renderRekening();
+  });
+
+  on($('bhSaveRekening'), 'click', () => { void saveRekeningKeServer(); });
   on($('bhAccBranch'), 'change', saveAccPrefs);
   root.querySelectorAll('.bh-acc-field').forEach((el) => on(el, 'change', saveAccPrefs));
 
@@ -1086,6 +1264,7 @@ export function renderBagiHasilPage(container) {
         namaCabangFile: berkas.namaCabangFile,
         rincian: firstBagian ? { headers: firstBagian.headers, rows: firstBagian.rows } : null,
         templateLayout,
+        rekeningList,
       });
       const url = URL.createObjectURL(new Blob([bytes], {
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -1095,7 +1274,7 @@ export function renderBagiHasilPage(container) {
       a.download = berkas.namaFile;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      const cek = cekRekening((lastFilter.jasaTampil ?? []).map((r) => ({ 'Nama Teknisi': r.TEKNISI })));
+      const cek = cekRekening((lastFilter.jasaTampil ?? []).map((r) => ({ 'Nama Teknisi': r.TEKNISI })), rekeningList);
       status.textContent = `Excel ${berkas.namaFile} siap. Rekening terisi otomatis untuk ${cek.matched.length} teknisi.` +
         (cek.unmatched.length ? ` Belum ketemu (isi manual): ${cek.unmatched.slice(0, 8).join(', ')}${cek.unmatched.length > 8 ? '…' : ''}.` : '');
     } catch (err) {
@@ -1125,4 +1304,7 @@ export function disposeBagiHasilPage() {
   branches = [];
   sumberTeks = '';
   accBusy = false;
+  rekeningList = REKENING_TEKNISI.map((r) => ({ ...r }));
+  rekeningDirty = false;
+  rekeningSeq += 1;
 }

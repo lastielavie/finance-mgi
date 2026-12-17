@@ -8,7 +8,7 @@ import { buildBagiHasilWorkbook } from '../lib/bagi-hasil-export.js';
 import { readXlsxWorkbook } from '../lib/xlsx-read.js';
 import { readZipText } from '../lib/docx.js';
 
-async function bangunWorkbook() {
+async function bangunWorkbook(opsi = {}) {
   const bytes = readFileSync(new URL('./fixtures/bagi-hasil-contoh.xlsx', import.meta.url));
   const hasil = await bacaBerkasPenjualan('penjualan-contoh.xlsx', bytes);
   const { rows: deduped } = dedupMentah(hasil.mentah);
@@ -35,6 +35,7 @@ async function bangunWorkbook() {
     namaCabangFile: 'Semua Cabang',
     rincian: { headers: hasil.bagian[0].headers, rows: hasil.bagian[0].rows },
     templateLayout,
+    rekeningList: opsi.rekeningList,
   });
   const back = await readXlsxWorkbook(out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength));
   return { back, sheetNames: back.sheetNames, out };
@@ -97,6 +98,15 @@ test('FINAL: teknisi tanpa padanan rekening tetap kosong (tidak ditebak)', async
   // rekening, jadi kolom H (No. Rek.) dan I (A/n) harus tetap kosong.
   assert.equal(val(fin, 7, 7) ?? null, null);
   assert.equal(val(fin, 7, 8) ?? null, null);
+});
+
+test('FINAL: daftar rekening kustom mengisi No. Rek. dan A/n', async () => {
+  const { back } = await bangunWorkbook({
+    rekeningList: [{ nama: 'M IBNU SIDIK', norek: '1234567890' }]
+  });
+  const fin = back.sheets.FINAL;
+  assert.equal(val(fin, 7, 7), '1234567890');
+  assert.equal(val(fin, 7, 8), 'M IBNU SIDIK');
 });
 
 test('sheet Rincian membawa rumus Kata Kunci di kolom terakhir', async () => {

@@ -55,6 +55,7 @@ async function getApiHandlers() {
         // Rewrite vercel.json: tarif khusus Bagi Hasil dan nomor Store Leader
         // WhatsApp memakai handler sesi.
         '/api/bagi-hasil-tarif': session,
+        '/api/bagi-hasil-rekening': session,
         '/api/store-leader-wa': session
       };
     } catch (err) {

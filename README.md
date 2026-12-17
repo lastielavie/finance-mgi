@@ -65,7 +65,7 @@ npx vercel dev
 | `js/bulk-transfer.js`, `js/bulk-data.js`, `lib/bulk-care.js` | Bulk Transfer: grid transfer, template, autocomplete bank, ekspor TXT pipe-delimited 28 kolom; generator baris MFLASH CARE ada di `lib/bulk-care.js` |
 | `js/mflash-care.js`, `css/mflash-care.css` | Tool MFlash Care: rekap jasa qc → jurnal per tanggal → impor langsung ke Accurate per cabang → baris & TXT Bulk Transfer dalam satu halaman |
 | `js/bagi-hasil.js`, `css/bagi-hasil.css` | Tool Bagi Hasil Teknisi: unggah XLSX/CSV atau tarik Rincian Faktur Penjualan langsung dari Accurate per cabang & rentang tanggal, tarif per kategori/teknisi, Excel template + pivot native, FINAL satu halaman |
-| `lib/bagi-hasil-*.js` | Inti Bagi Hasil: parser berkas, pemetaan kolom Rincian, aturan tarif, pembaca rincian Accurate, pembuat workbook, dan data rekening teknisi (94 orang) untuk pengisian otomatis No. Rek. & A/n di sheet FINAL |
+| `lib/bagi-hasil-*.js` | Inti Bagi Hasil: parser berkas, pemetaan kolom Rincian, aturan tarif, pembaca rincian Accurate, pembuat workbook, dan data rekening teknisi (94 orang bawaan) untuk pengisian otomatis No. Rek. & A/n di sheet FINAL — daftar efektifnya bisa diubah dari panel Data Rekening Teknisi dan tersinkron ke Neon (`bagi_hasil_rekening`) |
 | `js/recurring-journal.js`, `lib/recurring-core.js` | Jurnal berulang per akhir bulan, ekspor memakai `lib/journal-export.js` |
 | `js/slip-gaji.js`, `js/slip-logos.js` | Generator slip bagi hasil teknisi: PDF via `vendor/jspdf.umd.min.js`, ZIP via `lib/xlsx.js` |
 | `js/tool-shared.js`, `css/tool-shared.css` | Helper bersama tool port: clipboard, download, dan editor layar penuh |
@@ -103,7 +103,7 @@ npx vercel dev
 | `lib/db.js` | Klien Neon/Vercel Postgres (`DATABASE_URL`) untuk cache hasil sync |
 | `lib/sync.js` | Backfill per rentang, rekonsiliasi outstanding, dan penarikan rincian item ke cache |
 | `lib/cache.js` | Baca cache Faktur penjualan, termasuk fallback ke live |
-| `db/schema.sql` | Skema tabel `invoices`, `invoice_items`, `daily_cash`, `coa_accounts`, `coa_roles`, `sync_state`, `sync_runs`, `technician_field_map`, `bagi_hasil_tarif`, `store_leader_wa` |
+| `db/schema.sql` | Skema tabel `invoices`, `invoice_items`, `daily_cash`, `coa_accounts`, `coa_roles`, `sync_state`, `sync_runs`, `technician_field_map`, `bagi_hasil_tarif`, `bagi_hasil_rekening`, `store_leader_wa` |
 | `api/sync.js` | `POST /api/sync`, endpoint tulis cache dengan proteksi `SYNC_SECRET` |
 | `api/autosync.js` | `POST /api/autosync`, sinkron ringan saat Faktur penjualan dimuat untuk cabang terpilih (sesi login, kunci 5 menit per cabang) |
 | `scripts/sync-backfill.mjs` | Backfill dan sync dari terminal tanpa batas durasi serverless |

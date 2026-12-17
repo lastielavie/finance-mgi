@@ -401,6 +401,39 @@ export async function saveStoreLeaderWa(rows) {
   return response.json();
 }
 
+// Data rekening teknisi (A/n & No. Rek.) tersimpan di Neon. GET
+// mengembalikan daftar server; POST mengganti seluruh daftar.
+export async function fetchBagiHasilRekening() {
+  if (!connection.configured || !connection.baseUrl) {
+    throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi server belum aktif.', 'Isi connection.baseUrl di js/api.js.');
+  }
+
+  const response = await fetch(`${connection.baseUrl}/bagi-hasil-rekening`, {
+    headers: { Accept: 'application/json' },
+    cache: 'no-store',
+    signal: AbortSignal.timeout(30_000)
+  });
+
+  if (!response.ok) throw await readError(response);
+  return response.json();
+}
+
+export async function saveBagiHasilRekening(rows) {
+  if (!connection.configured || !connection.baseUrl) {
+    throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi server belum aktif.', 'Isi connection.baseUrl di js/api.js.');
+  }
+
+  const response = await fetch(`${connection.baseUrl}/bagi-hasil-rekening`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ rows }),
+    signal: AbortSignal.timeout(45_000)
+  });
+
+  if (!response.ok) throw await readError(response);
+  return response.json();
+}
+
 async function loadPurchase(branchId, from, to, { ids = [] } = {}) {
   if (!connection.configured || !connection.baseUrl) {
     throw new ApiError('ACCURATE_NOT_CONFIGURED', 'Koneksi Accurate.id belum aktif.', 'Isi connection.baseUrl di js/api.js.');
