@@ -71,6 +71,7 @@ let accBusy = false;
 let rekeningList = REKENING_TEKNISI.map((r) => ({ ...r }));
 let rekeningDirty = false;
 let rekeningSeq = 0;
+let khususTab = 'semua';
 
 function loadSettings() {
   const bawaan = pengaturanBawaan();
@@ -179,7 +180,7 @@ function setRekeningMessage(text) {
 }
 
 function renderRekening() {
-  const body = $('bhRekBody');
+  const body = $('bhRekDataBody');
   if (!body) return;
   const q = String($('bhRekCari')?.value ?? '').trim().toLowerCase();
   const sorted = rekeningList
@@ -202,6 +203,10 @@ function renderRekening() {
     count.textContent = q
       ? `${visible.length} dari ${rekeningList.length} teknisi cocok.`
       : `${rekeningList.length} teknisi terdaftar.${rekeningDirty ? ' Belum tersimpan — klik Simpan ke Server.' : ''}`;
+  }
+  const barInfo = $('bhRekBarInfo');
+  if (barInfo) {
+    barInfo.textContent = `${rekeningList.length} teknisi${rekeningDirty ? ' • belum tersimpan' : ' • tersinkron'}`;
   }
 }
 
@@ -301,6 +306,55 @@ function pageMarkup() {
     </div>
     <div class="detail__body bh-body">
 
+      <div class="bh-feature-row">
+        <div class="bh-panel bh-feature">
+          <span class="bh-feature__label"><strong>Pengaturan Tarif</strong> <span class="bh-hint">persentase per kategori</span></span>
+          <button type="button" class="btn btn--quiet btn--small" id="bhOpenTarif">Kelola</button>
+        </div>
+        <div class="bh-panel bh-feature">
+          <span class="bh-feature__label"><strong>Tarif Khusus Teknisi</strong> <span class="bh-hint" id="bhKhususBarInfo">memuat…</span></span>
+          <button type="button" class="btn btn--quiet btn--small" id="bhOpenKhusus">Kelola</button>
+        </div>
+        <div class="bh-panel bh-feature">
+          <span class="bh-feature__label"><strong>Data Rekening Teknisi</strong> <span class="bh-hint" id="bhRekBarInfo">memuat…</span></span>
+          <button type="button" class="btn btn--quiet btn--small" id="bhOpenRekening">Kelola</button>
+        </div>
+      </div>
+
+      <dialog id="bhRekDialog" class="bh-rek-dialog" aria-labelledby="bhRekDialogTitle">
+        <div class="bh-rek-dialog__head">
+          <h2 id="bhRekDialogTitle">Data Rekening Teknisi (A/n &amp; No. Rek.)</h2>
+          <button type="button" class="btn btn--quiet btn--small" id="bhCloseRekening">Tutup</button>
+        </div>
+        <div class="bh-rek-dialog__body">
+          <p class="bh-desc">Daftar ini mengisi kolom No. Rek. dan A/n pada sheet FINAL secara otomatis. Perubahan hanya berlaku setelah <strong>Simpan ke Server</strong> — setelah itu daftar yang sama dipakai semua perangkat.</p>
+          <div class="bh-grid" style="margin-top:10px;">
+            <label class="bh-field"><span>Nama teknisi (A/n)</span>
+              <input type="text" id="bhRekNamaBaru" class="field__input" placeholder="Nama sesuai rekening" autocomplete="off">
+            </label>
+            <label class="bh-field"><span>No. Rekening (BSI)</span>
+              <input type="text" id="bhRekNorekBaru" class="field__input" inputmode="numeric" placeholder="10 digit" autocomplete="off">
+            </label>
+          </div>
+          <div class="bh-actions">
+            <button type="button" class="btn btn--quiet" id="bhAddRekening">Tambah</button>
+            <button type="button" class="btn" id="bhSaveRekening">Simpan ke Server</button>
+          </div>
+          <label class="bh-field" style="margin-top:10px;"><span>Cari nama / no. rekening</span>
+            <input type="search" id="bhRekCari" class="field__input" placeholder="Ketik nama atau nomor…" autocomplete="off">
+          </label>
+          <div class="bh-table-wrap bh-rek-tablewrap" style="margin-top:10px;">
+            <table class="bh-table">
+              <thead><tr><th>Nama Teknisi (A/n)</th><th>No. Rekening</th><th></th></tr></thead>
+              <tbody id="bhRekDataBody"></tbody>
+            </table>
+          </div>
+          <p class="bh-hint" id="bhRekCount" style="margin-top:8px;"></p>
+          <p class="bh-hint" id="bhRekSyncStatus" style="margin-top:2px;"></p>
+          <div class="bh-message" id="bhRekMsg" hidden></div>
+        </div>
+      </dialog>
+
       <section class="bh-panel">
         <h2>Sumber Data Penjualan</h2>
         <p class="bh-desc">Pilih sumber data: unggah berkas penjualan XLSX/CSV, atau tarik langsung dari Accurate berdasarkan cabang dan rentang tanggal. Hanya baris berkategori <strong>JASA</strong> yang dihitung.</p>
@@ -371,8 +425,12 @@ function pageMarkup() {
         </div>
       </section>
 
-      <details class="bh-panel" id="bhPanelTarif">
-        <summary>Pengaturan Tarif Bagi Hasil</summary>
+      <dialog id="bhTarifDialog" class="bh-rek-dialog bh-rek-dialog--narrow" aria-labelledby="bhTarifDialogTitle">
+        <div class="bh-rek-dialog__head">
+          <h2 id="bhTarifDialogTitle">Pengaturan Tarif Bagi Hasil</h2>
+          <button type="button" class="btn btn--quiet btn--small" id="bhCloseTarif">Tutup</button>
+        </div>
+        <div class="bh-rek-dialog__body">
         <p class="bh-desc" style="margin-top:8px;">Ubah angka sesuai kebijakan; seluruh perhitungan langsung menyesuaikan. Pengaturan tersimpan di browser ini.</p>
         <div class="bh-grid">
           ${tarifInput('Interface', 'Interface')}
@@ -399,12 +457,18 @@ function pageMarkup() {
         <p class="bh-desc">Cabang yang kualifikasinya dibaca dari KERUSAKAN UTAMA:</p>
         <div id="bhAcuan" style="display:flex; flex-wrap:wrap; gap:8px 16px;"></div>
         <div class="bh-actions"><button type="button" class="btn btn--quiet" id="bhResetTarif">Kembalikan ke tarif awal</button></div>
-      </details>
+        </div>
+      </dialog>
 
-      <details class="bh-panel" id="bhPanelKhusus">
-        <summary>Tarif Khusus per Teknisi</summary>
+      <dialog id="bhKhususDialog" class="bh-rek-dialog" aria-labelledby="bhKhususDialogTitle">
+        <div class="bh-rek-dialog__head">
+          <h2 id="bhKhususDialogTitle">Tarif Khusus per Teknisi</h2>
+          <button type="button" class="btn btn--quiet btn--small" id="bhCloseKhusus">Tutup</button>
+        </div>
+        <div class="bh-rek-dialog__body">
         <p class="bh-desc" style="margin-top:8px;">Teknisi di tabel ini memakai persentase sendiri per kategori; kolom yang dikosongkan ikut tarif umum. Nama dicocokkan sama persis atau lewat awalan.</p>
-        <div class="bh-table-wrap" style="margin-top:10px;">
+        <nav class="bh-subtabs" id="bhKhususTabs" aria-label="Kelompok tarif"></nav>
+        <div class="bh-table-wrap bh-rek-tablewrap" style="margin-top:10px;">
           <table class="bh-table">
             <thead><tr><th>Nama Teknisi</th><th class="bh-num">Interface (%)</th><th class="bh-num">Normal (%)</th><th class="bh-num">Mati Total (%)</th><th class="bh-num">Promo (%)</th><th class="bh-num">Lainnya (%)</th><th></th></tr></thead>
             <tbody id="bhKhususBody"></tbody>
@@ -421,36 +485,8 @@ function pageMarkup() {
           <button type="button" class="btn btn--quiet" id="bhResetKhusus">Daftar awal</button>
         </div>
         <div class="bh-message" id="bhKhususMsg" hidden></div>
-      </details>
-
-      <details class="bh-panel" id="bhPanelRekening">
-        <summary>Data Rekening Teknisi (A/n &amp; No. Rek.)</summary>
-        <p class="bh-desc" style="margin-top:8px;">Daftar ini mengisi kolom No. Rek. dan A/n pada sheet FINAL secara otomatis. Perubahan hanya berlaku setelah <strong>Simpan ke Server</strong> — setelah itu daftar yang sama dipakai semua perangkat.</p>
-        <div class="bh-grid" style="margin-top:10px;">
-          <label class="bh-field"><span>Nama teknisi (A/n)</span>
-            <input type="text" id="bhRekNamaBaru" class="field__input" placeholder="Nama sesuai rekening" autocomplete="off">
-          </label>
-          <label class="bh-field"><span>No. Rekening (BSI)</span>
-            <input type="text" id="bhRekNorekBaru" class="field__input" inputmode="numeric" placeholder="10 digit" autocomplete="off">
-          </label>
         </div>
-        <div class="bh-actions">
-          <button type="button" class="btn btn--quiet" id="bhAddRekening">Tambah</button>
-          <button type="button" class="btn" id="bhSaveRekening">Simpan ke Server</button>
-        </div>
-        <label class="bh-field" style="margin-top:10px;"><span>Cari nama / no. rekening</span>
-          <input type="search" id="bhRekCari" class="field__input" placeholder="Ketik nama atau nomor…" autocomplete="off">
-        </label>
-        <div class="bh-table-wrap" style="margin-top:10px;">
-          <table class="bh-table">
-            <thead><tr><th>Nama Teknisi (A/n)</th><th>No. Rekening</th><th></th></tr></thead>
-            <tbody id="bhRekBody"></tbody>
-          </table>
-        </div>
-        <p class="bh-hint" id="bhRekCount" style="margin-top:8px;"></p>
-        <p class="bh-hint" id="bhRekSyncStatus" style="margin-top:2px;"></p>
-        <div class="bh-message" id="bhRekMsg" hidden></div>
-      </details>
+      </dialog>
 
       <section class="bh-panel" id="bhFilters" hidden>
         <h2>Periode &amp; Cabang</h2>
@@ -752,16 +788,56 @@ function syncSettingsInputs() {
   $('bhDedup').checked = true;
 }
 
+const tarifSig = (r) =>
+  KATEGORI_ORDER.map((k) => {
+    const v = r?.[k];
+    return v == null || v === '' ? '—' : String(Number(v));
+  }).join('/');
+
+const tarifSigLabel = (sig) => {
+  if (sig === '20/20/25/—/20') return 'Tarif 20%';
+  if (sig === '—/35.5/40.5/—/—') return 'Tarif 35,5%';
+  if (sig === '—/—/—/—/—') return 'Belum diatur';
+  return `Tarif ${sig.replaceAll('/', ' · ')}`;
+};
+
+function renderKhususTabs(rows) {
+  const el = $('bhKhususTabs');
+  if (!el) return;
+  const groups = new Map();
+  for (const r of rows) {
+    const sig = tarifSig(r);
+    groups.set(sig, (groups.get(sig) ?? 0) + 1);
+  }
+  if (khususTab !== 'semua' && !groups.has(khususTab)) khususTab = 'semua';
+  const ordered = [...groups.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const total = rows.length;
+  el.innerHTML = `
+    <button type="button" class="bh-subtab${khususTab === 'semua' ? ' bh-subtab--on' : ''}" data-khusus-tab="semua">Semua<span class="bh-subtab-count">${total}</span></button>
+    ${ordered.map(([sig, n]) => `<button type="button" class="bh-subtab${khususTab === sig ? ' bh-subtab--on' : ''}" data-khusus-tab="${escapeHtml(sig)}">${escapeHtml(tarifSigLabel(sig))}<span class="bh-subtab-count">${n}</span></button>`).join('')}`;
+}
+
 function renderKhusus() {
   const body = $('bhKhususBody');
-  body.innerHTML = (settings.tabelKhusus ?? []).map((r, i) => `
+  const allRows = (settings.tabelKhusus ?? []).map((r, i) => ({ r, i }));
+  const namedRows = allRows.filter((entry) => String(entry.r['Nama Teknisi'] ?? '').trim());
+  renderKhususTabs(namedRows.map((e) => e.r));
+  // Baris tanpa nama selalu tampil (sedang diisi), sisanya sesuai tab aktif.
+  const visible = khususTab === 'semua'
+    ? allRows
+    : allRows.filter(
+        (entry) => !String(entry.r['Nama Teknisi'] ?? '').trim() || tarifSig(entry.r) === khususTab
+      );
+  body.innerHTML = visible.map(({ r, i }) => `
     <tr>
       <td><input type="text" class="field__input bh-khusus-input--nama" data-khusus="${i}" data-field="Nama Teknisi" value="${escapeHtml(r['Nama Teknisi'] ?? '')}"></td>
       ${KATEGORI_ORDER.map((k) => `<td class="bh-num"><input type="number" class="field__input bh-khusus-input" data-khusus="${i}" data-field="${k}" min="0" max="100" step="0.5" value="${r[k] ?? ''}" placeholder="—"></td>`).join('')}
       <td><button type="button" class="bh-del" data-del-khusus="${i}" aria-label="Hapus baris">×</button></td>
-    </tr>`).join('');
-  const n = (settings.tabelKhusus ?? []).filter((r) => String(r['Nama Teknisi'] ?? '').trim()).length;
+    </tr>`).join('') || '<tr><td colspan="7">Tidak ada teknisi pada kelompok tarif ini.</td></tr>';
+  const n = namedRows.length;
   $('bhKhususCount').textContent = `${n} teknisi terdaftar di daftar tarif khusus.`;
+  const barInfo = $('bhKhususBarInfo');
+  if (barInfo) barInfo.textContent = `${n} teknisi terdaftar`;
 }
 
 function khususMsg(teks, isError = false) {
@@ -1061,7 +1137,7 @@ export function renderBagiHasilPage(container) {
     renderRekening();
   });
 
-  on($('bhRekBody'), 'input', (event) => {
+  on($('bhRekDataBody'), 'input', (event) => {
     const namaInput = event.target.closest?.('[data-rek-nama]');
     const norekInput = event.target.closest?.('[data-rek-norek]');
     const input = namaInput ?? norekInput;
@@ -1080,7 +1156,7 @@ export function renderBagiHasilPage(container) {
 
   on($('bhRekCari'), 'input', () => renderRekening());
 
-  on($('bhRekBody'), 'click', (event) => {
+  on($('bhRekDataBody'), 'click', (event) => {
     const button = event.target.closest?.('[data-rek-del]');
     if (!button) return;
     const idx = Number(button.dataset.rekDel);
@@ -1094,6 +1170,37 @@ export function renderBagiHasilPage(container) {
   });
 
   on($('bhSaveRekening'), 'click', () => { void saveRekeningKeServer(); });
+
+  on($('bhOpenRekening'), 'click', () => {
+    const dialog = $('bhRekDialog');
+    if (dialog && !dialog.open) dialog.showModal();
+  });
+
+  on($('bhCloseRekening'), 'click', () => $('bhRekDialog')?.close());
+
+  const wireDialog = (openId, dialogId, closeId) => {
+    on($(openId), 'click', () => {
+      const dialog = $(dialogId);
+      if (dialog && !dialog.open) dialog.showModal();
+    });
+    on($(closeId), 'click', () => $(dialogId)?.close());
+    $(dialogId)?.addEventListener('click', (event) => {
+      if (event.target === $(dialogId)) $(dialogId).close();
+    }, { signal: controller.signal });
+  };
+  wireDialog('bhOpenTarif', 'bhTarifDialog', 'bhCloseTarif');
+  wireDialog('bhOpenKhusus', 'bhKhususDialog', 'bhCloseKhusus');
+
+  on($('bhKhususTabs'), 'click', (event) => {
+    const tab = event.target.closest?.('[data-khusus-tab]');
+    if (!tab) return;
+    khususTab = tab.dataset.khususTab;
+    renderKhusus();
+  });
+
+  $('bhRekDialog')?.addEventListener('click', (event) => {
+    if (event.target === $('bhRekDialog')) $('bhRekDialog').close();
+  }, { signal: controller.signal });
   on($('bhAccBranch'), 'change', saveAccPrefs);
   root.querySelectorAll('.bh-acc-field').forEach((el) => on(el, 'change', saveAccPrefs));
 
@@ -1311,4 +1418,5 @@ export function disposeBagiHasilPage() {
   rekeningList = REKENING_TEKNISI.map((r) => ({ ...r }));
   rekeningDirty = false;
   rekeningSeq += 1;
+  khususTab = 'semua';
 }

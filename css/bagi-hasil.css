@@ -268,6 +268,161 @@
   line-height: 1;
 }
 
+/* Bar fitur ringkas di atas halaman (tiga fitur sebaris) + dialognya. */
+.bh-feature-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+
+.bh-feature {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  margin: 0;
+  min-width: 0;
+}
+
+.bh-feature__label {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .bh-feature-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.bh-rek-dialog {
+  width: min(860px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--paper-2);
+  color: var(--ink);
+  padding: 0;
+}
+
+.bh-rek-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.bh-rek-dialog__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 0;
+}
+
+.bh-rek-dialog__head h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.bh-rek-dialog__body {
+  padding: 12px 20px 20px;
+  overflow-y: auto;
+}
+
+.bh-rek-tablewrap {
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.bh-rek-dialog .bh-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+/* Isi dialog versi ringkas: input & baris tabel lebih rapat. */
+.bh-rek-dialog .field__input {
+  min-height: 34px;
+  padding: 5px 9px;
+  font-size: 13px;
+}
+
+.bh-rek-dialog textarea.field__input {
+  height: 62px;
+  min-height: 62px;
+}
+
+.bh-rek-dialog .bh-grid {
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.bh-rek-dialog .bh-table td {
+  padding: 4px 8px;
+}
+
+.bh-rek-dialog .bh-actions {
+  margin-top: 8px;
+}
+
+.bh-rek-dialog .bh-khusus-input--nama {
+  width: 200px;
+}
+
+.bh-rek-dialog--narrow {
+  width: min(720px, calc(100vw - 32px));
+}
+
+/* Tab kelompok tarif di dialog Tarif Khusus. */
+.bh-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 10px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.bh-subtab {
+  border: 1px solid transparent;
+  border-bottom: none;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 7px 12px;
+  border-radius: 8px 8px 0 0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.bh-subtab:hover {
+  color: var(--ink);
+}
+
+.bh-subtab--on {
+  background: var(--surface-soft);
+  border-color: var(--rule);
+  color: var(--ink);
+}
+
+.bh-subtab-count {
+  font-size: 10.5px;
+  font-weight: 700;
+  background: var(--rule);
+  color: var(--ink-soft);
+  border-radius: 999px;
+  padding: 1px 6px;
+  margin-left: 6px;
+}
+
+.bh-subtab--on .bh-subtab-count {
+  background: var(--ink);
+  color: var(--paper-2);
+}
+
 .bh-del:hover {
   border-color: var(--danger-text);
   color: var(--danger-text);
