@@ -110,6 +110,38 @@
   margin-top: 12px;
 }
 
+.mflash-care .mc-journal-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.mflash-care .mc-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.mflash-care .mc-import-result {
+  display: block;
+  margin: 6px 0;
+  font-size: 13px;
+}
+
+.mflash-care .mc-import-result--fail {
+  color: var(--clay);
+}
+
+.mflash-care .mc-import-result__err {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 12px;
+  margin-top: 2px;
+}
+
 .mflash-care .mc-muted {
   color: var(--ink-soft);
   font-size: 12px;

@@ -31,6 +31,8 @@ const state = {
   status: 'idle', message: '', busy: false
 };
 
+let massImporting = false;
+
 const esc = (value) => String(value ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -239,6 +241,20 @@ function pageMarkup() {
       </div>
     </div>
 
+    <div id="mcConfirmModal" class="mc-modal" hidden>
+      <div class="mc-modal__card">
+        <div class="mc-modal__head">
+          <strong>Jurnalkan semua cabang?</strong>
+          <button type="button" class="btn-icon" data-action="mc-confirm-close" aria-label="Tutup">&times;</button>
+        </div>
+        <div class="field__hint" id="mcConfirmDetail"></div>
+        <div class="mc-confirm-actions">
+          <button type="button" class="btn btn--quiet" data-action="mc-confirm-close">Batal</button>
+          <button type="button" class="btn" data-action="mc-confirm-yes">Ya, jurnalkan semua</button>
+        </div>
+      </div>
+    </div>
+
     <div id="mcLoading" class="mc-loading" hidden>
       <div class="mc-loading__box"><span class="mc-spinner"></span><span id="mcLoadingText">Menarik data…</span></div>
     </div>
@@ -247,7 +263,16 @@ function pageMarkup() {
 
 function journalMarkup() {
   if (!state.groups.length) return '<p class="mc-muted">Belum ada rekap. Isi tanggal/cabang lalu klik <strong>Tarik data</strong>.</p>';
-  return state.groups.map((group) => {
+  const readyGroups = state.groups.filter((group) => (group.entries ?? []).some((entry) => entry.lines?.length));
+  const pendingCount = readyGroups.filter((group) => !state.imported.has(group.id)).length;
+  const importedCount = readyGroups.length - pendingCount;
+  const toolbar = `<div class="mc-journal-actions">
+      <button type="button" class="btn" data-action="mc-import-all"${!pendingCount || massImporting ? ' disabled' : ''}>${
+        massImporting ? 'Menjurnalkan…' : pendingCount ? `Jurnalkan Semua Cabang (${pendingCount})` : 'Semua Cabang Terjurnal'
+      }</button>
+      <span class="mc-muted">${importedCount}/${readyGroups.length} cabang terimpor</span>
+    </div>`;
+  return toolbar + state.groups.map((group) => {
     const entries = group.entries ?? [];
     const total = entries.reduce((sum, entry) => sum + Number(entry.amount || 0), 0);
     const rows = entries.map((entry, index) => `
@@ -440,11 +465,26 @@ function syncForm() {
   if (!state.keyword) state.keyword = 'jasa qc';
 }
 
-async function importBranch(branchId) {
-  if (state.busy) return;
-  const group = state.groups.find((item) => item.id === branchId);
-  if (!group) return;
+function readyEntries(group) {
+  return (group.entries ?? []).filter((entry) => entry.lines?.length);
+}
 
+function pendingImportGroups() {
+  return state.groups.filter((group) => !state.imported.has(group.id) && readyEntries(group).length);
+}
+
+function skippedImportGroups() {
+  return state.groups
+    .filter((group) => !state.imported.has(group.id) && !readyEntries(group).length)
+    .map((group) => ({
+      name: group.name,
+      reason: (group.entries ?? []).length ? 'akun Debit/Kredit belum diisi' : 'tidak ada jurnal'
+    }));
+}
+
+// Impor satu cabang. Mengembalikan hasil terstruktur tanpa mengubah
+// status/modal, supaya dipakai jalur satuan maupun massal.
+async function importOneBranch(group) {
   const documents = [];
   for (const entry of group.entries ?? []) {
     if (!entry.lines?.length) continue;
@@ -455,49 +495,151 @@ async function importBranch(branchId) {
       );
       documents.push({ date: entry.date, rows });
     } catch (error) {
-      setStatus(`Jurnal ${entry.date} belum siap diimpor: ${error.message}`);
-      render();
-      return;
+      return {
+        ok: false,
+        kind: 'build',
+        created: 0,
+        requested: 0,
+        failures: [`Jurnal ${entry.date} belum siap diimpor: ${error.message}`]
+      };
     }
   }
   if (!documents.length) {
-    setStatus(`Tidak ada jurnal yang siap diimpor untuk ${group.name}.`);
-    render();
-    return;
+    return {
+      ok: false,
+      kind: 'empty',
+      created: 0,
+      requested: 0,
+      failures: [`Tidak ada jurnal yang siap diimpor untuk ${group.name}.`]
+    };
   }
 
-  setStatus(`Mengimpor ${documents.length} jurnal ${group.name} ke Accurate…`, true);
-  let summary = {};
-  let success = false;
   try {
     const data = await importJournal(
       { branch: group.id, documents, confirm: true },
       'journal-confirm'
     );
-    summary = data.summary ?? {};
+    const summary = data.summary ?? {};
     const failures = [...(data.postErrors ?? []), ...(data.skipped ?? [])]
       .map((item) => `${(item.dates ?? [item.date]).join(', ')} — ${item.reason}`);
     if (summary.created === summary.requested && !failures.length) {
-      success = true;
       state.imported.add(group.id);
-      setStatus(`${group.name}: ${summary.created} transaksi berhasil diimpor ke Accurate.`);
-    } else {
-      setStatus(
-        `${group.name}: berhasil ${summary.created ?? 0} dari ${summary.requested ?? 0} transaksi.${failures.length ? ` ${failures.join('; ')}` : ''}`
-      );
+      return { ok: true, created: summary.created ?? 0, requested: summary.requested ?? 0, failures: [] };
     }
+    return {
+      ok: false,
+      kind: 'partial',
+      created: summary.created ?? 0,
+      requested: summary.requested ?? 0,
+      failures
+    };
   } catch (error) {
-    setStatus(error?.detail || error?.message || 'Gagal mengimpor jurnal ke Accurate.');
+    return {
+      ok: false,
+      kind: 'failed',
+      created: 0,
+      requested: documents.length,
+      failures: [error?.detail || error?.message || 'Gagal mengimpor jurnal ke Accurate.']
+    };
+  }
+}
+
+async function importBranch(branchId) {
+  if (state.busy || massImporting) return;
+  const group = state.groups.find((item) => item.id === branchId);
+  if (!group) return;
+
+  setStatus(`Mengimpor jurnal ${group.name} ke Accurate…`, true);
+  const result = await importOneBranch(group);
+
+  if (result.kind === 'build' || result.kind === 'empty' || result.kind === 'failed') {
+    setStatus(result.failures[0]);
+  } else if (result.ok) {
+    setStatus(`${group.name}: ${result.created} transaksi berhasil diimpor ke Accurate.`);
+  } else {
+    setStatus(
+      `${group.name}: berhasil ${result.created} dari ${result.requested} transaksi.${result.failures.length ? ` ${result.failures.join('; ')}` : ''}`
+    );
   }
   render();
-  if (success) {
+  if (result.ok) {
     const modal = document.getElementById('mcImportModal');
     const title = document.getElementById('mcImportTitle');
     const detail = document.getElementById('mcImportDetail');
     if (title) title.textContent = 'Impor jurnal berhasil';
-    if (detail) detail.textContent = `${group.name}: ${summary.created} dari ${summary.requested} transaksi berhasil ditulis ke Accurate.`;
+    if (detail) detail.textContent = `${group.name}: ${result.created} dari ${result.requested} transaksi berhasil ditulis ke Accurate.`;
     if (modal) modal.hidden = false;
   }
+}
+
+function showImportSummary(results) {
+  const modal = document.getElementById('mcImportModal');
+  const title = document.getElementById('mcImportTitle');
+  const detail = document.getElementById('mcImportDetail');
+  if (!modal || !title || !detail) return;
+  title.textContent = 'Hasil jurnal massal';
+  detail.innerHTML = results
+    .map((result) => `<span class="mc-import-result${result.ok ? '' : ' mc-import-result--fail'}">${result.ok ? '✓' : '✗'} ${esc(result.name)} — ${result.created}/${result.requested} transaksi${
+      result.failures?.length ? `<span class="mc-import-result__err">${esc(result.failures.join('; '))}</span>` : ''
+    }</span>`)
+    .join('');
+  modal.hidden = false;
+}
+
+// Satu klik untuk semua cabang yang belum terjurnalkan. Berurutan per
+// cabang (aman untuk batas Accurate per host); cabang yang gagal tidak
+// menghentikan cabang berikutnya dan tetap bisa diulang.
+async function importAllBranches() {
+  if (state.busy || massImporting) return;
+  const pending = pendingImportGroups();
+  if (!pending.length) {
+    setStatus('Tidak ada cabang yang siap dijurnalkan.');
+    render();
+    return;
+  }
+
+  massImporting = true;
+  const results = [];
+  try {
+    for (const [index, group] of pending.entries()) {
+      setStatus(`Mengimpor ${group.name} (${index + 1}/${pending.length}) ke Accurate…`, true);
+      const result = await importOneBranch(group);
+      results.push({ name: group.name, ...result });
+      render();
+    }
+  } finally {
+    massImporting = false;
+  }
+
+  const okCount = results.filter((result) => result.ok).length;
+  setStatus(`Selesai: ${okCount}/${results.length} cabang berhasil dijurnalkan ke Accurate.`);
+  render();
+  showImportSummary(results);
+}
+
+function openConfirmImportAll() {
+  const pending = pendingImportGroups();
+  if (!pending.length) {
+    setStatus('Tidak ada cabang yang siap dijurnalkan.');
+    render();
+    return;
+  }
+  const totalDocs = pending.reduce((sum, group) => sum + readyEntries(group).length, 0);
+  const totalAmt = pending.reduce(
+    (sum, group) => sum + readyEntries(group).reduce((acc, entry) => acc + Number(entry.amount || 0), 0),
+    0
+  );
+  const skipped = skippedImportGroups();
+  const detail = document.getElementById('mcConfirmDetail');
+  if (detail) {
+    detail.innerHTML = `<p><strong>${pending.length} cabang</strong>, ${totalDocs} transaksi, total Rp ${formatNumber(totalAmt)} akan ditulis ke Accurate sekarang, satu per satu.</p>${
+      skipped.length
+        ? `<p class="mc-warn">Dilewati: ${skipped.map((item) => `${esc(item.name)} (${esc(item.reason)})`).join(', ')}.</p>`
+        : ''
+    }`;
+  }
+  const modal = document.getElementById('mcConfirmModal');
+  if (modal) modal.hidden = false;
 }
 
 function makeBulk() {
@@ -633,12 +775,21 @@ export function renderMflashCarePage(container) {
       if (summary) summary.innerHTML = bulkSummaryMarkup();
       render();
     } else if (action === 'mc-import') void importBranch(button.dataset.branch);
+    else if (action === 'mc-import-all') openConfirmImportAll();
+    else if (action === 'mc-confirm-close') {
+      const modal = document.getElementById('mcConfirmModal');
+      if (modal) modal.hidden = true;
+    } else if (action === 'mc-confirm-yes') {
+      const modal = document.getElementById('mcConfirmModal');
+      if (modal) modal.hidden = true;
+      void importAllBranches();
+    }
     else if (action === 'mc-bulk') makeBulk();
     else if (action === 'mc-txt') downloadBulk();
     else if (action === 'mc-save-roles') void saveRoles();
   });
   on(document, 'click', (event) => {
-    if (event.target.id === 'mcAccountsModal' || event.target.id === 'mcImportModal') {
+    if (event.target.id === 'mcAccountsModal' || event.target.id === 'mcImportModal' || event.target.id === 'mcConfirmModal') {
       event.target.hidden = true;
     }
   });
